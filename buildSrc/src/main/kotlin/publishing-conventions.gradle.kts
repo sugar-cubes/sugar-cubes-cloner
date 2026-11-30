@@ -58,12 +58,14 @@ publishing {
 }
 
 // Maven Central requires signatures of releases; snapshots are signed only if a key is given.
-// The key is an ASCII-armored secret key in the property signingKey (ORG_GRADLE_PROJECT_signingKey in CI).
+// The key is an ASCII-armored secret key in the property signingKey (ORG_GRADLE_PROJECT_signingKey in CI), the
+// property signingKeyId tells the key which signs: without it Gradle may take a subkey which only encrypts.
 val signingKey = providers.gradleProperty("signingKey").orNull
 val release = !version.toString().endsWith("-SNAPSHOT")
 signing {
     if (signingKey != null) {
-        useInMemoryPgpKeys(signingKey, providers.gradleProperty("signingPassword").orNull)
+        useInMemoryPgpKeys(providers.gradleProperty("signingKeyId").orNull?.takeIf { it.isNotBlank() }, signingKey,
+            providers.gradleProperty("signingPassword").orNull)
     }
     isRequired = release
     if (signingKey != null || release) {

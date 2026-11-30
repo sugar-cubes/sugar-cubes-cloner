@@ -92,7 +92,9 @@ The secrets of the repository:
 | `SIGNING_PASSWORD`        | passphrase of the key                                                  |
 
 Locally the same values are the Gradle properties `centralPortalUsername`, `centralPortalPassword`, `signingKey` and
-`signingPassword`. `./gradlew nmcpZipAggregation nmcpCheckAggregationFiles` builds and checks the deployment without
+`signingPassword`. The property `signingKeyId` (in the release workflow: `0843C903`, the key
+`89A4 364D 8908 DBE2 9F2A 723C 4443 F66B 0843 C903` on keyserver.ubuntu.com) tells which key of `signingKey` signs:
+without it Gradle may sign with a subkey which only encrypts, and nobody can verify such signatures. `./gradlew nmcpZipAggregation nmcpCheckAggregationFiles` builds and checks the deployment without
 uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the directory `repo`.
 
 ### Releasing
