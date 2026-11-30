@@ -31,6 +31,7 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 ### Removed
 
+- **Breaking:** remove cloning by Java serialization (`Cloners.serialization()`, `serializationClone()`), use `SerializationUtils.clone()` of Apache Commons Lang ([`0e000ea`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/0e000ea)) (Maxim Butov)
 - **Breaking:** remove `CopyAction.SKIP`, use `CopyAction.CLEAR` ([`f7ff069`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/f7ff069)) (Maxim Butov)
 - **Breaking:** remove Objenesis support (`ObjenesisObjectFactoryProvider`): `ReflectionFactory` is the same mechanism without a dependency ([`320bd0e`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/320bd0e)) (Maxim Butov)
 
