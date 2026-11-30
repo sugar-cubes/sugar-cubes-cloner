@@ -34,18 +34,24 @@ jobs:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       - name: GitHub release
-        # the notes are the section of the version in CHANGELOG.md
+        # the notes are the section of the version in CHANGELOG.md; a pre-release (2.0.0-RC1) takes the section of
+        # its version (2.0.0) and is marked as a pre-release
         run: |
           version="${GITHUB_REF_NAME#v}"
-          awk -v heading="## [$version]" '
+          base="${version%%-*}"
+          awk -v heading="## [$base]" '
             index($0, heading) == 1 { found = 1; next }
             found && (/^## \[/ || /^\[[^]]+\]: / || /^_Releases before/) { exit }
             found { print }
           ' CHANGELOG.md > notes.md
           if [ ! -s notes.md ]; then
-            echo "CHANGELOG.md has no section of $version" >&2
+            echo "CHANGELOG.md has no section of $base" >&2
             exit 1
           fi
-          gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file notes.md
+          prerelease=""
+          if [ "$version" != "$base" ]; then
+            prerelease="--prerelease"
+          fi
+          gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file notes.md $prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
