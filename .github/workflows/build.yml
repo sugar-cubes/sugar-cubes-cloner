@@ -30,6 +30,11 @@ jobs:
         # <tag>-<commits since the tag>-SNAPSHOT to GitHub Packages and the Central snapshots
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
+          # a tagged commit is published by the release workflow
+          if git describe --tags --exact-match --match 'v[0-9]*' >/dev/null 2>&1; then
+            echo "Tagged commit, no snapshot"
+            exit 0
+          fi
           tasks=publishAllPublicationsToGitHubPackagesRepository
           # the Central snapshots need the token of the Central Portal
           if [ -n "$ORG_GRADLE_PROJECT_centralPortalUsername" ]; then
