@@ -15,6 +15,11 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -47,7 +52,6 @@ import com.esotericsoftware.kryo.Kryo;
 @SuppressWarnings("checkstyle:all")
 public class ClonersBenchmark {
 
-    private Cloner serialization;
     private Cloner reflection;
     private Cloner recursive;
     private Cloner unsafe;
@@ -67,7 +71,6 @@ public class ClonersBenchmark {
     @Setup
     public void setup() {
 
-        serialization = Cloners.serialization();
         reflection = Cloners.builder().build();
         recursive = Cloners.builder().mode(CloningMode.RECURSIVE).build();
         unsafe = Cloners.builder().build();
@@ -86,8 +89,15 @@ public class ClonersBenchmark {
     }
 
     @Benchmark
-    public void serialization() {
-        serialization.clone(sample);
+    public Object serialization() throws IOException, ClassNotFoundException {
+        // the baseline: Java serialization to a byte array and back
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(sample);
+        }
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            return in.readObject();
+        }
     }
 
     @Benchmark

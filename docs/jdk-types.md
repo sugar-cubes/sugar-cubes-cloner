@@ -51,3 +51,18 @@ for the clone too. A record in a reference cycle which needs itself ready is rep
 ## Arrays
 
 Arrays of primitives and enums are copied by `clone()`, other arrays element by element.
+
+## Classes with serialization hooks
+
+The cloner copies fields; it does not call `writeObject()`, `readObject()` or `readResolve()`. A class which keeps a
+single or canonical instance by `readResolve()` gets a second instance in the clone unless it is shared:
+
+```java
+Cloner cloner = Cloners.builder()
+    .typeAction(Registry.class, CopyAction.ORIGINAL)
+    .build();
+```
+
+A class which rebuilds a cache or an invariant in `readObject()` needs a [custom copier](configuration.md#custom-copiers)
+or a [value of the field](configuration.md#values-of-fields) for the cache. To clone by Java serialization itself, use
+`SerializationUtils.clone()` of Apache Commons Lang.

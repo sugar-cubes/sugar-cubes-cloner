@@ -31,9 +31,7 @@ Order clone = cloner.clone(order);
 |---------------------------------|------------------------------------------------------------------------|
 | `Cloners.defaults()`            | the default cloner, the same as `Cloners.builder().build()`            |
 | `Cloners.builder()`             | a builder of a configured cloner, see [Configuration](configuration.md) |
-| `Cloners.serialization()`       | clones by Java serialization, for `Serializable` objects only          |
 | `Cloners.clone(object)`         | clones with a new default cloner                                       |
-| `Cloners.serializationClone(o)` | clones by serialization                                                |
 
 Cloners are thread safe: every call of `clone()` has its own state. Building a cloner probes the JVM and prepares
 caches, so keep a configured cloner, for example in a static field or a bean, instead of building one per call.

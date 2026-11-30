@@ -15,7 +15,6 @@
  */
 package io.github.sugarcubes.cloner;
 
-import io.github.sugarcubes.cloner.engine.SerializationCloner;
 
 /**
  * Factory for creating different {@link Cloner}s.
@@ -43,15 +42,6 @@ public class Cloners {
     }
 
     /**
-     * Returns an instance of {@link SerializationCloner}.
-     *
-     * @return {@link SerializationCloner} instance
-     */
-    public static Cloner serialization() {
-        return SerializationCloner.INSTANCE;
-    }
-
-    /**
      * Clones object using {@link #defaults()} cloner.
      *
      * @param <T> object type
@@ -60,17 +50,6 @@ public class Cloners {
      */
     public static <T> T clone(T object) {
         return defaults().clone(object);
-    }
-
-    /**
-     * Clones object using {@link #serialization()} cloner.
-     *
-     * @param <T> object type
-     * @param object original object
-     * @return clone
-     */
-    public static <T> T serializationClone(T object) {
-        return serialization().clone(object);
     }
 
     /**
