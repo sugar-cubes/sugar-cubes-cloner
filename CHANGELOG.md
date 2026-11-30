@@ -1,6 +1,6 @@
 # Changelog
 
-## [2.0.0] - Unreleased
+## [2.0.0] - 2026-12-01
 
 _A redesign: the implementation is hidden behind the exported packages `io.github.sugarcubes.cloner` and `io.github.sugarcubes.cloner.spi`, the low-level mechanisms form a toolset chosen for the running JVM, copiers are generated at runtime or at build time._
 
