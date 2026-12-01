@@ -252,8 +252,8 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (Copyable.class.isAssignableFrom(type)) {
             return ObjectCopier.COPYABLE;
         }
-        if (KotlinTypes.isObject(type)) {
-            // a Kotlin singleton, compared by identity
+        if (LanguageTypes.isShared(type)) {
+            // a Kotlin or Scala singleton, compared by identity, or a meta class of Groovy
             return ObjectCopier.NOOP;
         }
         ObjectCopier<?> jdkCopier = findJdkCopier(type);
@@ -262,8 +262,9 @@ public class ReflectionCopierProvider implements CopierProvider {
 
     /**
      * Tells whether instances of the type are shared by default, without creating any copier: enums, types annotated
-     * with {@link NoopCopier}, Kotlin singletons, hidden classes without state, immutable objects and objects of the
-     * running JVM unless the type is copied in shallow mode. The same order as in {@link #findCopierForType(Class)}.
+     * with {@link NoopCopier}, Kotlin and Scala singletons, meta classes of Groovy, hidden classes without state,
+     * immutable objects and objects of the running JVM unless the type is copied in shallow mode. The same order as in
+     * {@link #findCopierForType(Class)}.
      *
      * @param type type
      * @return {@code true} if the copier of the type is {@link ObjectCopier#NOOP}
@@ -282,7 +283,7 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (Copyable.class.isAssignableFrom(type)) {
             return false;
         }
-        if (KotlinTypes.isObject(type)) {
+        if (LanguageTypes.isShared(type)) {
             return true;
         }
         JdkPlatform platform = JdkPlatform.current();
@@ -337,8 +338,9 @@ public class ReflectionCopierProvider implements CopierProvider {
             // neither shared nor copied unless the type policy or a copier says so, even in shallow mode
             throw new UncopyableObjectException(type);
         }
-        if (KotlinTypes.isUncopyable(type)) {
-            throw new UncopyableObjectException(type, "jobs of Kotlin coroutines are not copied", null);
+        Optional<String> uncopyable = LanguageTypes.uncopyable(type);
+        if (uncopyable.isPresent()) {
+            throw new UncopyableObjectException(type, uncopyable.get(), null);
         }
         if (shallows.contains(type)) {
             return null;
