@@ -21,17 +21,21 @@ import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.gradle.api.Action;
+import org.gradle.api.GradleException;
 import org.gradle.api.Plugin;
 import org.gradle.api.Project;
 import org.gradle.api.Task;
+import org.gradle.api.file.DirectoryProperty;
 import org.gradle.api.file.FileCollection;
 import org.gradle.api.plugins.JavaBasePlugin;
 import org.gradle.api.tasks.PathSensitivity;
 import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
+import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.process.CommandLineArgumentProvider;
 
@@ -49,25 +53,54 @@ import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
  */
 public class ClonerBuildPlugin implements Plugin<Project> {
 
+    /**
+     * Language of the compile tasks of a source set, besides Java, whose classes get copy constructors: Kotlin, whose
+     * Gradle plugin names them {@code compileKotlin}, {@code compileTestKotlin} and so on.
+     */
+    private static final String KOTLIN = "kotlin";
+
     @Override
     public void apply(Project project) {
         project.getPlugins().withType(JavaBasePlugin.class, java -> {
             SourceSetContainer sourceSets = project.getExtensions().getByType(SourceSetContainer.class);
             sourceSets.all(sourceSet -> project.getTasks()
                 .named(sourceSet.getCompileJavaTaskName(), JavaCompile.class)
-                .configure(task -> configure(project, task, sourceSet)));
+                .configure(task -> configureJava(project, task, sourceSet)));
+            // the Kotlin plugin may be applied later; the action runs only for the tasks which are created
+            project.getTasks().configureEach(task -> sourceSets.stream()
+                .filter(sourceSet -> task.getName().equals(sourceSet.getCompileTaskName(KOTLIN)))
+                .findFirst()
+                .ifPresent(sourceSet -> configureOther(project, task, sourceSet)));
         });
     }
 
-    private static void configure(Project project, JavaCompile task, SourceSet sourceSet) {
+    /**
+     * The masks files of the source set, an input of the compile task: a change of the masks enhances again.
+     */
+    private static FileCollection inputMasks(Project project, Task task, SourceSet sourceSet) {
         FileCollection masks = project.files(project.provider(() -> sourceSet.getResources().getSrcDirs().stream()
             .map(dir -> new File(dir, GenerationTargets.RESOURCE))
             .collect(Collectors.toList())))
             .filter(File::isFile);
         task.getInputs().files(masks).withPropertyName("copyConstructorTargets")
             .withPathSensitivity(PathSensitivity.RELATIVE).optional();
+        return masks;
+    }
+
+    private static void configureJava(Project project, JavaCompile task, SourceSet sourceSet) {
+        FileCollection masks = inputMasks(project, task, sourceSet);
         task.getOptions().getCompilerArgumentProviders().add(new TargetsArgument(masks));
-        task.doLast(new EnhanceAction(masks, task.getClasspath()));
+        // the classpath of the task when it runs: the Kotlin plugin replaces it, adding the Kotlin classes
+        task.doLast(new EnhanceAction(masks, null));
+    }
+
+    /**
+     * A compile task of another language: its classes are enhanced after it; the classes of the source set compiled
+     * later (Java after Kotlin) are not visible to it, so their subclasses here get no copy constructors.
+     */
+    private static void configureOther(Project project, Task task, SourceSet sourceSet) {
+        FileCollection masks = inputMasks(project, task, sourceSet);
+        task.doLast(new EnhanceAction(masks, sourceSet.getCompileClasspath()));
     }
 
     /**
@@ -99,6 +132,9 @@ public class ClonerBuildPlugin implements Plugin<Project> {
 
         private final FileCollection masks;
 
+        /**
+         * Classpath of the classes, {@code null} for the classpath of the compile task.
+         */
         private final FileCollection classpath;
 
         EnhanceAction(FileCollection masks, FileCollection classpath) {
@@ -120,10 +156,17 @@ public class ClonerBuildPlugin implements Plugin<Project> {
             if (lines.isEmpty()) {
                 return;
             }
-            File classes = ((JavaCompile) task).getDestinationDirectory().get().getAsFile();
+            Optional<File> destination = destinationOf(task);
+            if (!destination.isPresent()) {
+                task.getLogger().warn("Copy constructors: cannot find the classes compiled by {}, they get no copy "
+                    + "constructors.", task.getPath());
+                return;
+            }
+            File classes = destination.get();
             try {
+                FileCollection files = classpath != null ? classpath : ((AbstractCompile) task).getClasspath();
                 ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(classes.toPath(),
-                    classpath.getFiles(), lines, task.getLogger()::warn);
+                    files.getFiles(), lines, task.getLogger()::warn);
                 task.getLogger().info("Copy constructors: {}", report);
             }
             catch (IOException e) {
@@ -131,6 +174,38 @@ public class ClonerBuildPlugin implements Plugin<Project> {
             }
         }
 
+    }
+
+    /**
+     * Returns the directory of the classes compiled by the task: {@code getDestinationDirectory()} of a Java compile
+     * task or of a compile task of another language (the Kotlin Gradle plugin 1.7+), {@code getDestinationDir()} of
+     * older ones; found by reflection, so the plugin does not depend on the plugins of other languages.
+     */
+    private static Optional<File> destinationOf(Task task) {
+        if (task instanceof AbstractCompile) {
+            return Optional.of(((AbstractCompile) task).getDestinationDirectory().get().getAsFile());
+        }
+        Object directory = invoke(task, "getDestinationDirectory");
+        if (directory instanceof DirectoryProperty) {
+            return Optional.of(((DirectoryProperty) directory).get().getAsFile());
+        }
+        Object dir = invoke(task, "getDestinationDir");
+        return dir instanceof File ? Optional.of((File) dir) : Optional.empty();
+    }
+
+    /**
+     * Calls the public method without parameters, if the task has it.
+     */
+    private static Object invoke(Task task, String method) {
+        try {
+            return task.getClass().getMethod(method).invoke(task);
+        }
+        catch (NoSuchMethodException e) {
+            return null;
+        }
+        catch (ReflectiveOperationException e) {
+            throw new GradleException(String.format("Cannot call %s of %s.", method, task.getPath()), e);
+        }
     }
 
 }

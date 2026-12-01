@@ -26,11 +26,16 @@ import java.util.stream.Stream;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
+import org.gradle.util.GradleVersion;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.sugarcubes.cloner.generation.GenerationTargets;
+import io.github.sugarcubes.cloner.tools.ClassInfo;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
 
 class ClonerBuildPluginTest {
@@ -70,6 +75,119 @@ class ClonerBuildPluginTest {
             result.getOutput());
     }
 
+    /**
+     * The oldest Kotlin Gradle plugin which works in Gradle 9 is tested in the oldest supported Gradle, the newest in the
+     * current one.
+     */
+    @ParameterizedTest
+    @CsvSource({"8.11.1, 1.9.25", CURRENT + ", 2.4.21"})
+    void pluginEnhancesKotlinClasses(String gradleVersion, String kotlinVersion, @TempDir Path project)
+        throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n"
+            + "    id 'org.jetbrains.kotlin.jvm' version '" + kotlinVersion + "'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + "repositories {\n    mavenCentral()\n}\n");
+        Path kotlin = Files.createDirectories(project.resolve("src/main/kotlin/demo"));
+        write(kotlin.resolve("Model.kt"), String.join("\n",
+            "package demo",
+            "data class Address(val city: String)",
+            "open class Base(val id: Long)",
+            "class Order(id: Long, val address: Address) : Base(id) {",
+            "    val count = { address.city.length }",
+            "    companion object { val DEFAULT = Order(0, Address(\"\")) }",
+            "}",
+            "object Settings { var level = 1 }",
+            "fun main() {}",
+            ""));
+        Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
+        write(java.resolve("JavaOrder.java"), "package demo;\n\npublic class JavaOrder extends Base {\n"
+            + "    public JavaOrder() {\n        super(1);\n    }\n}\n");
+        Path masks = project.resolve("src/main/resources/" + GenerationTargets.RESOURCE);
+        Files.createDirectories(masks.getParent());
+        write(masks, "demo.**\n");
+
+        BuildResult result = GradleRunner.create()
+            .withProjectDir(project.toFile())
+            .withPluginClasspath(pluginClasspath())
+            .withArguments("classes", "--info", "--stacktrace")
+            .withGradleVersion(CURRENT.equals(gradleVersion) ? GradleVersion.current().getVersion() : gradleVersion)
+            .build();
+
+        Path kotlinClasses = project.resolve("build/classes/kotlin/main/demo");
+        for (String enhanced : new String[] {"Address", "Base", "Order"}) {
+            Assertions.assertTrue(hasCopyConstructor(kotlinClasses, enhanced), enhanced);
+        }
+        // a singleton, a companion object and the file facade are never copied
+        for (String ignored : new String[] {"Settings", "Order$Companion", "ModelKt"}) {
+            Assertions.assertFalse(hasCopyConstructor(kotlinClasses, ignored), ignored);
+        }
+        // Java after Kotlin: the superclass in Kotlin already has its copy constructor
+        Assertions.assertTrue(hasCopyConstructor(project.resolve("build/classes/java/main/demo"), "JavaOrder"),
+            result.getOutput());
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 3 enhanced, 0 already enhanced, 0 skipped"),
+            result.getOutput());
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 1 enhanced, 0 already enhanced, 0 skipped"),
+            result.getOutput());
+    }
+
+    /**
+     * A compile task of another language with {@code getDestinationDir()} only, as in the Kotlin Gradle plugin before
+     * 1.7: the classes are copied from a directory.
+     */
+    @Test
+    void olderCompileTaskWithDestinationDir(@TempDir Path project) throws Exception {
+        setUpOtherCompileTask(project, "abstract class OldCompile extends DefaultTask {\n"
+            + "    @OutputDirectory File destinationDir\n"
+            + "    @TaskAction void compile() {\n"
+            + "        project.copy { from 'prebuilt'; into destinationDir }\n"
+            + "    }\n"
+            + "}\n"
+            + "tasks.register('compileKotlin', OldCompile) {\n"
+            + "    destinationDir = file('build/classes/old/main')\n"
+            + "}\n");
+
+        BuildResult result = buildTask(project, "compileKotlin");
+
+        SamplesAccess.assertEnhanced(project.resolve("build/classes/old/main"));
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 5 enhanced"), result.getOutput());
+    }
+
+    @Test
+    void compileTaskWithoutDestinationIsSkipped(@TempDir Path project) throws Exception {
+        setUpOtherCompileTask(project, "tasks.register('compileKotlin')\n");
+
+        BuildResult result = buildTask(project, "compileKotlin");
+
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: cannot find the classes compiled by "
+            + ":compileKotlin"), result.getOutput());
+    }
+
+    private static void setUpOtherCompileTask(Path project, String task) throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + task);
+        SamplesAccess.copyClasses(project.resolve("prebuilt"));
+        SamplesAccess.writeMasks(project.resolve("src/main/resources"));
+    }
+
+    private static BuildResult buildTask(Path project, String task) {
+        return GradleRunner.create()
+            .withProjectDir(project.toFile())
+            .withPluginClasspath(pluginClasspath())
+            .withArguments(task, "--info", "--stacktrace")
+            .build();
+    }
+
+    private static boolean hasCopyConstructor(Path classes, String name) throws IOException {
+        return ClassInfo.read(Files.readAllBytes(classes.resolve(name + ".class"))).hasCopyConstructor();
+    }
+
+    private static List<File> pluginClasspath() {
+        return Stream.of(System.getProperty("processor.classpath").split(File.pathSeparator))
+            .map(File::new)
+            .collect(Collectors.toList());
+    }
+
     private static void setUp(Path project, String dependencies) throws Exception {
         write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
         write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
@@ -84,12 +202,9 @@ class ClonerBuildPluginTest {
     }
 
     private static BuildResult build(Path project, String gradleVersion) {
-        List<File> pluginClasspath = Stream.of(System.getProperty("processor.classpath").split(File.pathSeparator))
-            .map(File::new)
-            .collect(Collectors.toList());
         GradleRunner runner = GradleRunner.create()
             .withProjectDir(project.toFile())
-            .withPluginClasspath(pluginClasspath)
+            .withPluginClasspath(pluginClasspath())
             .withArguments("compileJava", "--info", "--stacktrace");
         if (!CURRENT.equals(gradleVersion)) {
             runner.withGradleVersion(gradleVersion);
