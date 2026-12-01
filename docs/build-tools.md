@@ -18,6 +18,12 @@ com.acme.model.**
 `!` excludes. Interfaces, enums and annotations are ignored. A class gets a copy constructor only if its superclass is
 `Object`, `Record` or a class with a copy constructor; other listed classes are reported.
 
+Kotlin classes get copy constructors from the Maven and Gradle plugins, see [Kotlin](kotlin.md#build-tools). Classes
+which the cloner never copies (Kotlin singletons and file facades, coroutine jobs) are skipped.
+
+The tools read class files up to Java 28. A class of a newer Java version is left as it is with a warning, the cloner
+copies it as usual; a newer version of the tools reads it.
+
 ## Three ways, use one or combine
 
 The jar `io.github.sugar-cubes:sugar-cubes-cloner-tools` contains an annotation processor, a Maven plugin and a Gradle
@@ -30,7 +36,7 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
   compiler.
 * Gradle plugin `io.github.sugar-cubes.cloner`: enhances the classes of every source set after `compileJava` and
-  passes the masks to the processor if it is on the processor path.
+  `compileKotlin` and passes the masks to the processor if it is on the processor path.
 
 ### Maven
 

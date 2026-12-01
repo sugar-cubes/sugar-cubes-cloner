@@ -44,5 +44,6 @@ The library has no required dependencies.
 - [Toolsets](toolsets.md): how objects are created and fields accessed, JVM options.
 - [Performance](performance.md): generated copiers and copy constructors.
 - [Build tools](build-tools.md): copy constructors by an annotation processor, a Maven or a Gradle plugin.
+- [Kotlin](kotlin.md): data classes, objects, lambdas, coroutines.
 - [Troubleshooting](troubleshooting.md): common exceptions and warnings.
 - [API reference](api/): the Javadoc.
