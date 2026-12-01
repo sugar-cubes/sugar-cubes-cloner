@@ -74,9 +74,11 @@ public final class ClassesDirectoryEnhancer {
 
         @Override
         public String toString() {
-            return String.format("%d enhanced, %d already enhanced, %d skipped",
+            String report = String.format("%d enhanced, %d already enhanced, %d skipped",
                 count(CopyConstructorEnhancer.Status.ENHANCED), count(CopyConstructorEnhancer.Status.ALREADY_ENHANCED),
                 count(CopyConstructorEnhancer.Status.SKIPPED));
+            int unsupported = count(CopyConstructorEnhancer.Status.UNSUPPORTED);
+            return unsupported == 0 ? report : String.format("%s, %d of unsupported versions", report, unsupported);
         }
 
     }
@@ -131,6 +133,7 @@ public final class ClassesDirectoryEnhancer {
         }
         try (URLClassLoader loader = new URLClassLoader(urls(classpath), null)) {
             ClassHierarchy hierarchy = new FilesHierarchy(ClassNameFilter.of(masks), local, loader);
+            String unsupported = null;
             for (Map.Entry<String, Path> entry : local.entrySet()) {
                 byte[] bytes = Files.readAllBytes(entry.getValue());
                 CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy);
@@ -142,6 +145,13 @@ public final class ClassesDirectoryEnhancer {
                     warnings.accept(String.format("%s gets no copy constructor: %s",
                         entry.getKey().replace('/', '.'), result.getProblem()));
                 }
+                else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
+                    unsupported = result.getProblem();
+                }
+            }
+            if (unsupported != null) {
+                warnings.accept(String.format("%d classes get no copy constructors: %s; update the build tools of the "
+                    + "cloner", report.count(CopyConstructorEnhancer.Status.UNSUPPORTED), unsupported));
             }
         }
         return report;
@@ -183,16 +193,21 @@ public final class ClassesDirectoryEnhancer {
         private ClassInfo read(String name) {
             try {
                 Path file = local.get(name);
+                byte[] bytes;
                 if (file != null) {
-                    return ClassInfo.read(Files.readAllBytes(file));
+                    bytes = Files.readAllBytes(file);
                 }
-                URL resource = classpath.getResource(name + CLASS_SUFFIX);
-                if (resource == null) {
-                    return null;
+                else {
+                    URL resource = classpath.getResource(name + CLASS_SUFFIX);
+                    if (resource == null) {
+                        return null;
+                    }
+                    try (InputStream in = resource.openStream()) {
+                        bytes = ClassFiles.readAll(in);
+                    }
                 }
-                try (InputStream in = resource.openStream()) {
-                    return ClassInfo.read(ClassFiles.readAll(in));
-                }
+                // a class of an unsupported version is not found: its subclasses get no copy constructors
+                return ClassFiles.isSupported(bytes) ? ClassInfo.read(bytes) : null;
             }
             catch (IOException e) {
                 throw new UncheckedIOException(e);

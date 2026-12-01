@@ -19,6 +19,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
+import org.objectweb.asm.ClassReader;
+
 /**
  * Reading of class files on JDK 8.
  *
@@ -28,7 +30,39 @@ public final class ClassFiles {
 
     private static final int BUFFER_SIZE = 8192;
 
+    private static final int MAJOR_VERSION_OFFSET = 6;
+
+    private static final int BYTE = 0xFF;
+
     private ClassFiles() {
+    }
+
+    /**
+     * Returns the major version of a class file.
+     *
+     * @param bytes class file
+     * @return major version, e.g. {@code 52} for Java 8
+     */
+    public static int majorVersion(byte[] bytes) {
+        return (bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | bytes[MAJOR_VERSION_OFFSET + 1] & BYTE;
+    }
+
+    /**
+     * Tells whether the bytecode library of the build tools reads the class file: a class of a newer Java version
+     * is skipped instead of failing the build, the cloner copies it as usual.
+     *
+     * @param bytes class file
+     * @return {@code true} if the class file can be read
+     */
+    public static boolean isSupported(byte[] bytes) {
+        try {
+            new ClassReader(bytes);
+            return true;
+        }
+        catch (IllegalArgumentException e) {
+            // Unsupported class file major version
+            return false;
+        }
     }
 
     /**

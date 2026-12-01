@@ -84,6 +84,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
 
     private static final String PREFIX = "[sugar-cubes-cloner] ";
 
+    private static final String NO_COPY_CONSTRUCTOR = "no copy constructor: ";
+
     private ElementsHierarchy hierarchy;
 
     private boolean enhance;
@@ -186,7 +188,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             for (String name : hierarchy.localNames()) {
                 Optional<String> problem = hierarchy.targetProblem(name);
                 if (problem.isPresent()) {
-                    warning(hierarchy.getLocal(name), "no copy constructor: " + problem.get());
+                    warning(hierarchy.getLocal(name), NO_COPY_CONSTRUCTOR + problem.get());
                 }
             }
         }
@@ -221,6 +223,9 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy);
             if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
                 Files.write(path, result.getBytes());
+            }
+            else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
+                warning(type, NO_COPY_CONSTRUCTOR + result.getProblem());
             }
         }
         catch (IOException | RuntimeException e) {

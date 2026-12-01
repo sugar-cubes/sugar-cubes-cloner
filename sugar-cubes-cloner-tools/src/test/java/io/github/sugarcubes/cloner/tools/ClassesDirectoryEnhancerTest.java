@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.tools;
 
 import java.io.ObjectStreamClass;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -79,6 +80,28 @@ class ClassesDirectoryEnhancerTest {
             Assertions.assertEquals(ObjectStreamClass.lookup(original).getSerialVersionUID(),
                 ObjectStreamClass.lookup(enhanced).getSerialVersionUID(), name);
         }
+    }
+
+    @Test
+    void classesOfUnsupportedVersionsAreSkipped(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        Path order = dir.resolve(Samples.PATH + "/Order.class");
+        byte[] bytes = Files.readAllBytes(order);
+        // a Java version which no bytecode library knows yet
+        bytes[6] = 0;
+        bytes[7] = 99;
+        Files.write(order, bytes);
+        List<String> warnings = new ArrayList<>();
+
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(),
+            Samples.MASKS, warnings::add);
+
+        Assertions.assertEquals(1, report.count(Status.UNSUPPORTED), report.toString());
+        Assertions.assertEquals(Samples.ENHANCED.size() - 1, report.count(Status.ENHANCED), report.toString());
+        Assertions.assertTrue(report.toString().endsWith(", 1 of unsupported versions"), report.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("class file version 99 is not supported")),
+            warnings.toString());
+        Assertions.assertArrayEquals(bytes, Files.readAllBytes(order));
     }
 
     @Test

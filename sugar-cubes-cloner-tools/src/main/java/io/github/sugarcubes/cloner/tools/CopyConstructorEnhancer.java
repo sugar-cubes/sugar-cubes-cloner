@@ -68,6 +68,11 @@ public final class CopyConstructorEnhancer {
          */
         SKIPPED,
 
+        /**
+         * The class file has a version which the bytecode library of the build tools does not support yet.
+         */
+        UNSUPPORTED,
+
     }
 
     /**
@@ -157,6 +162,10 @@ public final class CopyConstructorEnhancer {
      * @return result
      */
     public static Result enhance(byte[] bytes, ClassHierarchy hierarchy) {
+        if (!ClassFiles.isSupported(bytes)) {
+            return new Result(Status.UNSUPPORTED, bytes, String.format("class file version %d is not supported by "
+                + "this version of the build tools", ClassFiles.majorVersion(bytes)));
+        }
         ClassInfo info = ClassInfo.read(bytes);
         String name = info.getName();
         if (isIgnored(info, hierarchy)) {
