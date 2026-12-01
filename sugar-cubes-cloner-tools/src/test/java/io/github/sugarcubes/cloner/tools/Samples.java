@@ -35,7 +35,6 @@ import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.samples.Order;
 
 /**
@@ -75,7 +74,7 @@ final class Samples {
     }
 
     static void writeMasks(Path root) throws IOException {
-        Path file = root.resolve(GenerationTargets.RESOURCE);
+        Path file = root.resolve(TargetMasks.RESOURCE);
         Files.createDirectories(file.getParent());
         Files.write(file, MASKS);
     }

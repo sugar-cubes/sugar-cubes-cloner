@@ -26,31 +26,72 @@ import java.util.stream.Stream;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
-import org.gradle.util.GradleVersion;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.ClassInfo;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 class ClonerBuildPluginTest {
 
     /**
-     * Gradle running the build; the plugin is compiled against the API of Gradle 8 and is tested in both.
+     * Gradle running the build, on the JDK of the tests.
      */
     private static final String CURRENT = "current";
 
-    @ParameterizedTest
-    @ValueSource(strings = {"8.11.1", CURRENT})
-    void pluginEnhancesClasses(String gradleVersion, @TempDir Path project) throws Exception {
+    /**
+     * The oldest Gradle which the plugin supports, the one of the API it is compiled against. It and the other old
+     * Gradle versions below run on JDK 8; the versions come from the version catalog of the project.
+     */
+    private static final String OLDEST = version("gradle-api");
+
+    /**
+     * The oldest Gradle of the Kotlin Gradle plugin 1.9.
+     */
+    private static final String OLDEST_KOTLIN1 = version("gradle-kotlin1");
+
+    /**
+     * The oldest Gradle whose plugins compile Scala 2.13 and Groovy 4.
+     */
+    private static final String OLDEST_SCALA_GROOVY = version("gradle-scala-groovy");
+
+    private static final String KOTLIN1 = version("kotlin1");
+
+    private static final String KOTLIN2 = version("kotlin2");
+
+    private static final String SCALA2 = version("scala2");
+
+    private static final String GROOVY4 = version("groovy4");
+
+    private static String version(String alias) {
+        return System.getProperty("versions." + alias);
+    }
+
+    static Stream<String> scalaGroovyGradleVersions() {
+        return Stream.of(OLDEST_SCALA_GROOVY, CURRENT);
+    }
+
+    /**
+     * The oldest Gradle of the Kotlin Gradle plugin 1.9 with it, the current one with the newest Kotlin Gradle plugin.
+     */
+    static Stream<Arguments> kotlinVersions() {
+        return Stream.of(Arguments.of(OLDEST_KOTLIN1, KOTLIN1), Arguments.of(CURRENT, KOTLIN2));
+    }
+
+    /**
+     * The samples, among them a record, need JDK 16+, the current Gradle; the oldest one builds Java 8 classes below.
+     */
+    @Test
+    void pluginEnhancesClasses(@TempDir Path project) throws Exception {
         setUp(project, "");
 
-        BuildResult result = build(project, gradleVersion);
+        BuildResult result = gradle(project, CURRENT, "compileJava");
 
         Path classes = project.resolve("build/classes/java/main");
         SamplesAccess.assertEnhanced(classes);
@@ -58,15 +99,11 @@ class ClonerBuildPluginTest {
             result.getOutput());
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"8.11.1", CURRENT})
-    void processorEnhancesClassesBeforePlugin(String gradleVersion, @TempDir Path project) throws Exception {
-        String processorPath = Stream.of(System.getProperty("processor.classpath").split(File.pathSeparator))
-            .map(path -> "'" + path.replace('\\', '/') + "'")
-            .collect(Collectors.joining(", "));
-        setUp(project, "dependencies {\n    annotationProcessor files(" + processorPath + ")\n}\n");
+    @Test
+    void processorEnhancesClassesBeforePlugin(@TempDir Path project) throws Exception {
+        setUp(project, "dependencies {\n    annotationProcessor files(" + processorFiles() + ")\n}\n");
 
-        BuildResult result = build(project, gradleVersion);
+        BuildResult result = gradle(project, CURRENT, "compileJava");
 
         SamplesAccess.assertEnhanced(project.resolve("build/classes/java/main"));
         Assertions.assertTrue(result.getOutput().contains("Copy constructors: 0 enhanced, 5 already enhanced, 2 skipped"),
@@ -76,11 +113,43 @@ class ClonerBuildPluginTest {
     }
 
     /**
-     * The oldest Kotlin Gradle plugin which works in Gradle 9 is tested in the oldest supported Gradle, the newest in the
-     * current one.
+     * The oldest Gradle which the plugin supports, the one of the API it is compiled against, on JDK 8: a project of
+     * Java 8 classes, enhanced by the plugin alone and by the processor and the plugin.
      */
     @ParameterizedTest
-    @CsvSource({"8.11.1, 1.9.25", CURRENT + ", 2.4.21"})
+    @ValueSource(booleans = {false, true})
+    void pluginWorksInOldestGradle(boolean processor, @TempDir Path project) throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + "sourceCompatibility = '1.8'\ntargetCompatibility = '1.8'\n"
+            + (processor ? "dependencies {\n    annotationProcessor files(" + processorFiles() + ")\n}\n" : ""));
+        Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
+        write(java.resolve("Base.java"), "package demo;\n\npublic class Base {\n    private final long id;\n\n"
+            + "    public Base(long id) {\n        this.id = id;\n    }\n}\n");
+        write(java.resolve("Order.java"), "package demo;\n\nimport java.util.ArrayList;\nimport java.util.List;\n\n"
+            + "public class Order extends Base {\n    private final List<String> lines = new ArrayList<>();\n\n"
+            + "    public Order() {\n        super(1);\n    }\n}\n");
+        write(java.resolve("Lines.java"), "package demo;\n\npublic class Lines extends java.util.ArrayList<String> {\n}\n");
+        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
+        Files.createDirectories(masks.getParent());
+        write(masks, "demo.**\n");
+        BuildResult result = gradle(project, OLDEST, "classes");
+
+        Path classes = project.resolve("build/classes/java/main/demo");
+        Assertions.assertTrue(hasCopyConstructor(classes, "Base"), result.getOutput());
+        Assertions.assertTrue(hasCopyConstructor(classes, "Order"), result.getOutput());
+        Assertions.assertFalse(hasCopyConstructor(classes, "Lines"), result.getOutput());
+        String report = processor ? "Copy constructors: 0 enhanced, 2 already enhanced, 1 skipped"
+            : "Copy constructors: 2 enhanced, 0 already enhanced, 1 skipped";
+        Assertions.assertTrue(result.getOutput().contains(report), result.getOutput());
+    }
+
+    /**
+     * The oldest Kotlin Gradle plugin which works in Gradle 9 is tested in its oldest Gradle, the newest in the current
+     * Gradle.
+     */
+    @ParameterizedTest
+    @MethodSource("kotlinVersions")
     void pluginEnhancesKotlinClasses(String gradleVersion, String kotlinVersion, @TempDir Path project)
         throws Exception {
         write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
@@ -102,16 +171,11 @@ class ClonerBuildPluginTest {
         Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
         write(java.resolve("JavaOrder.java"), "package demo;\n\npublic class JavaOrder extends Base {\n"
             + "    public JavaOrder() {\n        super(1);\n    }\n}\n");
-        Path masks = project.resolve("src/main/resources/" + GenerationTargets.RESOURCE);
+        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
 
-        BuildResult result = GradleRunner.create()
-            .withProjectDir(project.toFile())
-            .withPluginClasspath(pluginClasspath())
-            .withArguments("classes", "--info", "--stacktrace")
-            .withGradleVersion(CURRENT.equals(gradleVersion) ? GradleVersion.current().getVersion() : gradleVersion)
-            .build();
+        BuildResult result = gradle(project, gradleVersion, "classes");
 
         Path kotlinClasses = project.resolve("build/classes/kotlin/main/demo");
         for (String enhanced : new String[] {"Address", "Base", "Order"}) {
@@ -128,6 +192,56 @@ class ClonerBuildPluginTest {
             result.getOutput());
         Assertions.assertTrue(result.getOutput().contains("Copy constructors: 1 enhanced, 0 already enhanced, 0 skipped"),
             result.getOutput());
+    }
+
+    /**
+     * Scala and Groovy are compiled after Java: their subclasses of Java classes get copy constructors, singletons of
+     * Scala do not.
+     */
+    @ParameterizedTest
+    @MethodSource("scalaGroovyGradleVersions")
+    void pluginEnhancesScalaAndGroovyClasses(String gradleVersion, @TempDir Path project) throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'scala'\n    id 'groovy'\n"
+            + "    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + "repositories {\n    mavenCentral()\n}\n"
+            + "dependencies {\n    implementation 'org.scala-lang:scala-library:" + SCALA2 + "'\n"
+            + "    implementation 'org.apache.groovy:groovy:" + GROOVY4 + "'\n"
+            // the Groovy compiler reads the copy constructor of the Java superclass, which refers to the cloner
+            + "    implementation files('" + System.getProperty("cloner.jar").replace('\\', '/') + "')\n}\n");
+        Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
+        write(java.resolve("Base.java"), "package demo;\n\npublic class Base {\n    private final long id;\n\n"
+            + "    public Base(long id) {\n        this.id = id;\n    }\n}\n");
+        Path scala = Files.createDirectories(project.resolve("src/main/scala/demo"));
+        write(scala.resolve("Model.scala"), String.join("\n",
+            "package demo",
+            "case class Item(name: String)",
+            "class ScalaOrder(id: Long, val items: List[Item]) extends Base(id)",
+            "object Registry { var level = 1 }",
+            "case object Empty",
+            ""));
+        Path groovy = Files.createDirectories(project.resolve("src/main/groovy/demo"));
+        write(groovy.resolve("GroovyOrder.groovy"), "package demo\n\nclass GroovyOrder extends Base {\n"
+            + "    List<String> lines = []\n\n    GroovyOrder() {\n        super(1)\n    }\n}\n");
+        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
+        Files.createDirectories(masks.getParent());
+        write(masks, "demo.**\n");
+
+        BuildResult result = gradle(project, gradleVersion, "classes");
+
+        Assertions.assertTrue(hasCopyConstructor(project.resolve("build/classes/java/main/demo"), "Base"),
+            result.getOutput());
+        Path scalaClasses = project.resolve("build/classes/scala/main/demo");
+        for (String enhanced : new String[] {"Item", "ScalaOrder"}) {
+            Assertions.assertTrue(hasCopyConstructor(scalaClasses, enhanced), enhanced);
+        }
+        // Scala objects, among them the companion object of the case class, are never copied
+        for (String ignored : new String[] {"Item$", "Registry$", "Empty$"}) {
+            Assertions.assertFalse(hasCopyConstructor(scalaClasses, ignored), ignored);
+        }
+        Assertions.assertTrue(hasCopyConstructor(project.resolve("build/classes/groovy/main/demo"), "GroovyOrder"),
+            result.getOutput());
+        Assertions.assertFalse(result.getOutput().contains("gets no copy constructor"), result.getOutput());
     }
 
     /**
@@ -170,16 +284,21 @@ class ClonerBuildPluginTest {
         SamplesAccess.writeMasks(project.resolve("src/main/resources"));
     }
 
-    private static BuildResult buildTask(Path project, String task) {
-        return GradleRunner.create()
-            .withProjectDir(project.toFile())
-            .withPluginClasspath(pluginClasspath())
-            .withArguments(task, "--info", "--stacktrace")
-            .build();
+    private static BuildResult buildTask(Path project, String task) throws IOException {
+        return gradle(project, CURRENT, task);
     }
 
     private static boolean hasCopyConstructor(Path classes, String name) throws IOException {
         return ClassInfo.read(Files.readAllBytes(classes.resolve(name + ".class"))).hasCopyConstructor();
+    }
+
+    /**
+     * The build tools and ASM, as file paths for {@code files(...)} of a build script.
+     */
+    private static String processorFiles() {
+        return pluginClasspath().stream()
+            .map(file -> "'" + file.getPath().replace('\\', '/') + "'")
+            .collect(Collectors.joining(", "));
     }
 
     private static List<File> pluginClasspath() {
@@ -201,12 +320,17 @@ class ClonerBuildPluginTest {
         SamplesAccess.writeMasks(project.resolve("src/main/resources"));
     }
 
-    private static BuildResult build(Path project, String gradleVersion) {
+    /**
+     * Runs the task in the Gradle version: the current one on the JDK of the tests, the old ones on JDK 8.
+     */
+    private static BuildResult gradle(Path project, String gradleVersion, String task) throws IOException {
         GradleRunner runner = GradleRunner.create()
             .withProjectDir(project.toFile())
             .withPluginClasspath(pluginClasspath())
-            .withArguments("compileJava", "--info", "--stacktrace");
+            .withArguments(task, "--info", "--stacktrace");
         if (!CURRENT.equals(gradleVersion)) {
+            write(project.resolve("gradle.properties"), "org.gradle.java.home="
+                + System.getProperty("cloner.jdk8").replace('\\', '/') + "\n");
             runner.withGradleVersion(gradleVersion);
         }
         return runner.build();

@@ -26,6 +26,11 @@ publishing {
             name = "ProjectLocal"
             url = rootProject.layout.projectDirectory.dir("repo").asFile.toURI()
         }
+        maven {
+            // the modules of the current version for the functional tests of the build tools
+            name = "TestRepo"
+            url = rootProject.layout.buildDirectory.dir("test-repo").get().asFile.toURI()
+        }
     }
     publications.withType<MavenPublication>().configureEach {
         pom {

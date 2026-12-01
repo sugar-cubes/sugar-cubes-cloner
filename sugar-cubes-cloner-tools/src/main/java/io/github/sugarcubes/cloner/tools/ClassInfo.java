@@ -25,7 +25,6 @@ import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 
-import io.github.sugarcubes.cloner.generation.CopyConstructors;
 
 /**
  * What the build tools need to know about a class: its kind, superclass, interfaces and whether it already has a copy
@@ -52,7 +51,7 @@ public final class ClassInfo {
 
     private final boolean serialVersionUid;
 
-    private final KotlinInfo kotlin;
+    private final LanguageInfo language;
 
     /**
      * Constructor.
@@ -66,7 +65,7 @@ public final class ClassInfo {
      */
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
         boolean serialVersionUid) {
-        this(name, access, superName, interfaces, copyConstructor, serialVersionUid, KotlinInfo.NONE);
+        this(name, access, superName, interfaces, copyConstructor, serialVersionUid, LanguageInfo.NONE);
     }
 
     /**
@@ -78,12 +77,12 @@ public final class ClassInfo {
      * @param interfaces internal names of the interfaces
      * @param copyConstructor whether the class has a copy constructor
      * @param serialVersionUid whether the class declares {@code serialVersionUID}
-     * @param kotlin what the class file tells about Kotlin
+     * @param language what the class file tells about Kotlin and Scala
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
-        boolean serialVersionUid, KotlinInfo kotlin) {
-        this.kotlin = kotlin;
+        boolean serialVersionUid, LanguageInfo language) {
+        this.language = language;
         this.name = name;
         this.access = access;
         this.superName = superName;
@@ -101,7 +100,7 @@ public final class ClassInfo {
     public static ClassInfo read(byte[] bytes) {
         ClassReader reader = new ClassReader(bytes);
         String name = reader.getClassName();
-        String descriptor = CopyConstructors.descriptor(name);
+        String descriptor = CopyConstructorNames.descriptor(name);
         boolean[] members = new boolean[2];
         ClassVisitor own = new ClassVisitor(Opcodes.ASM9) {
 
@@ -124,10 +123,10 @@ public final class ClassInfo {
             }
 
         };
-        KotlinInfo.Reader kotlin = new KotlinInfo.Reader(name, own);
-        reader.accept(kotlin, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        LanguageInfo.Reader language = new LanguageInfo.Reader(name, own);
+        reader.accept(language, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         return new ClassInfo(name, reader.getAccess(), reader.getSuperName(), Arrays.asList(reader.getInterfaces()),
-            members[0], members[1], kotlin.result());
+            members[0], members[1], language.result());
     }
 
     /**
@@ -185,12 +184,12 @@ public final class ClassInfo {
     }
 
     /**
-     * Returns what the class file tells about Kotlin.
+     * Returns what the class file tells about Kotlin and Scala.
      *
-     * @return Kotlin information, {@link KotlinInfo#NONE} for other classes
+     * @return language information, {@link LanguageInfo#NONE} for other classes
      */
-    public KotlinInfo getKotlin() {
-        return kotlin;
+    public LanguageInfo getLanguage() {
+        return language;
     }
 
     /**

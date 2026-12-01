@@ -34,12 +34,10 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import io.github.sugarcubes.cloner.generation.ClassNameFilter;
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 
 /**
  * Adds copy constructors to the classes of a directory after compilation: the common part of the Maven and Gradle
- * plugins. The masks are read from {@value GenerationTargets#RESOURCE} in the directory or given explicitly; other
+ * plugins. The masks are read from {@value TargetMasks#RESOURCE} in the directory or given explicitly; other
  * classes of the classpath are read to check superclasses.
  *
  * @author Maxim Butov
@@ -84,7 +82,7 @@ public final class ClassesDirectoryEnhancer {
     }
 
     /**
-     * Reads the masks of the resource {@value GenerationTargets#RESOURCE} in the directories.
+     * Reads the masks of the resource {@value TargetMasks#RESOURCE} in the directories.
      *
      * @param roots directories, e.g. classes or resources of a source set
      * @return masks, empty if there is no resource
@@ -92,10 +90,10 @@ public final class ClassesDirectoryEnhancer {
     public static List<String> readMasks(Collection<File> roots) {
         List<String> masks = new ArrayList<>();
         for (File root : roots) {
-            File file = new File(root, GenerationTargets.RESOURCE);
+            File file = new File(root, TargetMasks.RESOURCE);
             if (file.isFile()) {
                 try {
-                    masks.addAll(GenerationTargets.parse(file.toURI().toURL()));
+                    masks.addAll(TargetMasks.parse(file.toURI().toURL()));
                 }
                 catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -132,7 +130,7 @@ public final class ClassesDirectoryEnhancer {
             local.put(relative.substring(0, relative.length() - CLASS_SUFFIX.length()), file);
         }
         try (URLClassLoader loader = new URLClassLoader(urls(classpath), null)) {
-            ClassHierarchy hierarchy = new FilesHierarchy(ClassNameFilter.of(masks), local, loader);
+            ClassHierarchy hierarchy = new FilesHierarchy(TargetMasks.of(masks), local, loader);
             String unsupported = null;
             for (Map.Entry<String, Path> entry : local.entrySet()) {
                 byte[] bytes = Files.readAllBytes(entry.getValue());
@@ -176,7 +174,7 @@ public final class ClassesDirectoryEnhancer {
 
         private final Map<String, ClassInfo> cache = new HashMap<>();
 
-        FilesHierarchy(ClassNameFilter targets, Map<String, Path> local, ClassLoader classpath) {
+        FilesHierarchy(TargetMasks targets, Map<String, Path> local, ClassLoader classpath) {
             super(targets);
             this.local = Collections.unmodifiableMap(local);
             this.classpath = classpath;

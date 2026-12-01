@@ -28,10 +28,10 @@ import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 import org.objectweb.asm.commons.SerialVersionUIDAdder;
 
-import io.github.sugarcubes.cloner.generation.CopyConstructors;
 
 /**
- * Adds a copy constructor to a class file, see {@link CopyConstructors} for its contract.
+ * Adds a copy constructor to a class file, see {@code io.github.sugarcubes.cloner.generation.CopyConstructors} for its
+ * contract.
  *
  * <p>The constructor is synthetic, private in final classes and protected in the others: constructors of subclasses
  * call it. A protected constructor would change the serial version computed for a serializable class without
@@ -121,7 +121,7 @@ public final class CopyConstructorEnhancer {
 
     }
 
-    private static final String COPY_CONSTRUCTORS = CopyConstructors.INTERNAL_NAME;
+    private static final String COPY_CONSTRUCTORS = CopyConstructorNames.COPY_CONSTRUCTORS;
 
     private static final String INIT = "<init>";
 
@@ -235,7 +235,7 @@ public final class CopyConstructorEnhancer {
             String owner = info.getName();
             int access = (info.is(Opcodes.ACC_FINAL) ? Opcodes.ACC_PRIVATE : Opcodes.ACC_PROTECTED)
                 | Opcodes.ACC_SYNTHETIC;
-            MethodVisitor code = super.visitMethod(access, INIT, CopyConstructors.descriptor(owner), null, null);
+            MethodVisitor code = super.visitMethod(access, INIT, CopyConstructorNames.descriptor(owner), null, null);
             code.visitCode();
             code.visitVarInsn(Opcodes.ALOAD, THIS);
             if (top) {
@@ -250,7 +250,7 @@ public final class CopyConstructorEnhancer {
                 code.visitVarInsn(Opcodes.ALOAD, ORIGINAL);
                 code.visitVarInsn(Opcodes.ALOAD, CONTEXT);
                 code.visitMethodInsn(Opcodes.INVOKESPECIAL, info.getSuperName(), INIT,
-                    CopyConstructors.descriptor(info.getSuperName()), false);
+                    CopyConstructorNames.descriptor(info.getSuperName()), false);
             }
             for (String[] field : fields) {
                 copyField(code, owner, field[0], field[1]);

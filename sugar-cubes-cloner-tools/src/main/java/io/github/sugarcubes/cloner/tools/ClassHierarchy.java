@@ -23,8 +23,6 @@ import java.util.Set;
 
 import org.objectweb.asm.Opcodes;
 
-import io.github.sugarcubes.cloner.generation.ClassNameFilter;
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 
 /**
  * Classes of a build and of its classpath, as the build tools see them: which classes get copy constructors in this
@@ -50,12 +48,18 @@ public abstract class ClassHierarchy {
 
     private static final String SERIALIZABLE = "java/io/Serializable";
 
-    private static final String JOB = "kotlinx/coroutines/Job";
+    private static final String KOTLIN_JOB = "kotlinx/coroutines/Job";
+
+    private static final String SCALA_ENUM_VALUE = "scala/runtime/EnumValue";
+
+    private static final String SCALA_FUTURE = "scala/concurrent/Future";
+
+    private static final String GROOVY_META_CLASS = "groovy/lang/MetaClass";
 
     private static final int NOT_A_CLASS = Opcodes.ACC_INTERFACE | Opcodes.ACC_ENUM | Opcodes.ACC_ANNOTATION
         | Opcodes.ACC_MODULE;
 
-    private final ClassNameFilter targets;
+    private final TargetMasks targets;
 
     private final Map<String, Optional<String>> problems = new HashMap<>();
 
@@ -64,7 +68,7 @@ public abstract class ClassHierarchy {
      *
      * @param targets classes which get copy constructors
      */
-    protected ClassHierarchy(ClassNameFilter targets) {
+    protected ClassHierarchy(TargetMasks targets) {
         this.targets = targets;
     }
 
@@ -95,10 +99,11 @@ public abstract class ClassHierarchy {
     }
 
     /**
-     * Tells why the cloner never copies instances of the class, so it needs no copy constructor: Kotlin singletons
-     * ({@code object}, {@code data object}, {@code companion object}, lambda classes capturing nothing), which the
-     * cloner shares; Kotlin file facades
-     * and synthetic classes, which have no instances; jobs of Kotlin coroutines, which the cloner does not copy.
+     * Tells why the cloner never copies instances of the class, so it needs no copy constructor: singletons of Kotlin
+     * ({@code object}, {@code data object}, {@code companion object}, lambda classes capturing nothing) and Scala
+     * ({@code object}, {@code case object}, cases of Scala 3 enums), meta classes of Groovy, which the cloner shares;
+     * Kotlin file facades and synthetic classes, which have no instances; jobs of Kotlin coroutines and futures of
+     * Scala, which the cloner does not copy.
      *
      * @param name internal name
      * @return the reason or empty if instances of the class may be copied
@@ -108,26 +113,53 @@ public abstract class ClassHierarchy {
         if (info == null) {
             return Optional.empty();
         }
-        KotlinInfo kotlin = info.getKotlin();
-        if (kotlin.isKotlin() && (kotlin.holdsItself()
-            || kotlin.getKind() == KotlinInfo.CLASS_KIND && isCompanion(name, kotlin))) {
-            return Optional.of("a Kotlin singleton, shared by the cloner");
+        LanguageInfo language = info.getLanguage();
+        Optional<String> shared = shared(name, language);
+        if (shared.isPresent()) {
+            return shared;
         }
-        if (kotlin.isKotlin() && kotlin.getKind() != KotlinInfo.CLASS_KIND) {
+        if (language.isKotlin() && language.getKind() != LanguageInfo.CLASS_KIND) {
             return Optional.of("a Kotlin file facade or synthetic class");
         }
-        if (Boolean.TRUE.equals(implementsInterface(name, JOB, new HashSet<>()))) {
+        if (implementsInterface(name, KOTLIN_JOB)) {
             return Optional.of("a job of Kotlin coroutines, not copied by the cloner");
+        }
+        if (implementsInterface(name, SCALA_FUTURE)) {
+            return Optional.of("a Scala future, not copied by the cloner");
         }
         return Optional.empty();
     }
 
-    private boolean isCompanion(String name, KotlinInfo kotlin) {
-        if (kotlin.getOuter() == null) {
+    /**
+     * Tells why the cloner shares instances of the class: singletons of Kotlin and Scala, meta classes of Groovy.
+     */
+    private Optional<String> shared(String name, LanguageInfo language) {
+        if (language.isKotlin() && (language.holdsItself()
+            || language.getKind() == LanguageInfo.CLASS_KIND && isCompanion(name, language))) {
+            return Optional.of("a Kotlin singleton, shared by the cloner");
+        }
+        if (language.isScalaObject() || implementsInterface(name, SCALA_ENUM_VALUE)) {
+            return Optional.of("a Scala singleton, shared by the cloner");
+        }
+        if (implementsInterface(name, GROOVY_META_CLASS)) {
+            return Optional.of("a Groovy meta class, shared by the cloner");
+        }
+        return Optional.empty();
+    }
+
+    private boolean isCompanion(String name, LanguageInfo language) {
+        if (language.getOuter() == null) {
             return false;
         }
-        ClassInfo outer = find(kotlin.getOuter());
-        return outer != null && outer.getKotlin().holdsConstantOf(name);
+        ClassInfo outer = find(language.getOuter());
+        return outer != null && outer.getLanguage().holdsConstantOf(name);
+    }
+
+    /**
+     * Tells whether the class implements the interface, as far as the hierarchy is known.
+     */
+    private boolean implementsInterface(String name, String interfaceName) {
+        return Boolean.TRUE.equals(implementsInterface(name, interfaceName, new HashSet<>()));
     }
 
     /**
@@ -185,7 +217,7 @@ public abstract class ClassHierarchy {
             return Optional.empty();
         }
         return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
-            + "class", superName.replace('/', '.'), GenerationTargets.RESOURCE));
+            + "class", superName.replace('/', '.'), TargetMasks.RESOURCE));
     }
 
     /**

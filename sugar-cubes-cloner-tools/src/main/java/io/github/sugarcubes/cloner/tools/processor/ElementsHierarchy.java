@@ -39,10 +39,10 @@ import javax.tools.StandardLocation;
 
 import org.objectweb.asm.Opcodes;
 
-import io.github.sugarcubes.cloner.generation.ClassNameFilter;
 import io.github.sugarcubes.cloner.tools.ClassFiles;
 import io.github.sugarcubes.cloner.tools.ClassHierarchy;
 import io.github.sugarcubes.cloner.tools.ClassInfo;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 /**
  * Classes as the processor sees them: types of the compilation and of the classpath by the language model; whether a
@@ -60,7 +60,7 @@ final class ElementsHierarchy extends ClassHierarchy {
 
     private final Map<String, ClassInfo> cache = new HashMap<>();
 
-    ElementsHierarchy(ClassNameFilter targets, Elements elements, Filer filer) {
+    ElementsHierarchy(TargetMasks targets, Elements elements, Filer filer) {
         super(targets);
         this.elements = elements;
         this.filer = filer;

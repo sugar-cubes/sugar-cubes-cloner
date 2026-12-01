@@ -19,6 +19,7 @@ import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -39,13 +40,13 @@ import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.process.CommandLineArgumentProvider;
 
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
 
 /**
  * Gradle plugin {@code io.github.sugar-cubes.cloner}: after the compilation of every source set adds copy constructors
- * to the classes listed by masks in {@value GenerationTargets#RESOURCE} of the resources of the source set. If the
+ * to the classes listed by masks in {@value TargetMasks#RESOURCE} of the resources of the source set. If the
  * annotation processor of the cloner is on the processor path, the plugin passes it the masks files too, and the
  * plugin finds the classes already enhanced.
  *
@@ -54,24 +55,42 @@ import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
 public class ClonerBuildPlugin implements Plugin<Project> {
 
     /**
-     * Language of the compile tasks of a source set, besides Java, whose classes get copy constructors: Kotlin, whose
-     * Gradle plugin names them {@code compileKotlin}, {@code compileTestKotlin} and so on.
+     * Languages of the compile tasks of a source set, besides Java, whose classes get copy constructors: the Gradle
+     * plugins name them {@code compileKotlin}, {@code compileTestScala}, {@code compileGroovy} and so on.
      */
-    private static final String KOTLIN = "kotlin";
+    private static final List<String> LANGUAGES = Arrays.asList("kotlin", "scala", "groovy");
 
     @Override
     public void apply(Project project) {
         project.getPlugins().withType(JavaBasePlugin.class, java -> {
-            SourceSetContainer sourceSets = project.getExtensions().getByType(SourceSetContainer.class);
-            sourceSets.all(sourceSet -> project.getTasks()
-                .named(sourceSet.getCompileJavaTaskName(), JavaCompile.class)
-                .configure(task -> configureJava(project, task, sourceSet)));
-            // the Kotlin plugin may be applied later; the action runs only for the tasks which are created
+            SourceSetContainer sourceSets = sourceSetsOf(project);
+            // configureEach: the actions run only for the tasks which are created
+            project.getTasks().withType(JavaCompile.class).configureEach(task -> sourceSets.stream()
+                .filter(sourceSet -> task.getName().equals(sourceSet.getCompileJavaTaskName()))
+                .findFirst()
+                .ifPresent(sourceSet -> configureJava(project, task, sourceSet)));
+            // the plugins of other languages may be applied later
             project.getTasks().configureEach(task -> sourceSets.stream()
-                .filter(sourceSet -> task.getName().equals(sourceSet.getCompileTaskName(KOTLIN)))
+                .filter(sourceSet -> isCompiledBy(task, sourceSet))
                 .findFirst()
                 .ifPresent(sourceSet -> configureOther(project, task, sourceSet)));
         });
+    }
+
+    /**
+     * Returns the source sets: an extension in Gradle 5+, a property of the Java plugin convention in older Gradle;
+     * the property {@code sourceSets} of the project finds both.
+     */
+    private static SourceSetContainer sourceSetsOf(Project project) {
+        SourceSetContainer sourceSets = project.getExtensions().findByType(SourceSetContainer.class);
+        return sourceSets != null ? sourceSets : (SourceSetContainer) project.property("sourceSets");
+    }
+
+    /**
+     * Tells whether the task compiles the source set in another language than Java.
+     */
+    private static boolean isCompiledBy(Task task, SourceSet sourceSet) {
+        return LANGUAGES.stream().anyMatch(language -> task.getName().equals(sourceSet.getCompileTaskName(language)));
     }
 
     /**
@@ -79,7 +98,7 @@ public class ClonerBuildPlugin implements Plugin<Project> {
      */
     private static FileCollection inputMasks(Project project, Task task, SourceSet sourceSet) {
         FileCollection masks = project.files(project.provider(() -> sourceSet.getResources().getSrcDirs().stream()
-            .map(dir -> new File(dir, GenerationTargets.RESOURCE))
+            .map(dir -> new File(dir, TargetMasks.RESOURCE))
             .collect(Collectors.toList())))
             .filter(File::isFile);
         task.getInputs().files(masks).withPropertyName("copyConstructorTargets")
@@ -95,12 +114,14 @@ public class ClonerBuildPlugin implements Plugin<Project> {
     }
 
     /**
-     * A compile task of another language: its classes are enhanced after it; the classes of the source set compiled
-     * later (Java after Kotlin) are not visible to it, so their subclasses here get no copy constructors.
+     * A compile task of another language: its classes are enhanced after it. Scala and Groovy are compiled after Java
+     * and see the Java classes on the classpath of the task; Kotlin is compiled before Java, the Java classes are not
+     * visible to it, so subclasses of them in Kotlin get no copy constructors.
      */
     private static void configureOther(Project project, Task task, SourceSet sourceSet) {
         FileCollection masks = inputMasks(project, task, sourceSet);
-        task.doLast(new EnhanceAction(masks, sourceSet.getCompileClasspath()));
+        // the Kotlin compile task is not an AbstractCompile
+        task.doLast(new EnhanceAction(masks, task instanceof AbstractCompile ? null : sourceSet.getCompileClasspath()));
     }
 
     /**
@@ -147,7 +168,7 @@ public class ClonerBuildPlugin implements Plugin<Project> {
             List<String> lines = new ArrayList<>();
             for (File file : masks.getFiles()) {
                 try {
-                    lines.addAll(GenerationTargets.parse(file.toURI().toURL()));
+                    lines.addAll(TargetMasks.parse(file.toURI().toURL()));
                 }
                 catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -177,14 +198,11 @@ public class ClonerBuildPlugin implements Plugin<Project> {
     }
 
     /**
-     * Returns the directory of the classes compiled by the task: {@code getDestinationDirectory()} of a Java compile
-     * task or of a compile task of another language (the Kotlin Gradle plugin 1.7+), {@code getDestinationDir()} of
-     * older ones; found by reflection, so the plugin does not depend on the plugins of other languages.
+     * Returns the directory of the classes compiled by the task: {@code getDestinationDirectory()} of compile tasks of
+     * Gradle 6.1+ and of the Kotlin Gradle plugin 1.7+, {@code getDestinationDir()} of older ones; found by
+     * reflection, so the plugin works in old Gradle versions and does not depend on the plugins of other languages.
      */
     private static Optional<File> destinationOf(Task task) {
-        if (task instanceof AbstractCompile) {
-            return Optional.of(((AbstractCompile) task).getDestinationDirectory().get().getAsFile());
-        }
         Object directory = invoke(task, "getDestinationDirectory");
         if (directory instanceof DirectoryProperty) {
             return Optional.of(((DirectoryProperty) directory).get().getAsFile());

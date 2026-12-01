@@ -25,18 +25,19 @@ import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Opcodes;
 
 /**
- * What a class file tells about Kotlin: the kind of the class from {@code kotlin.Metadata}, the static final fields
- * holding instances of classes and the enclosing class. The same facts by which the cloner recognizes Kotlin
- * singletons at runtime ({@code io.github.sugarcubes.cloner.engine.KotlinTypes}), read from bytecode.
+ * What a class file tells about Kotlin and Scala: the kind of the class from {@code kotlin.Metadata}, the static final
+ * fields holding instances of classes, among them the instance of a Kotlin {@code object} ({@code INSTANCE}) or of a
+ * Scala {@code object} ({@code MODULE$}), and the enclosing class. The same facts by which the cloner recognizes
+ * singletons at runtime ({@code io.github.sugarcubes.cloner.engine.LanguageTypes}), read from bytecode.
  *
  * @author Maxim Butov
  */
-public final class KotlinInfo {
+public final class LanguageInfo {
 
     /**
-     * Not a Kotlin class.
+     * Neither a Kotlin class nor a Scala object.
      */
-    public static final KotlinInfo NONE = new KotlinInfo(0, Collections.emptySet(), null, false);
+    public static final LanguageInfo NONE = new LanguageInfo(0, Collections.emptySet(), null, false, false);
 
     /**
      * Kind of {@code kotlin.Metadata} for classes, the default value of {@code k}.
@@ -46,6 +47,8 @@ public final class KotlinInfo {
     private static final String METADATA = "Lkotlin/Metadata;";
 
     private static final String INSTANCE = "INSTANCE";
+
+    private static final String MODULE = "MODULE$";
 
     /**
      * Kind of {@code kotlin.Metadata}, {@code 0} for other classes.
@@ -61,11 +64,14 @@ public final class KotlinInfo {
 
     private final boolean holdsItself;
 
-    private KotlinInfo(int kind, Set<String> constants, String outer, boolean holdsItself) {
+    private final boolean scalaObject;
+
+    private LanguageInfo(int kind, Set<String> constants, String outer, boolean holdsItself, boolean scalaObject) {
         this.kind = kind;
         this.constants = Collections.unmodifiableSet(constants);
         this.outer = outer;
         this.holdsItself = holdsItself;
+        this.scalaObject = scalaObject;
     }
 
     /**
@@ -88,12 +94,22 @@ public final class KotlinInfo {
     }
 
     /**
-     * Tells whether the class holds its instance in {@code public static final INSTANCE}: a Kotlin {@code object}.
+     * Tells whether the class holds its instance in {@code public static final INSTANCE}: a Kotlin {@code object}, if
+     * the class is a Kotlin one.
      *
      * @return {@code true} for an object
      */
     public boolean holdsItself() {
         return holdsItself;
+    }
+
+    /**
+     * Tells whether the class holds its instance in {@code static final MODULE$}: a Scala {@code object}.
+     *
+     * @return {@code true} for a Scala object
+     */
+    public boolean isScalaObject() {
+        return scalaObject;
     }
 
     /**
@@ -127,6 +143,8 @@ public final class KotlinInfo {
         private final Set<String> constants = new HashSet<>();
 
         private boolean holdsItself;
+
+        private boolean scalaObject;
 
         private String outer;
 
@@ -166,12 +184,13 @@ public final class KotlinInfo {
                 String type = descriptor.substring(1, descriptor.length() - 1);
                 constants.add(type);
                 holdsItself |= INSTANCE.equals(field) && name.equals(type);
+                scalaObject |= MODULE.equals(field) && name.equals(type);
             }
             return super.visitField(access, field, descriptor, signature, value);
         }
 
-        KotlinInfo result() {
-            return kind == 0 ? NONE : new KotlinInfo(kind, constants, outer, holdsItself);
+        LanguageInfo result() {
+            return kind == 0 && !scalaObject ? NONE : new LanguageInfo(kind, constants, outer, holdsItself, scalaObject);
         }
 
     }

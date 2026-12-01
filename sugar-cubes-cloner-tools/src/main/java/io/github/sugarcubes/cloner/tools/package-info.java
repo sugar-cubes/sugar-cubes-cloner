@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 /**
- * Build tools of the cloner: add copy constructors (see {@link io.github.sugarcubes.cloner.generation.CopyConstructors})
+ * Build tools of the cloner: add copy constructors (see {@code io.github.sugarcubes.cloner.generation.CopyConstructors})
  * to the classes listed by masks in {@code META-INF/sugar-cubes-cloner/copy-constructors}.
  *
  * <p>This package is the common part: {@link io.github.sugarcubes.cloner.tools.CopyConstructorEnhancer} rewrites a

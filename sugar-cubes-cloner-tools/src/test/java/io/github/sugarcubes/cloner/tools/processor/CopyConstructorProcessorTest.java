@@ -45,9 +45,9 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.ClassInfo;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 class CopyConstructorProcessorTest {
 
@@ -75,7 +75,7 @@ class CopyConstructorProcessorTest {
     @Test
     void masksFile(@TempDir Path out, @TempDir Path resources) throws Exception {
         SamplesAccess.writeMasks(resources);
-        Path file = resources.resolve(GenerationTargets.RESOURCE);
+        Path file = resources.resolve(TargetMasks.RESOURCE);
 
         compile(out, new CopyConstructorProcessor(), "-A" + CopyConstructorProcessor.TARGETS_FILE + "=" + file);
 

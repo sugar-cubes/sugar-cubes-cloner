@@ -24,12 +24,12 @@ import java.util.List;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 /**
  * Goals {@code enhance} and {@code enhance-test}: add copy constructors to the compiled classes listed by masks in
- * {@value GenerationTargets#RESOURCE} of the resources. Maven copies the resources to the output directory before
+ * {@value TargetMasks#RESOURCE} of the resources. Maven copies the resources to the output directory before
  * compilation, the goal reads them there. The parameters are described in {@code META-INF/maven/plugin.xml}.
  *
  * @author Maxim Butov
@@ -59,7 +59,7 @@ public class EnhanceMojo extends AbstractMojo {
         }
         List<String> masks = ClassesDirectoryEnhancer.readMasks(Collections.singletonList(classesDirectory));
         if (masks.isEmpty()) {
-            getLog().debug(String.format("No %s, no copy constructors.", GenerationTargets.RESOURCE));
+            getLog().debug(String.format("No %s, no copy constructors.", TargetMasks.RESOURCE));
             return;
         }
         List<File> classpath = new ArrayList<>();

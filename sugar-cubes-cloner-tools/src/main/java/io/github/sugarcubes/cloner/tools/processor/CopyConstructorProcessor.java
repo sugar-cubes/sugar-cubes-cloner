@@ -44,18 +44,17 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TaskEvent;
 import com.sun.source.util.TaskListener;
 
-import io.github.sugarcubes.cloner.generation.ClassNameFilter;
-import io.github.sugarcubes.cloner.generation.GenerationTargets;
 import io.github.sugarcubes.cloner.tools.ClassFiles;
 import io.github.sugarcubes.cloner.tools.CopyConstructorEnhancer;
+import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 /**
- * Annotation processor which adds copy constructors (see {@link io.github.sugarcubes.cloner.generation.CopyConstructors})
+ * Annotation processor which adds copy constructors (see {@code io.github.sugarcubes.cloner.generation.CopyConstructors})
  * to the compiled classes listed by masks, without annotations: it processes all types of the compilation and
  * rewrites a class file right after javac has written it.
  *
  * <p>The masks are taken, in this order, from the options {@value #TARGETS} (masks separated by commas or spaces) and
- * {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value GenerationTargets#RESOURCE} in the class
+ * {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value TargetMasks#RESOURCE} in the class
  * output (Maven copies resources before compilation). Option {@value #ENHANCE}{@code =false} only checks the classes:
  * a build plugin adds the constructors then.</p>
  *
@@ -112,7 +111,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (masks.isEmpty()) {
             return;
         }
-        hierarchy = new ElementsHierarchy(ClassNameFilter.of(masks), environment.getElementUtils(),
+        hierarchy = new ElementsHierarchy(TargetMasks.of(masks), environment.getElementUtils(),
             environment.getFiler());
         enhance = !"false".equals(environment.getOptions().get(ENHANCE));
         if (!enhance) {
@@ -157,14 +156,14 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             if (file != null) {
                 for (String path : file.split(File.pathSeparator)) {
                     if (!path.isEmpty()) {
-                        masks.addAll(GenerationTargets.parse(new File(path).toURI().toURL()));
+                        masks.addAll(TargetMasks.parse(new File(path).toURI().toURL()));
                     }
                 }
             }
             else if (targets == null) {
                 FileObject resource = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "",
-                    GenerationTargets.RESOURCE);
-                masks.addAll(GenerationTargets.parse(resource.toUri().toURL()));
+                    TargetMasks.RESOURCE);
+                masks.addAll(TargetMasks.parse(resource.toUri().toURL()));
             }
         }
         catch (IOException | IllegalArgumentException e) {
