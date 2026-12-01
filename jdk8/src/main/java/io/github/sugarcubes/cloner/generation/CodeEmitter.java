@@ -134,6 +134,20 @@ public interface CodeEmitter {
     void invokeVirtual(String owner, String name, String descriptor);
 
     /**
+     * Stores the reference on the stack into a local variable.
+     *
+     * @param slot index of the local variable
+     */
+    void storeReference(int slot);
+
+    /**
+     * Jumps to the label if the reference on the stack is {@code null}.
+     *
+     * @param label target
+     */
+    void ifNull(CodeLabel label);
+
+    /**
      * Returns from a {@code void} method.
      */
     void returnVoid();

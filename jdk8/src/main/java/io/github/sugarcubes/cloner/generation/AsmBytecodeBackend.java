@@ -165,6 +165,16 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
         }
 
         @Override
+        public void storeReference(int slot) {
+            visitor.visitVarInsn(Opcodes.ASTORE, slot);
+        }
+
+        @Override
+        public void ifNull(CodeLabel label) {
+            visitor.visitJumpInsn(Opcodes.IFNULL, ((AsmLabel) label).label);
+        }
+
+        @Override
         public void returnVoid() {
             visitor.visitInsn(Opcodes.RETURN);
         }

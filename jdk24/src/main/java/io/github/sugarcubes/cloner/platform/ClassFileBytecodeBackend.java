@@ -154,6 +154,16 @@ final class ClassFileBytecodeBackend implements BytecodeBackend {
         }
 
         @Override
+        public void storeReference(int slot) {
+            code.astore(slot);
+        }
+
+        @Override
+        public void ifNull(CodeLabel label) {
+            code.ifnull(((ClassFileLabel) label).label());
+        }
+
+        @Override
         public void returnVoid() {
             code.return_();
         }

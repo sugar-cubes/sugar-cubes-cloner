@@ -35,6 +35,7 @@ import io.github.sugarcubes.cloner.ReflectionClonerBuilder;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.FieldsCopier;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
+import io.github.sugarcubes.cloner.generated.model.Chain;
 import io.github.sugarcubes.cloner.generated.model.Node;
 import io.github.sugarcubes.cloner.generated.model.Sample;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
@@ -146,6 +147,31 @@ class GeneratedCopierTest {
             Assertions.assertSame(clone, child.getParent());
         }
         Assertions.assertEquals("b", clone.getChildren().get(1).getName());
+    }
+
+    /**
+     * A link copied by another thread may be set into the field of its clone before the copier of the clone gets
+     * back from copying the field, the copier must not overwrite it.
+     */
+    @Test
+    void cyclesThroughFieldsInParallel() {
+        Cloner cloner = generating().mode(CloningMode.PARALLEL).build();
+        for (int k = 0; k < 2000; k++) {
+            Chain original = new Chain();
+            original.add("x");
+            original.add("y");
+
+            Chain clone = cloner.clone(original);
+
+            Chain.Link first = clone.getFirst();
+            Chain.Link last = clone.getLast();
+            Assertions.assertEquals("x", first.getKey());
+            Assertions.assertEquals("y", last.getKey());
+            Assertions.assertSame(last, first.getLater(), "attempt " + k);
+            Assertions.assertSame(first, last.getEarlier(), "attempt " + k);
+            Assertions.assertTrue(Arrays.asList(clone.getIndex()).contains(first), "attempt " + k);
+            Assertions.assertTrue(Arrays.asList(clone.getIndex()).contains(last), "attempt " + k);
+        }
     }
 
     @Test

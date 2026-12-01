@@ -36,7 +36,8 @@ import io.github.sugarcubes.cloner.util.Checks;
  * Copier class of a type, a subclass of {@link GeneratedFieldsCopier}: the same copying as
  * {@code engine.FieldsCopier}, with the field policy applied when the class is generated.
  *
- * <p>Local variables of {@code copyFields}: 0 - the copier, 1 - original, 2 - clone, 3 - copy context. Local
+ * <p>Local variables of {@code copyFields}: 0 - the copier, 1 - original, 2 - clone, 3 - copy context, 4 - copy of
+ * a value. Local
  * variables of {@code setField}: 0 - the copier, 1 - field index, 2 - target, 3 - value.</p>
  *
  * @author Maxim Butov
@@ -70,6 +71,8 @@ final class CopierTemplate {
     private static final int ORIGINAL = 1;
     private static final int CLONE = 2;
     private static final int CONTEXT = 3;
+
+    private static final int COPY = 4;
     private static final int INDEX = 1;
     private static final int TARGET = 2;
     private static final int VALUE = 3;
@@ -251,27 +254,45 @@ final class CopierTemplate {
     }
 
     /**
-     * Non-final field: {@code clone.f = original.f}, {@code null} or {@code copyReference(...)}.
+     * Non-final field: {@code clone.f = original.f}, {@code null} or the copy of the value.
      */
     private void copyDirect(CodeEmitter code, FieldPlan field) {
+        if (field.isHole()) {
+            copyHole(code, field);
+            return;
+        }
         loadTyped(code, CLONE);
         if (field.action == CopyAction.CLEAR) {
             code.pushNull();
-        }
-        else if (field.isHole()) {
-            code.loadReference(0);
-            code.loadReference(CONTEXT);
-            readOriginal(code, field);
-            code.loadReference(CLONE);
-            code.pushInt(field.index);
-            code.invokeVirtual(SUPER, "copyReference",
-                Descriptors.method(Object.class, CopyContext.class, Object.class, Object.class, int.class));
-            code.checkCast(Descriptors.castType(field.field.getType()));
         }
         else {
             readOriginal(code, field);
         }
         code.putField(owner, field.field.getName(), field.descriptor);
+    }
+
+    /**
+     * Non-final reference field: {@code copy = copyReference(...); if (copy != null) clone.f = copy}. The field of the
+     * new clone is {@code null} already; a clone created later is written by {@code setField}, maybe by another thread
+     * before {@code copyReference} returns, and must not be overwritten.
+     */
+    private void copyHole(CodeEmitter code, FieldPlan field) {
+        code.loadReference(0);
+        code.loadReference(CONTEXT);
+        readOriginal(code, field);
+        code.loadReference(CLONE);
+        code.pushInt(field.index);
+        code.invokeVirtual(SUPER, "copyReference",
+            Descriptors.method(Object.class, CopyContext.class, Object.class, Object.class, int.class));
+        code.storeReference(COPY);
+        code.loadReference(COPY);
+        CodeLabel skip = code.newLabel();
+        code.ifNull(skip);
+        loadTyped(code, CLONE);
+        code.loadReference(COPY);
+        code.checkCast(Descriptors.castType(field.field.getType()));
+        code.putField(owner, field.field.getName(), field.descriptor);
+        code.bind(skip);
     }
 
     /**

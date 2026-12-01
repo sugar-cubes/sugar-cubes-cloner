@@ -107,7 +107,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value original value
      * @param target clone holding the field
      * @param index index of the field for {@link #setField(int, Object, Object)}
-     * @return the clone of the value, or {@code null} if it will be set later
+     * @return the clone of the value, or {@code null} if it is set later: the caller must not write {@code null} over it
      * @throws Exception if copying fails
      */
     public final Object copyReference(CopyContext context, Object value, Object target, int index) throws Exception {

@@ -22,7 +22,9 @@ import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
+import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.Cloners;
+import io.github.sugarcubes.cloner.CloningMode;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.Toolsets;
@@ -62,6 +64,29 @@ class ClassFileBackendTest {
         Assertions.assertSame(clone.getOwner(), clone.getNext());
         Assertions.assertSame(clone, clone.getOwner().getNext());
         Assertions.assertEquals("owner", clone.getOwner().getName());
+    }
+
+    /**
+     * A clone copied by another thread may be set into a field before the copier gets back from copying the field,
+     * the copier must not overwrite it.
+     */
+    @Test
+    void cyclesAreClonedInParallel() {
+        Cloner cloner = Cloners.builder().generatedCopiers(true).mode(CloningMode.PARALLEL).build();
+        for (int k = 0; k < 2000; k++) {
+            Item owner = new Item(1, "owner", 1.5, null);
+            Item item = new Item(2, "item", 2.5, owner);
+            owner.setNext(item);
+            item.setNext(owner);
+
+            // the array lets other threads copy the items
+            Object[] clones = cloner.clone(new Object[] {item, owner});
+
+            Item clone = (Item) clones[0];
+            Assertions.assertSame(clones[1], clone.getOwner(), "attempt " + k);
+            Assertions.assertSame(clones[1], clone.getNext(), "attempt " + k);
+            Assertions.assertSame(clone, clone.getOwner().getNext(), "attempt " + k);
+        }
     }
 
     @Test
