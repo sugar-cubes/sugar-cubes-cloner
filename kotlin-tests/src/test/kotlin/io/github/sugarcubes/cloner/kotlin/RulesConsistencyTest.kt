@@ -1,0 +1,101 @@
+package io.github.sugarcubes.cloner.kotlin
+
+import io.github.sugarcubes.cloner.Cloners
+import io.github.sugarcubes.cloner.UncopyableObjectException
+import io.github.sugarcubes.cloner.generation.ClassNameFilter
+import io.github.sugarcubes.cloner.tools.ClassHierarchy
+import io.github.sugarcubes.cloner.tools.ClassInfo
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.lang.reflect.Modifier
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.Paths
+
+/**
+ * The cloner at runtime (by reflection) and the build tools (by bytecode) recognize the same Kotlin classes.
+ */
+class RulesConsistencyTest {
+
+    private val packageName = Address::class.java.`package`.name
+
+    private val classes: Path = Paths.get(Address::class.java.protectionDomain.codeSource.location.toURI())
+        .resolve(packageName.replace('.', '/'))
+
+    /**
+     * The build tools read the compiled classes of the tests.
+     */
+    private val hierarchy = object : ClassHierarchy(ClassNameFilter.of(listOf("$packageName.**"))) {
+
+        override fun find(name: String): ClassInfo? {
+            val file = classes.resolve(name.substringAfterLast('/') + ".class")
+            if (name.startsWith(packageName.replace('.', '/')) && Files.exists(file)) {
+                return ClassInfo.read(Files.readAllBytes(file))
+            }
+            val resource = javaClass.classLoader.getResourceAsStream("$name.class") ?: return null
+            return resource.use { ClassInfo.read(it.readBytes()) }
+        }
+
+        override fun isLocal(name: String) = name.startsWith(packageName.replace('.', '/'))
+    }
+
+    private fun neverCopied(type: Class<*>) = hierarchy.neverCopied(type.name.replace('.', '/'))
+
+    /**
+     * Every instance held in a static final field of its own class: singletons, companion objects, and constants of
+     * ordinary classes, e.g. Config.DEFAULT.
+     */
+    private fun constants(): Map<Class<*>, Any> {
+        val result = linkedMapOf<Class<*>, Any>()
+        Files.list(classes).use { files ->
+            for (file in files.iterator().asSequence().filter { it.toString().endsWith(".class") }.toList()) {
+                val type = Class.forName("$packageName.${file.fileName.toString().removeSuffix(".class")}")
+                if (type.isEnum) {
+                    // enum constants are shared as enums, and enums are not classes for the build tools
+                    continue
+                }
+                for (holder in listOfNotNull(type, type.declaringClass)) {
+                    for (field in holder.declaredFields) {
+                        if (Modifier.isStatic(field.modifiers) && Modifier.isFinal(field.modifiers) && field.type == type) {
+                            field.isAccessible = true
+                            result[type] = field.get(null)
+                        }
+                    }
+                }
+            }
+        }
+        return result
+    }
+
+    @Test
+    fun singletonsAreTheSame() {
+        val constants = constants()
+        assertTrue(constants.keys.containsAll(listOf(Settings::class.java, Empty::class.java,
+            Config.Companion::class.java, Registry.Shared::class.java, Config::class.java)), constants.keys.toString())
+
+        for ((type, instance) in constants) {
+            val sharedAtRuntime = Cloners.clone(instance) === instance
+            val skippedByTools = neverCopied(type).map { it.contains("singleton") }.orElse(false)
+            assertEquals(sharedAtRuntime, skippedByTools, type.name)
+        }
+        assertEquals(false, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
+    }
+
+    @Test
+    fun jobsAreNeverCopied() {
+        assertThrows(UncopyableObjectException::class.java) { Cloners.clone(Task()) }
+        assertTrue(neverCopied(Task::class.java).isPresent)
+    }
+
+    @Test
+    fun ordinaryClassesAreCopied() {
+        for (type in listOf(Address::class.java, Customer::class.java, Account::class.java, Holder::class.java,
+            Config::class.java)) {
+            assertEquals(false, neverCopied(type).isPresent, type.name)
+        }
+        assertTrue(neverCopied(Class.forName("$packageName.ModelKt")).isPresent)
+    }
+
+}
