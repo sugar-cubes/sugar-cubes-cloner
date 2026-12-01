@@ -59,6 +59,16 @@ feat(api)!: rename Cloners.reflection() to defaults()
 build: upgrade Gradle to 9.9.1
 ```
 
+## Tests
+
+`./gradlew build` runs all tests. Gradle runs on JDK 17, see
+[gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties), the tests too; `-PtestJdk=21` runs them on another
+JDK, `-PtestJdkVendor=ibm` on OpenJ9.
+
+The modules in `tests/` test the cloner and its build tools with the classes of other JVM languages, one module per
+version of a language (`kotlin-1.9`, `scala-3.3`, `groovy-6`, ...); the sources shared by the versions of a language
+are in `tests/<language>`. The tests of a module whose classes need a newer JDK than `-PtestJdk` are skipped.
+
 ## Changelog
 
 [CHANGELOG.md](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org): it is written for the users

@@ -17,6 +17,8 @@ nav = [
   { "Performance" = "performance.md" },
   { "Build tools" = "build-tools.md" },
   { "Kotlin" = "kotlin.md" },
+  { "Scala" = "scala.md" },
+  { "Groovy" = "groovy.md" },
   { "Troubleshooting" = "troubleshooting.md" },
   { "Changelog" = "https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CHANGELOG.md" },
   # the Javadoc is copied to api/ after the site is built

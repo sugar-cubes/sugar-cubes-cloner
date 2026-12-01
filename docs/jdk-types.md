@@ -12,7 +12,8 @@ The clone references the same instances: strings, boxed primitives, `BigInteger`
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
 objects (`Method`, `Field`, ...), method handles, `ThreadLocal` and `ClassValue` keys, process handles, `Runtime`.
-Kotlin singletons (`object`, `data object`, `companion object`) are shared too, see [Kotlin](kotlin.md#objects).
+Kotlin and Scala singletons (`object` declarations) are shared too, see [Kotlin](kotlin.md#objects) and
+[Scala](scala.md#objects), and so are [Groovy meta classes](groovy.md#meta-classes).
 
 ## Lambdas
 

@@ -55,7 +55,7 @@ The Maven and Gradle plugins add copy constructors to Kotlin classes too:
 
 - Maven: the Kotlin Maven plugin compiles to `target/classes`, which the goal `enhance` processes;
 - Gradle: the plugin enhances the output of `compileKotlin` (`compileTestKotlin`, ...) as it does with
-  `compileJava`; tested with the Kotlin Gradle plugins 1.9 and 2.4 in Gradle 8.11 and 9.
+  `compileJava`; tested with the Kotlin Gradle plugins 1.9 and 2.4 in Gradle 6.8 and 9.
 
 Kotlin singletons, file facades (`ModelKt`) and coroutine jobs get no copy constructors: the cloner never copies them.
 In a project with Kotlin and Java, Kotlin is compiled first, so a Kotlin class whose superclass is a Java class of the

@@ -18,8 +18,10 @@ com.acme.model.**
 `!` excludes. Interfaces, enums and annotations are ignored. A class gets a copy constructor only if its superclass is
 `Object`, `Record` or a class with a copy constructor; other listed classes are reported.
 
-Kotlin classes get copy constructors from the Maven and Gradle plugins, see [Kotlin](kotlin.md#build-tools). Classes
-which the cloner never copies (Kotlin singletons and file facades, coroutine jobs) are skipped.
+Kotlin, Scala and Groovy classes get copy constructors from the Maven and Gradle plugins, see
+[Kotlin](kotlin.md#build-tools), [Scala](scala.md#build-tools) and [Groovy](groovy.md#build-tools). Classes which the
+cloner never copies (Kotlin and Scala singletons, Kotlin file facades, coroutine jobs, Scala futures, Groovy meta
+classes) are skipped.
 
 The tools read class files up to Java 28. A class of a newer Java version is left as it is with a warning, the cloner
 copies it as usual; a newer version of the tools reads it.
@@ -34,9 +36,13 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
   `-Asugarcubes.cloner.enhance=false` (only check). Without options it reads the masks from the class output, where
   Maven copies resources before compilation.
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
-  compiler.
-* Gradle plugin `io.github.sugar-cubes.cloner`: enhances the classes of every source set after `compileJava` and
-  `compileKotlin` and passes the masks to the processor if it is on the processor path.
+  compiler. Maven 3.0 and newer, tested with Maven 3.0.5, 3.10 and 4.0.
+* Gradle plugin `io.github.sugar-cubes.cloner`: enhances the classes of every source set after `compileJava`,
+  `compileKotlin`, `compileScala` and `compileGroovy` and passes the masks to the processor if it is on the processor
+  path. Gradle 4.9 and newer, tested with Gradle 4.9, 6.8, 7.0 and the current one.
+
+The tools run on JDK 8 and newer and do not depend on the cloner: the plugins bring only the tools and ASM into the
+build. The compiled classes refer to the cloner, which the project depends on anyway.
 
 ### Maven
 
