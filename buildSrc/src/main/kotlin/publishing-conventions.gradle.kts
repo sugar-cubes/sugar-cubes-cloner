@@ -67,6 +67,14 @@ publishing {
 // property signingKeyId tells the key which signs: without it Gradle may take a subkey which only encrypts.
 val signingKey = providers.gradleProperty("signingKey").orNull
 val release = !version.toString().endsWith("-SNAPSHOT")
+
+/**
+ * Tells whether the build publishes to Maven repositories and only to TestRepo.
+ */
+fun publishesOnlyToTestRepo(): Boolean {
+    val publishing = gradle.taskGraph.allTasks.filterIsInstance<PublishToMavenRepository>()
+    return publishing.isNotEmpty() && publishing.all { it.repository.name == "TestRepo" }
+}
 signing {
     if (signingKey != null) {
         useInMemoryPgpKeys(providers.gradleProperty("signingKeyId").orNull?.takeIf { it.isNotBlank() }, signingKey,
@@ -76,4 +84,10 @@ signing {
     if (signingKey != null || release) {
         sign(publishing.publications)
     }
+}
+
+// the functional tests of the build tools publish to TestRepo of the build directory, where the modules need no
+// signatures: a build of a tagged commit passes without the key
+tasks.withType<Sign>().configureEach {
+    onlyIf("the modules are published outside TestRepo") { !publishesOnlyToTestRepo() }
 }
