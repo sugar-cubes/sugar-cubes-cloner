@@ -50,7 +50,7 @@ build. The compiled classes refer to the cloner, which the project depends on an
 <plugin>
   <groupId>io.github.sugar-cubes</groupId>
   <artifactId>sugar-cubes-cloner-tools</artifactId>
-  <version>2.0.0</version>
+  <version>2.1.0</version>
   <executions>
     <execution>
       <goals>
@@ -71,7 +71,7 @@ Processor:
       <path>
         <groupId>io.github.sugar-cubes</groupId>
         <artifactId>sugar-cubes-cloner-tools</artifactId>
-        <version>2.0.0</version>
+        <version>2.1.0</version>
       </path>
     </annotationProcessorPaths>
   </configuration>
@@ -96,13 +96,13 @@ pluginManagement {
 // build.gradle.kts
 plugins {
     java
-    id("io.github.sugar-cubes.cloner") version "2.0.0"
+    id("io.github.sugar-cubes.cloner") version "2.1.0"
 }
 
 dependencies {
-    implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.0.0")
+    implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.1.0")
     // optional: enhancing at compilation, also in IntelliJ IDEA builds
-    annotationProcessor("io.github.sugar-cubes:sugar-cubes-cloner-tools:2.0.0")
+    annotationProcessor("io.github.sugar-cubes:sugar-cubes-cloner-tools:2.1.0")
 }
 ```
 

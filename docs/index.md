@@ -23,14 +23,14 @@ Order clone = Cloners.clone(order);
     <dependency>
         <groupId>io.github.sugar-cubes</groupId>
         <artifactId>sugar-cubes-cloner</artifactId>
-        <version>2.0.0</version>
+        <version>2.1.0</version>
     </dependency>
     ```
 
 === "Gradle"
 
     ```kotlin
-    implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.0.0")
+    implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.1.0")
     ```
 
 The library has no required dependencies.

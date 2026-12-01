@@ -1,5 +1,28 @@
 # Changelog
 
+## [2.1.0] - 2026-12-01
+
+_Classes of Kotlin, Scala and Groovy are cloned and enhanced at build time, the build tools work in Maven 3.0+ and Gradle 4.9+._
+
+### Changed
+
+- Copy capturing lambdas from the copies of the captured values, as records, instead of sharing them with the captured objects of the original; lambdas capturing nothing are still shared. A lambda whose captured values cannot be read (a closed package) and an instance of another hidden class with state fail with `UncopyableObjectException` unless `CopyAction.ORIGINAL` shares them ([`aaeb5ff`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/aaeb5ff)) (Maxim Butov)
+- Share Kotlin objects and companion objects, Scala objects (`Nil`, `None`), Scala 3 enum cases and Groovy metaclasses instead of copying them: these languages compare them by identity ([`88c87ff`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/88c87ff), [`281dbbe`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/281dbbe)) (Maxim Butov)
+- Fail with `UncopyableObjectException` on `kotlinx.coroutines.Job` and `scala.concurrent.Future`: their copies never complete ([`88c87ff`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/88c87ff), [`281dbbe`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/281dbbe)) (Maxim Butov)
+
+### Added
+
+- Enhance the classes compiled by Kotlin, Scala and Groovy in the Gradle plugin ([`7d246ac`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/7d246ac), [`672d0a6`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/672d0a6)) (Maxim Butov)
+- Support Maven 3.0+ including Maven 4 and Gradle 4.9+ in the build tools ([`672d0a6`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/672d0a6)) (Maxim Butov)
+- Give no copy constructors to the classes which the cloner never copies: singletons of Kotlin and Scala, Kotlin file facades, synthetic classes, coroutine jobs and Scala futures ([`d46f204`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/d46f204), [`672d0a6`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/672d0a6)) (Maxim Butov)
+- Describe Kotlin, Scala and Groovy support in the documentation ([`91ae572`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/91ae572), [`b3b3421`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/b3b3421)) (Maxim Butov)
+
+### Fixed
+
+- Keep the references copied by other threads in the parallel mode: a generated copier could overwrite a field already set by another thread with `null` ([`8e4812a`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/8e4812a)) (Maxim Butov)
+- Load the Gradle plugin in Gradle versions (e.g. 7.0, 8.3) which failed to read the Java 24 classes of the cloner jar: the build tools no longer depend on the cloner ([`672d0a6`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/672d0a6)) (Maxim Butov)
+- Skip class files of Java versions newer than the bytecode library knows with a warning instead of failing the build ([`e005279`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/e005279)) (Maxim Butov)
+
 ## [2.0.0] - 2026-12-01
 
 _A redesign: the implementation is hidden behind the exported packages `io.github.sugarcubes.cloner` and `io.github.sugarcubes.cloner.spi`, the low-level mechanisms form a toolset chosen for the running JVM, copiers are generated at runtime or at build time._
@@ -42,4 +65,5 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 _Releases before 2.0.0 are described on [GitHub](https://github.com/sugar-cubes/sugar-cubes-cloner/releases)._
 
+[2.1.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.1.0
 [2.0.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.0.0
