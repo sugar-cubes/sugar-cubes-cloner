@@ -44,6 +44,13 @@
 
     <module name="NewlineAtEndOfFile"/>
 
+    <!-- Every package has package-info.java with its javadoc. The modules of the newer JDK versions of the
+         multi-release jar add classes to the packages of the base module, which describes them: they set the
+         property javadocPackageSeverity to ignore. -->
+    <module name="JavadocPackage">
+        <property name="severity" value="${javadocPackageSeverity}" default="error"/>
+    </module>
+
     <module name="LineLength">
         <property name="fileExtensions" value="java"/>
         <property name="ignorePattern" value="^$"/>

@@ -5,6 +5,11 @@ plugins {
     id("build-utils")
 }
 
+// the packages are described by package-info.java of the base module jdk8
+checkstyle {
+    configProperties["javadocPackageSeverity"] = "ignore"
+}
+
 dependencies {
 
     implementation(project(":jdk8"))

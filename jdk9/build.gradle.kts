@@ -6,6 +6,11 @@ plugins {
     id("me.champeau.jmh") version "0.7.4"
 }
 
+// the packages are described by package-info.java of the base module jdk8
+checkstyle {
+    configProperties["javadocPackageSeverity"] = "ignore"
+}
+
 dependencies {
 
     implementation(project(":jdk8"))
