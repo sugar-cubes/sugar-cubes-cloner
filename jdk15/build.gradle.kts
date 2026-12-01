@@ -16,8 +16,7 @@ dependencies {
     implementation(project(":jdk9"))
 
     testImplementation(testFixtures(project(":jdk8")))
-    testImplementation("org.hamcrest:hamcrest:2.2")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
+    testImplementation(libs.hamcrest)
 
 }
 

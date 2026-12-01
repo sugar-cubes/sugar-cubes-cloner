@@ -10,8 +10,10 @@ repositories {
 }
 
 dependencies {
-    // Gradle 9 does not provide the launcher, the version comes from the JUnit BOM of junit-jupiter
-    "testRuntimeOnly"("org.junit.platform:junit-platform-launcher")
+    "testImplementation"(platform(catalogLibrary("junit-bom")))
+    "testImplementation"(catalogLibrary("junit-jupiter"))
+    // Gradle 9 does not provide the launcher
+    "testRuntimeOnly"(catalogLibrary("junit-platform-launcher"))
 }
 
 tasks.withType<JavaCompile> {

@@ -17,12 +17,10 @@ dependencies {
     implementation(project(":jdk15"))
 
     testImplementation(testFixtures(project(":jdk8")))
-    testImplementation("org.hamcrest:hamcrest:2.2")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
+    testImplementation(libs.hamcrest)
 
-    testImplementation("org.jeasy:easy-random:5.0.0")
-    testImplementation("org.jeasy:easy-random-core:5.0.0")
-    testImplementation("org.ow2.asm:asm:9.11.1")
+    testImplementation(libs.bundles.easy.random)
+    testImplementation(libs.asm)
 
 
 }
@@ -62,9 +60,10 @@ val agent = configurations.create("agent") {
 
 dependencies {
     agent(project(":jdk8"))
-    "moduleOpeningTestImplementation"("org.junit.jupiter:junit-jupiter:5.10.0")
-    "moduleOpeningTestRuntimeOnly"("org.junit.platform:junit-platform-launcher")
-    "moduleOpeningTestImplementation"("io.github.toolfactory:narcissus:1.0.14")
+    "moduleOpeningTestImplementation"(platform(libs.junit.bom))
+    "moduleOpeningTestImplementation"(libs.junit.jupiter)
+    "moduleOpeningTestRuntimeOnly"(libs.junit.platform.launcher)
+    "moduleOpeningTestImplementation"(libs.narcissus)
 }
 
 fun Test.moduleOpeningTest() {

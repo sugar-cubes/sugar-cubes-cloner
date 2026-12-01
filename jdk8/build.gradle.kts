@@ -7,12 +7,12 @@ plugins {
 
 dependencies {
 
-    testFixturesImplementation("org.hamcrest:hamcrest:2.2")
-    testFixturesImplementation("org.junit.jupiter:junit-jupiter:5.9.0")
+    testFixturesImplementation(libs.hamcrest)
+    testFixturesImplementation(platform(libs.junit.bom))
+    testFixturesImplementation(libs.junit.jupiter)
 
-    testImplementation("org.hamcrest:hamcrest:2.2")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.9.0")
-    testImplementation("org.ow2.asm:asm:9.11.1")
+    testImplementation(libs.hamcrest)
+    testImplementation(libs.asm)
 
 }
 

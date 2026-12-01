@@ -1,7 +1,7 @@
 import com.diffplug.gradle.spotless.SpotlessExtension
 
 plugins {
-    id("com.diffplug.spotless") version "8.11.0" apply false
+    alias(libs.plugins.spotless) apply false
     // version from the Git tags
     id("git-version")
     // publishing of the modules to Maven Central through the Central Portal

@@ -3,7 +3,7 @@ plugins {
     id("optional-dependencies")
     id("checkstyle-conventions")
     id("build-utils")
-    id("me.champeau.jmh") version "0.7.4"
+    alias(libs.plugins.jmh)
 }
 
 // the packages are described by package-info.java of the base module jdk8
@@ -16,13 +16,12 @@ dependencies {
     implementation(project(":jdk8"))
 
     testImplementation(testFixtures(project(":jdk8")))
-    testImplementation("org.hamcrest:hamcrest:2.2")
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
+    testImplementation(libs.hamcrest)
 
-    jmh("com.esotericsoftware:kryo:5.5.0")
-    jmh("io.github.kostaskougios:cloning:1.10.3")
-    jmh("org.ow2.asm:asm:9.11.1")
-    jmh("io.github.toolfactory:narcissus:1.0.14")
+    jmh(libs.kryo)
+    jmh(libs.cloning)
+    jmh(libs.asm)
+    jmh(libs.narcissus)
     // the multi-release jar: benchmarks run the platform of the running JDK, not the one of this module
     jmh(project(":sugar-cubes-cloner"))
 

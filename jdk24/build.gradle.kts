@@ -18,8 +18,7 @@ dependencies {
     implementation(project(":jdk16"))
 
     testImplementation(testFixtures(project(":jdk8")))
-    testImplementation("org.junit.jupiter:junit-jupiter:5.10.0")
-    testImplementation("org.ow2.asm:asm:9.11.1")
+    testImplementation(libs.asm)
 
 }
 
