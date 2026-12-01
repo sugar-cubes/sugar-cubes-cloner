@@ -52,6 +52,8 @@ public final class ClassInfo {
 
     private final boolean serialVersionUid;
 
+    private final KotlinInfo kotlin;
+
     /**
      * Constructor.
      *
@@ -64,6 +66,24 @@ public final class ClassInfo {
      */
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
         boolean serialVersionUid) {
+        this(name, access, superName, interfaces, copyConstructor, serialVersionUid, KotlinInfo.NONE);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param name internal name
+     * @param access access flags of the class
+     * @param superName internal name of the superclass, {@code null} for {@code Object}
+     * @param interfaces internal names of the interfaces
+     * @param copyConstructor whether the class has a copy constructor
+     * @param serialVersionUid whether the class declares {@code serialVersionUID}
+     * @param kotlin what the class file tells about Kotlin
+     */
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
+        boolean serialVersionUid, KotlinInfo kotlin) {
+        this.kotlin = kotlin;
         this.name = name;
         this.access = access;
         this.superName = superName;
@@ -83,7 +103,7 @@ public final class ClassInfo {
         String name = reader.getClassName();
         String descriptor = CopyConstructors.descriptor(name);
         boolean[] members = new boolean[2];
-        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+        ClassVisitor own = new ClassVisitor(Opcodes.ASM9) {
 
             @Override
             public FieldVisitor visitField(int access, String field, String fieldDescriptor, String signature,
@@ -103,9 +123,11 @@ public final class ClassInfo {
                 return null;
             }
 
-        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        };
+        KotlinInfo.Reader kotlin = new KotlinInfo.Reader(name, own);
+        reader.accept(kotlin, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         return new ClassInfo(name, reader.getAccess(), reader.getSuperName(), Arrays.asList(reader.getInterfaces()),
-            members[0], members[1]);
+            members[0], members[1], kotlin.result());
     }
 
     /**
@@ -160,6 +182,15 @@ public final class ClassInfo {
      */
     public boolean declaresSerialVersionUid() {
         return serialVersionUid;
+    }
+
+    /**
+     * Returns what the class file tells about Kotlin.
+     *
+     * @return Kotlin information, {@link KotlinInfo#NONE} for other classes
+     */
+    public KotlinInfo getKotlin() {
+        return kotlin;
     }
 
     /**

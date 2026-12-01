@@ -58,7 +58,8 @@ public final class CopyConstructorEnhancer {
         ALREADY_ENHANCED,
 
         /**
-         * The class does not match the masks or is not a class: interface, enum, annotation, descriptor.
+         * The class does not match the masks, is not a class (interface, enum, annotation, descriptor) or is never
+         * copied by the cloner (e.g. a Kotlin singleton).
          */
         IGNORED,
 
@@ -158,7 +159,7 @@ public final class CopyConstructorEnhancer {
     public static Result enhance(byte[] bytes, ClassHierarchy hierarchy) {
         ClassInfo info = ClassInfo.read(bytes);
         String name = info.getName();
-        if (!hierarchy.isTarget(name) || !ClassHierarchy.isClass(info)) {
+        if (isIgnored(info, hierarchy)) {
             return new Result(Status.IGNORED, bytes, null);
         }
         if (info.hasCopyConstructor()) {
@@ -184,6 +185,15 @@ public final class CopyConstructorEnhancer {
         }
         reader.accept(visitor, 0);
         return new Result(Status.ENHANCED, writer.toByteArray(), null);
+    }
+
+    /**
+     * Tells whether the class needs no copy constructor: it does not match the masks, is not a class or is never
+     * copied by the cloner.
+     */
+    private static boolean isIgnored(ClassInfo info, ClassHierarchy hierarchy) {
+        String name = info.getName();
+        return !hierarchy.isTarget(name) || !ClassHierarchy.isClass(info) || hierarchy.neverCopied(name).isPresent();
     }
 
     /**

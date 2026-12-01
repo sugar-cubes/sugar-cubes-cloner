@@ -50,6 +50,8 @@ public abstract class ClassHierarchy {
 
     private static final String SERIALIZABLE = "java/io/Serializable";
 
+    private static final String JOB = "kotlinx/coroutines/Job";
+
     private static final int NOT_A_CLASS = Opcodes.ACC_INTERFACE | Opcodes.ACC_ENUM | Opcodes.ACC_ANNOTATION
         | Opcodes.ACC_MODULE;
 
@@ -93,6 +95,42 @@ public abstract class ClassHierarchy {
     }
 
     /**
+     * Tells why the cloner never copies instances of the class, so it needs no copy constructor: Kotlin singletons
+     * ({@code object}, {@code data object}, {@code companion object}, lambda classes capturing nothing), which the
+     * cloner shares; Kotlin file facades
+     * and synthetic classes, which have no instances; jobs of Kotlin coroutines, which the cloner does not copy.
+     *
+     * @param name internal name
+     * @return the reason or empty if instances of the class may be copied
+     */
+    public Optional<String> neverCopied(String name) {
+        ClassInfo info = find(name);
+        if (info == null) {
+            return Optional.empty();
+        }
+        KotlinInfo kotlin = info.getKotlin();
+        if (kotlin.isKotlin() && (kotlin.holdsItself()
+            || kotlin.getKind() == KotlinInfo.CLASS_KIND && isCompanion(name, kotlin))) {
+            return Optional.of("a Kotlin singleton, shared by the cloner");
+        }
+        if (kotlin.isKotlin() && kotlin.getKind() != KotlinInfo.CLASS_KIND) {
+            return Optional.of("a Kotlin file facade or synthetic class");
+        }
+        if (Boolean.TRUE.equals(implementsInterface(name, JOB, new HashSet<>()))) {
+            return Optional.of("a job of Kotlin coroutines, not copied by the cloner");
+        }
+        return Optional.empty();
+    }
+
+    private boolean isCompanion(String name, KotlinInfo kotlin) {
+        if (kotlin.getOuter() == null) {
+            return false;
+        }
+        ClassInfo outer = find(kotlin.getOuter());
+        return outer != null && outer.getKotlin().holdsConstantOf(name);
+    }
+
+    /**
      * Tells whether the class is a class, the only kind which gets copy constructors.
      *
      * @param info class
@@ -110,7 +148,8 @@ public abstract class ClassHierarchy {
      */
     public Optional<String> targetProblem(String name) {
         ClassInfo info = find(name);
-        if (info == null || !isTarget(name) || !isClass(info) || info.hasCopyConstructor()) {
+        if (info == null || !isTarget(name) || !isClass(info) || info.hasCopyConstructor()
+            || neverCopied(name).isPresent()) {
             return Optional.empty();
         }
         return problem(name);
@@ -170,11 +209,11 @@ public abstract class ClassHierarchy {
      * @return {@code true} or {@code false}, {@code null} if a supertype is not found
      */
     public Boolean isSerializable(String name) {
-        return isSerializable(name, new HashSet<>());
+        return implementsInterface(name, SERIALIZABLE, new HashSet<>());
     }
 
-    private Boolean isSerializable(String name, Set<String> visited) {
-        if (SERIALIZABLE.equals(name)) {
+    private Boolean implementsInterface(String name, String interfaceName, Set<String> visited) {
+        if (interfaceName.equals(name)) {
             return true;
         }
         if (!visited.add(name)) {
@@ -186,18 +225,18 @@ public abstract class ClassHierarchy {
         }
         boolean unknown = false;
         for (String type : info.getInterfaces()) {
-            Boolean serializable = isSerializable(type, visited);
-            if (Boolean.TRUE.equals(serializable)) {
+            Boolean implemented = implementsInterface(type, interfaceName, visited);
+            if (Boolean.TRUE.equals(implemented)) {
                 return true;
             }
-            unknown |= serializable == null;
+            unknown |= implemented == null;
         }
         if (info.getSuperName() != null) {
-            Boolean serializable = isSerializable(info.getSuperName(), visited);
-            if (Boolean.TRUE.equals(serializable)) {
+            Boolean implemented = implementsInterface(info.getSuperName(), interfaceName, visited);
+            if (Boolean.TRUE.equals(implemented)) {
                 return true;
             }
-            unknown |= serializable == null;
+            unknown |= implemented == null;
         }
         return unknown ? null : false;
     }
