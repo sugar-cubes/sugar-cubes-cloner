@@ -45,25 +45,3 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORG_GRADLE_PROJECT_centralPortalUsername: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
           ORG_GRADLE_PROJECT_centralPortalPassword: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
-
-  kotlin:
-    # the Kotlin tests with other compilers: the newest is tested by the build job
-    runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        options:
-          # the oldest Kotlin which works in Gradle 9, lambdas compiled to classes
-          - -PkotlinVersion=1.9.25
-          # the newest Kotlin with lambdas compiled to classes
-          - -PkotlinLambdas=class
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
-      - name: Kotlin tests
-        run: ./gradlew :kotlin-tests:test ${{ matrix.options }}

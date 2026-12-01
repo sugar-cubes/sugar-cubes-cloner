@@ -1,14 +1,3 @@
-pluginManagement {
-    resolutionStrategy {
-        eachPlugin {
-            if (requested.id.id == "org.jetbrains.kotlin.jvm") {
-                // the Kotlin compiler of the module kotlin-tests, e.g. -PkotlinVersion=2.0.21
-                useVersion(providers.gradleProperty("kotlinVersion").getOrElse("2.4.21"))
-            }
-        }
-    }
-}
-
 plugins {
     // downloads JDK toolchains (8, 9, 15, 16, 17) which are not installed locally
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
@@ -25,4 +14,13 @@ include("jdk16")
 include("jdk24")
 include("sugar-cubes-cloner")
 include("sugar-cubes-cloner-tools")
-include("kotlin-tests")
+// tests with the classes of other JVM languages, one module per version of a language, see tests/
+include("tests:kotlin-1.9")
+include("tests:kotlin-2.4")
+include("tests:scala-2.13")
+include("tests:scala-3.3")
+include("tests:scala-3.10")
+include("tests:groovy-3")
+include("tests:groovy-4")
+include("tests:groovy-5")
+include("tests:groovy-6")

@@ -2,9 +2,9 @@ package io.github.sugarcubes.cloner.kotlin
 
 import io.github.sugarcubes.cloner.Cloners
 import io.github.sugarcubes.cloner.UncopyableObjectException
-import io.github.sugarcubes.cloner.generation.ClassNameFilter
 import io.github.sugarcubes.cloner.tools.ClassHierarchy
 import io.github.sugarcubes.cloner.tools.ClassInfo
+import io.github.sugarcubes.cloner.tools.TargetMasks
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -27,7 +27,7 @@ class RulesConsistencyTest {
     /**
      * The build tools read the compiled classes of the tests.
      */
-    private val hierarchy = object : ClassHierarchy(ClassNameFilter.of(listOf("$packageName.**"))) {
+    private val hierarchy = object : ClassHierarchy(TargetMasks.of(listOf("$packageName.**"))) {
 
         override fun find(name: String): ClassInfo? {
             val file = classes.resolve(name.substringAfterLast('/') + ".class")
