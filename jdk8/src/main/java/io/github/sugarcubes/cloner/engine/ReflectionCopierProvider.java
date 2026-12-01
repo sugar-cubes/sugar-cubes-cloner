@@ -252,14 +252,18 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (Copyable.class.isAssignableFrom(type)) {
             return ObjectCopier.COPYABLE;
         }
+        if (KotlinTypes.isObject(type)) {
+            // a Kotlin singleton, compared by identity
+            return ObjectCopier.NOOP;
+        }
         ObjectCopier<?> jdkCopier = findJdkCopier(type);
         return jdkCopier != null ? jdkCopier : findModelCopier(type);
     }
 
     /**
      * Tells whether instances of the type are shared by default, without creating any copier: enums, types annotated
-     * with {@link NoopCopier}, hidden classes, immutable objects and objects of the running JVM unless the type is
-     * copied in shallow mode. The same order as in {@link #findCopierForType(Class)}.
+     * with {@link NoopCopier}, Kotlin singletons, hidden classes without state, immutable objects and objects of the
+     * running JVM unless the type is copied in shallow mode. The same order as in {@link #findCopierForType(Class)}.
      *
      * @param type type
      * @return {@code true} if the copier of the type is {@link ObjectCopier#NOOP}
@@ -277,6 +281,9 @@ public class ReflectionCopierProvider implements CopierProvider {
         }
         if (Copyable.class.isAssignableFrom(type)) {
             return false;
+        }
+        if (KotlinTypes.isObject(type)) {
+            return true;
         }
         JdkPlatform platform = JdkPlatform.current();
         // instances of hidden classes without state (e.g. lambdas capturing nothing) are shared
@@ -329,6 +336,9 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (kinds.isUncopyable(type)) {
             // neither shared nor copied unless the type policy or a copier says so, even in shallow mode
             throw new UncopyableObjectException(type);
+        }
+        if (KotlinTypes.isUncopyable(type)) {
+            throw new UncopyableObjectException(type, "jobs of Kotlin coroutines are not copied", null);
         }
         if (shallows.contains(type)) {
             return null;

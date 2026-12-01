@@ -66,6 +66,25 @@ public class ClassUtils {
     }
 
     /**
+     * Checks whether the class implements the interface, directly or by its superclasses and superinterfaces. The
+     * interface is given by its name, so it does not have to be visible to the class loader of the cloner.
+     *
+     * @param type class
+     * @param interfaceName binary name of the interface
+     * @return {@code true} if the class implements the interface
+     */
+    public static boolean implementsInterface(Class<?> type, String interfaceName) {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            for (Class<?> implemented : current.getInterfaces()) {
+                if (interfaceName.equals(implemented.getName()) || implementsInterface(implemented, interfaceName)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * Version of {@link Class#forName(String)} with unchecked exception.
      *
      * @param className class name
