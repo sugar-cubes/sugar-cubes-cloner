@@ -279,8 +279,8 @@ public class ReflectionCopierProvider implements CopierProvider {
             return false;
         }
         JdkPlatform platform = JdkPlatform.current();
-        // instances of hidden classes (e.g. lambdas) can be neither created nor written
-        return platform.typeKinds().isHidden(type)
+        // instances of hidden classes without state (e.g. lambdas capturing nothing) are shared
+        return platform.typeKinds().isHidden(type) && !LambdaValuesModel.hasState(type)
             || !shallows.contains(type) && (platform.typeKinds().isImmutable(type) || platform.typeKinds().isRuntime(type));
     }
 
@@ -324,8 +324,7 @@ public class ReflectionCopierProvider implements CopierProvider {
     private ObjectCopier<?> findJdkCopier(Class<?> type) {
         TypeKinds kinds = JdkPlatform.current().typeKinds();
         if (kinds.isHidden(type)) {
-            // instances of hidden classes (e.g. lambdas) can be neither created nor written, they are shared
-            return ObjectCopier.NOOP;
+            return hiddenCopier(type);
         }
         if (kinds.isUncopyable(type)) {
             // neither shared nor copied unless the type policy or a copier says so, even in shallow mode
@@ -338,6 +337,28 @@ public class ReflectionCopierProvider implements CopierProvider {
             return ObjectCopier.NOOP;
         }
         return kinds.isCloneable(type) ? ObjectCopier.CLONEABLE : null;
+    }
+
+    /**
+     * Copier of instances of a hidden class: shared if they have no state (e.g. lambdas capturing nothing), created by
+     * the constructor from copied values if they are capturing lambdas, otherwise they cannot be copied.
+     */
+    private ObjectCopier<?> hiddenCopier(Class<?> type) {
+        if (!LambdaValuesModel.hasState(type)) {
+            return ObjectCopier.NOOP;
+        }
+        Optional<? extends LambdaValuesModel<?>> model;
+        try {
+            model = LambdaValuesModel.of(type, toolset.getReflection());
+        }
+        catch (ClonerException e) {
+            throw new UncopyableObjectException(type, "the lambda captures values, which cannot be read, open the "
+                + "package of the lambda to the cloner or use a toolset with module opening", e);
+        }
+        if (!model.isPresent()) {
+            throw new UncopyableObjectException(type, "instances of hidden classes with state are not copied", null);
+        }
+        return new ValuesCopier<>(model.get(), fieldPolicy, fieldValues, shallows.contains(type));
     }
 
     /**

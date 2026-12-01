@@ -12,7 +12,26 @@ The clone references the same instances: strings, boxed primitives, `BigInteger`
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
 objects (`Method`, `Field`, ...), method handles, `ThreadLocal` and `ClassValue` keys, process handles, `Runtime`.
-Lambdas and instances of hidden classes are shared too: they cannot be created by reflection.
+
+## Lambdas
+
+A lambda or a method reference which captures nothing (`String::trim`, `x -> x + 1`) has no state and is shared. A
+capturing lambda is created again from the copies of the captured values, so the clone does not work with the objects
+of the original:
+
+```java
+class Order {
+    final List<Line> lines = new ArrayList<>();
+    final Supplier<Integer> count = () -> lines.size();   // captures this
+}
+
+Order clone = Cloners.clone(order);
+clone.count.get();   // counts the lines of the clone
+```
+
+Lambdas of the JDK (e.g. `Comparator.comparing(...)`) need their packages open to the cloner, which the default
+toolset does. If the captured values cannot be read, or an instance of another hidden class has state, cloning fails
+with `UncopyableObjectException`; `CopyAction.ORIGINAL` shares such a lambda.
 
 ## Not copied: live objects
 

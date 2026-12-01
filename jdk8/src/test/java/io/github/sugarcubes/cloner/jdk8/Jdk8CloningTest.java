@@ -98,4 +98,28 @@ class Jdk8CloningTest {
         Assertions.assertSame(TimeUnit.SECONDS, clone.unit);
     }
 
+    static final class Counter {
+
+        final List<String> items = new ArrayList<>(Arrays.asList("a"));
+
+        final java.util.function.Supplier<Integer> count = () -> items.size();
+
+        final java.util.function.Function<String, String> trim = String::trim;
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void capturingLambdas(CloningMode mode) {
+        Counter original = new Counter();
+
+        Counter clone = Cloners.builder().mode(mode).build().clone(original);
+        clone.items.add("b");
+
+        // VM anonymous classes on JDK 8: the capturing lambda gets the clone, the stateless one is shared
+        Assertions.assertEquals(2, (int) clone.count.get());
+        Assertions.assertEquals(1, (int) original.count.get());
+        Assertions.assertSame(original.trim, clone.trim);
+    }
+
 }

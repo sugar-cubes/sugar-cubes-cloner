@@ -44,6 +44,11 @@ public class UncopyableObjectException extends ClonerException {
     private final Class<?> type;
 
     /**
+     * Why the object cannot be copied.
+     */
+    private final String reason;
+
+    /**
      * Classes of the objects holding the uncopyable one, nearest first.
      */
     private final List<Class<?>> holders = new ArrayList<>();
@@ -54,8 +59,20 @@ public class UncopyableObjectException extends ClonerException {
      * @param type type of the uncopyable object
      */
     public UncopyableObjectException(Class<?> type) {
-        super(type.getName());
+        this(type, "threads, references, open files, sockets, processes and executors are not copied", null);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param type type of the uncopyable object
+     * @param reason why the object cannot be copied
+     * @param cause cause or {@code null}
+     */
+    public UncopyableObjectException(Class<?> type, String reason, Throwable cause) {
+        super(type.getName(), cause);
         this.type = type;
+        this.reason = reason;
     }
 
     /**
@@ -92,7 +109,7 @@ public class UncopyableObjectException extends ClonerException {
             message.append(" in ").append(holders.get(k).getName());
             shown++;
         }
-        return message.append(": threads, references, open files, sockets, processes and executors are not copied. "
+        return message.append(": ").append(reason).append(". "
             + "Choose CopyAction.ORIGINAL to share it or CopyAction.CLEAR for the type (typeAction), the field "
             + "(fieldAction) or the object (objectAction), or set a copier for the type.").toString();
     }

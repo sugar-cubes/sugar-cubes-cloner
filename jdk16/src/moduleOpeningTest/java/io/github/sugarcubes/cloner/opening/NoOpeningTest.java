@@ -29,6 +29,7 @@ import io.github.sugarcubes.cloner.FieldAccess;
 import io.github.sugarcubes.cloner.ModuleOpening;
 import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.Toolsets;
+import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
 
 /**
@@ -84,6 +85,27 @@ class NoOpeningTest {
     @Test
     void instrumentationNeedsAgent() {
         Assertions.assertFalse(Toolsets.isAvailable(ModuleOpening.INSTRUMENTATION));
+    }
+
+    @Test
+    void lambdaOfClosedPackageCannotBeCopied() {
+        Toolset toolset = Toolsets.builder().fieldAccess(FieldAccess.REFLECTION).build();
+        java.util.Comparator<String> original = java.util.Comparator.comparing(String::length);
+
+        UncopyableObjectException error = Assertions.assertThrows(UncopyableObjectException.class,
+            () -> Cloners.builder().toolset(toolset).build().clone(original));
+
+        Assertions.assertTrue(error.getMessage().contains("the lambda captures values"), error.getMessage());
+    }
+
+    @Test
+    void lambdaOfClosedPackageIsCopiedWithDefaults() {
+        java.util.Comparator<String> original = java.util.Comparator.comparing(String::length);
+
+        java.util.Comparator<String> clone = Cloners.clone(original);
+
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertTrue(clone.compare("a", "bb") < 0);
     }
 
 }
