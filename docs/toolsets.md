@@ -69,7 +69,7 @@ openers:
 
 | `ModuleOpening`   | How                                                                                       |
 |-------------------|-------------------------------------------------------------------------------------------|
-| `INSTRUMENTATION` | the cloner agent: start the JVM with `-javaagent:/path/to/sugar-cubes-cloner.jar`         |
+| `INSTRUMENTATION` | the cloner [agent](agent.md): start the JVM with `-javaagent:/path/to/sugar-cubes-cloner.jar` |
 | `UNSAFE`          | `Unsafe`, needs its memory access allowed                                                 |
 | `NARCISSUS`       | the Narcissus library on the classpath; since JDK 24 it needs `--enable-native-access=ALL-UNNAMED` to avoid a warning |
 | `NONE`            | only what the JVM options open                                                            |

@@ -2,7 +2,8 @@
 
 Add copy constructors to your classes at build time: the cloner creates clones by `new`, writes final fields
 directly, needs neither `ReflectionFactory` nor `Unsafe` for them. Classes without copy constructors are cloned as
-usual, so the tools are optional.
+usual, so the tools are optional. The [agent](agent.md) adds the same constructors when classes are loaded, without a
+change of the build.
 
 ## Which classes
 
@@ -19,12 +20,14 @@ com.acme.model.**
 `Object`, `Record` or a class with a copy constructor; other listed classes are reported.
 
 Kotlin, Scala and Groovy classes get copy constructors from the Maven and Gradle plugins, see
-[Kotlin](kotlin.md#build-tools), [Scala](scala.md#build-tools) and [Groovy](groovy.md#build-tools). Classes which the
+[Kotlin, Scala, Groovy](languages.md#build-tools). Classes which the
 cloner never copies (Kotlin and Scala singletons, Kotlin file facades, coroutine jobs, Scala futures, Groovy meta
 classes) are skipped.
 
-The tools read class files up to Java 28. A class of a newer Java version is left as it is with a warning, the cloner
-copies it as usual; a newer version of the tools reads it.
+The tools change class files by the ClassFile API of the JVM on JDK 24+, if the cloner is on the classpath of the
+compilation, as it is in a project with copy constructors; otherwise by ASM, which reads class files up to Java 28. A
+class of a newer Java version is left as it is with a warning, the cloner copies it as usual; a newer JDK or a newer
+version of the tools reads it.
 
 ## Three ways, use one or combine
 
@@ -42,7 +45,9 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
   path. Gradle 4.9 and newer, tested with Gradle 4.9, 6.8, 7.0 and the current one.
 
 The tools run on JDK 8 and newer and do not depend on the cloner: the plugins bring only the tools and ASM into the
-build. The compiled classes refer to the cloner, which the project depends on anyway.
+build. The code which adds the constructors is the one of the cloner, the tools contain a copy of it; on JDK 24+ they
+take the engine on the ClassFile API from the cloner of the project. The compiled classes refer to the cloner, which
+the project depends on anyway.
 
 ### Maven
 

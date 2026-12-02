@@ -44,7 +44,7 @@ The guide and the API reference: [sugar-cubes.github.io/sugar-cubes-cloner](http
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Build tools](sugar-cubes-cloner-tools/README.md): copy constructors by an annotation processor, a Maven or a Gradle
-  plugin
+  plugin, or by the agent of the cloner when classes are loaded
 
 ## License
 

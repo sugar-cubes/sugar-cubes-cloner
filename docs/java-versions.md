@@ -65,8 +65,8 @@ The JDK plans to deny the memory access of `Unsafe` and the mutation of final fi
 the memory access methods of `Unsafe`. Then reflection is the only standard way to write a field, and a final field
 only if the JVM allows it to the cloner. To be ready:
 
-- add copy constructors to your classes with the [build tools](build-tools.md): the cloner needs neither `Unsafe` nor
-  reflection for them;
+- add copy constructors to your classes with the [build tools](build-tools.md) or the
+  [agent](agent.md): the cloner needs neither `Unsafe` nor reflection for them;
 - or start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`;
 - for private fields of JDK classes start the JVM with the cloner agent
   (`-javaagent:/path/to/sugar-cubes-cloner.jar`) or open their packages by `--add-opens`.

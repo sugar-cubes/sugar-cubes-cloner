@@ -63,6 +63,21 @@ JDK 26+ warns once when reflection writes a final field: the toolset accesses fi
 JDK 28 refuses `sun.reflect.ReflectionFactory` for classes which are not serializable. The toolsets of the cloner
 create them by `Unsafe` then; a custom allocator calling `ReflectionFactory` must do the same.
 
+## `Copy constructors: ... gets no copy constructor: ...`
+
+The [agent](agent.md) cannot add the copy constructor to a listed class, e.g. its
+superclass has none: list the superclass too, or exclude the class by `!`. The class is cloned as usual.
+
+## `Copy constructors: no bytecode engine for the classes of ...`
+
+The agent runs on JDK 8 to 23, where the JVM has no ClassFile API, and neither the cloner nor the class loader sees
+ASM. Put `org.ow2.asm:asm` on the classpath, or run on JDK 24+.
+
+## `Copy constructors: the class loader ... does not see the cloner ...`
+
+The classes of the loader would call the cloner from their copy constructors, but the loader does not see it, e.g. a
+loader without parent. Its classes are cloned as usual.
+
 ## `WARNING: A restricted method in java.lang.System has been called ... narcissus`
 
 Narcissus loads a native library. Start the JVM with `--enable-native-access=ALL-UNNAMED`, or remove Narcissus from

@@ -46,8 +46,7 @@ The library has no required dependencies.
 - [Java versions](java-versions.md): restrictions of every JDK, warnings, JVM options.
 - [Performance](performance.md): generated copiers and copy constructors.
 - [Build tools](build-tools.md): copy constructors by an annotation processor, a Maven or a Gradle plugin.
-- [Kotlin](kotlin.md): data classes, objects, lambdas, coroutines.
-- [Scala](scala.md): case classes, collections, objects, futures.
-- [Groovy](groovy.md): dynamic classes, closures, meta classes.
+- [Agent](agent.md): copy constructors when classes are loaded, module opening.
+- [Kotlin, Scala, Groovy](languages.md): objects, lambdas, coroutines, futures, meta classes.
 - [Troubleshooting](troubleshooting.md): common exceptions and warnings.
 - [API reference](api/): the Javadoc.
