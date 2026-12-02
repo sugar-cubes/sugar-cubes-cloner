@@ -1,4 +1,9 @@
-# Sugar Cubes Cloner
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img src="docs/assets/wordmark.svg" alt="Sugar Cubes Cloner" height="100">
+  </picture>
+</h1>
 
 [![build](https://github.com/sugar-cubes/sugar-cubes-cloner/actions/workflows/build.yml/badge.svg)](https://github.com/sugar-cubes/sugar-cubes-cloner/actions/workflows/build.yml)
 [![maven central](https://img.shields.io/maven-central/v/io.github.sugar-cubes/sugar-cubes-cloner)](https://central.sonatype.com/artifact/io.github.sugar-cubes/sugar-cubes-cloner)

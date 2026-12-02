@@ -1,4 +1,4 @@
-# Sugar Cubes Cloner
+# ![Sugar Cubes Cloner](assets/wordmark.svg#only-light){ height="100" } ![Sugar Cubes Cloner](assets/wordmark-dark.svg#only-dark){ height="100" }
 
 Deep cloning of any Java objects: object graphs with shared references and cycles, JDK collections, records, your
 own classes without any code in them.
