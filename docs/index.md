@@ -50,3 +50,4 @@ The library has no required dependencies.
 - [Kotlin, Scala, Groovy](languages.md): objects, lambdas, coroutines, futures, meta classes.
 - [Troubleshooting](troubleshooting.md): common exceptions and warnings.
 - [API reference](api/): the Javadoc.
+- [llms.txt](llms.txt): a summary of the library for AI coding agents.

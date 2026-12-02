@@ -116,6 +116,8 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
 
 ### Releasing
 
-1. Set the release date in the section of the version in CHANGELOG.md, commit it to `main`.
+1. Set the release date in the section of the version in CHANGELOG.md, the version in README.md and in the docs
+   (`docs/*.md`, `docs/llms.txt`, which also summarizes the API for AI agents: keep it in line with the changes),
+   commit it to `main`.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
 3. Check the deployment in the Central Portal and publish it.

@@ -41,6 +41,7 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.1.0")
 
 The guide and the API reference: [sugar-cubes.github.io/sugar-cubes-cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/).
 
+- [llms.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms.txt): a summary for AI coding agents
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Build tools](sugar-cubes-cloner-tools/README.md): copy constructors by an annotation processor, a Maven or a Gradle
