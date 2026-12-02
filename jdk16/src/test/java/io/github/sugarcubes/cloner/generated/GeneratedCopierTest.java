@@ -66,7 +66,8 @@ class GeneratedCopierTest {
         Assertions.assertInstanceOf(GeneratedFieldsCopier.class, copier);
         Assertions.assertTrue(copier.getClass().isHidden());
         Assertions.assertSame(Sample.class, copier.getClass().getNestHost());
-        // finalInt and finalLong are written by setters from the class data, finalList and finalPartner get clones
+        // finalInt and finalLong are written by setters from the class data, finalList and finalPartner get clones;
+        // on JDK 26+ the setters are those of the Unsafe field adapters, not a mutation by deep reflection (JEP 500)
         Assertions.assertEquals(2, Arrays.stream(copier.getClass().getDeclaredFields())
             .filter(field -> field.getName().startsWith("$setter"))
             .count());

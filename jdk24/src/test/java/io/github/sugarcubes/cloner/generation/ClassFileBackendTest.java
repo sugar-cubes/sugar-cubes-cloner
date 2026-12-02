@@ -95,7 +95,7 @@ class ClassFileBackendTest {
         Toolset toolset = Toolsets.defaults();
         FieldsModel<Item> model = new FieldsModel<>(Item.class, toolset.getReflection(),
             toolset.getAllocatorFactory(), toolset.getFieldAdapterFactory());
-        CopierTemplate template = new CopierTemplate(model, CopyPolicy.defaultPolicy(), false);
+        CopierTemplate template = new CopierTemplate(model, CopyPolicy.defaultPolicy(), CopierTemplate.FinalSetters.NONE);
         Item original = new Item(3, "original", 3.5, null);
 
         for (BytecodeBackend backend : new BytecodeBackend[] {new AsmBytecodeBackend(),

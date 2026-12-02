@@ -79,4 +79,13 @@ public interface LowLevelAccess {
      */
     MethodHandles.Lookup trustedLookup();
 
+    /**
+     * Tells whether the JVM checks the mutation of final fields by deep reflection (JEP 500, JDK 26+): it warns about
+     * the first one in a module or denies it, depending on {@code --illegal-final-field-mutation}. {@code Unsafe},
+     * JNI and the constructors are not checked.
+     *
+     * @return {@code true} on JDK 26+
+     */
+    boolean checksFinalFieldMutation();
+
 }

@@ -16,12 +16,10 @@
 package io.github.sugarcubes.cloner.generation;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -137,7 +135,7 @@ public final class CopierGenerator {
     @SuppressWarnings("unchecked")
     public <T> Optional<TwoPhaseObjectCopier<T>> generate(FieldsModel<T> model, CopyPolicy<Field> policy,
         TwoPhaseObjectCopier<? super T> parent) {
-        CopierTemplate template = new CopierTemplate(model, policy, definer.supportsClassData() && finalsAccessible(model));
+        CopierTemplate template = new CopierTemplate(model, policy, finalSetters(model));
         if (template.isEmpty()) {
             return Optional.empty();
         }
@@ -199,6 +197,23 @@ public final class CopierGenerator {
     }
 
     /**
+     * Tells how the final fields of the type are written: by method handles from the class data, which compile to
+     * plain writes, if the definer supports class data, otherwise by the field adapters. On JDK 26+ a setter of a
+     * final field made accessible is a mutation by deep reflection (JEP 500), which the JVM warns about or denies:
+     * the setters are those of the {@code Unsafe} field adapters, which the JVM does not check, the other adapters
+     * write their fields themselves.
+     */
+    private CopierTemplate.FinalSetters finalSetters(FieldsModel<?> model) {
+        if (!definer.supportsClassData()) {
+            return CopierTemplate.FinalSetters.NONE;
+        }
+        if (JdkPlatform.current().lowLevelAccess().checksFinalFieldMutation()) {
+            return CopierTemplate.FinalSetters.UNSAFE;
+        }
+        return finalsAccessible(model) ? CopierTemplate.FinalSetters.UNREFLECTED : CopierTemplate.FinalSetters.NONE;
+    }
+
+    /**
      * Tells whether the final fields declared by the type can be made accessible, so their setters can be created.
      */
     private static boolean finalsAccessible(FieldsModel<?> model) {
@@ -219,10 +234,7 @@ public final class CopierGenerator {
             return Optional.empty();
         }
         try {
-            List<MethodHandle> setters = new ArrayList<>();
-            for (Field field : template.setterFields()) {
-                setters.add(MethodHandles.lookup().unreflectSetter(field));
-            }
+            List<MethodHandle> setters = template.setters();
             byte[] bytes = template.write(backend, definer.classVersion());
             return Optional.of(definer.defineNestmate(type, bytes, GeneratedFieldsCopier.class, CONSTRUCTOR,
                 setters.isEmpty() ? null : Collections.unmodifiableList(setters)));

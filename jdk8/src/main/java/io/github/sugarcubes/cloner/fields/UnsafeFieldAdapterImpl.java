@@ -15,6 +15,9 @@
  */
 package io.github.sugarcubes.cloner.fields;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.util.Optional;
 
@@ -22,6 +25,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
  * Field adapter which uses {@link UnsafeBridge}: reads and writes fields by offset, without access checks.
@@ -64,6 +68,26 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter {
         this.unsafe = unsafe;
         this.field = field;
         this.offset = unsafe.objectFieldOffset(field);
+    }
+
+    /**
+     * Returns the method handle which writes the field, {@code (target, value)void}: {@code put<Type>} of the bridge
+     * with the bridge and the offset bound. Kept as a constant, e.g. by a generated copier, it compiles to the write of
+     * {@code Unsafe}.
+     *
+     * @param target type of the target, the class declaring the field or its subclass
+     * @return method handle
+     */
+    public MethodHandle setter(Class<?> target) {
+        Class<?> type = field.getType();
+        Class<?> valueType = type.isPrimitive() ? type : Object.class;
+        String name = type.isPrimitive()
+            ? "put" + Character.toUpperCase(type.getName().charAt(0)) + type.getName().substring(1)
+            : "putObject";
+        MethodHandle put = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup().findVirtual(
+            UnsafeBridge.class, name, MethodType.methodType(void.class, Object.class, long.class, valueType)));
+        return MethodHandles.insertArguments(put.bindTo(unsafe), 1, offset)
+            .asType(MethodType.methodType(void.class, target, type));
     }
 
     @Override

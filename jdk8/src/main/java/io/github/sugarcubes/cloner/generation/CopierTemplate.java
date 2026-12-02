@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.generation;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
@@ -27,6 +28,7 @@ import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
+import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
@@ -88,12 +90,13 @@ final class CopierTemplate {
     private final List<FieldPlan> holes = new ArrayList<>();
 
     /**
-     * Final fields written by setters: method handles in static final fields, read from the class data.
+     * Setters of final fields: method handles in static final fields, read from the class data.
      */
-    private final List<Field> setters = new ArrayList<>();
+    private final List<Setter> setters = new ArrayList<>();
 
     /**
-     * Actions of the declared fields in their order, the class file depends on nothing else of the type.
+     * Actions of the declared fields in their order and how final fields are written: the class file and its class
+     * data depend on nothing else of the type.
      */
     private final StringBuilder signature = new StringBuilder();
 
@@ -102,10 +105,9 @@ final class CopierTemplate {
      *
      * @param model fields model of the type
      * @param policy field policy
-     * @param finalSetters whether final fields with values known at once are written by method handles from the class
-     *     data instead of field adapters
+     * @param finalSetters how final fields with values known at once are written
      */
-    CopierTemplate(FieldsModel<?> model, CopyPolicy<Field> policy, boolean finalSetters) {
+    CopierTemplate(FieldsModel<?> model, CopyPolicy<Field> policy, FinalSetters finalSetters) {
         this.type = model.getType();
         this.owner = Descriptors.internalName(type);
         for (Field field : model.getFields()) {
@@ -115,9 +117,11 @@ final class CopierTemplate {
             Checks.illegalArg(action == CopyAction.CLEAR && field.getType().isPrimitive(),
                 "Generated copiers do not clear primitive field %s.", field);
             FieldPlan plan = new FieldPlan(field, action);
-            if (plan.isFinal && finalSetters && !plan.isHole()) {
+            Setter setter = plan.isFinal && !plan.isHole() ? setter(model, field, finalSetters) : null;
+            if (setter != null) {
                 plan.setter = setters.size();
-                setters.add(field);
+                setters.add(setter);
+                signature.append(setter.kind);
             }
             else if (plan.isFinal) {
                 plan.index = adapters.size();
@@ -131,22 +135,94 @@ final class CopierTemplate {
             }
             fields.add(plan);
         }
-        signature.append(finalSetters ? '+' : '-');
     }
 
     /**
-     * Returns the final fields written by setters, in the order of the class data.
-     *
-     * @return fields
+     * How final fields with values known at once are written, if not by their field adapters.
      */
-    List<Field> setterFields() {
-        return setters;
+    enum FinalSetters {
+
+        /**
+         * By their field adapters.
+         */
+        NONE,
+
+        /**
+         * By setters of the fields made accessible, before JDK 26.
+         */
+        UNREFLECTED,
+
+        /**
+         * By the setters of their {@code Unsafe} field adapters, which the JVM does not check: on JDK 26+ a setter of a
+         * final field is a mutation by deep reflection (JEP 500). Fields with other adapters are written by them.
+         */
+        UNSAFE,
+
+    }
+
+    /**
+     * Setter of a final field.
+     */
+    private static final class Setter {
+
+        /**
+         * Letter of the signature: the class data of copiers with the same signature must be the same.
+         */
+        final char kind;
+
+        final Create create;
+
+        Setter(char kind, Create create) {
+            this.kind = kind;
+            this.create = create;
+        }
+
+        /**
+         * Creates the method handle.
+         */
+        @FunctionalInterface
+        interface Create {
+
+            MethodHandle create() throws IllegalAccessException;
+
+        }
+
+    }
+
+    private static Setter setter(FieldsModel<?> model, Field field, FinalSetters finalSetters) {
+        switch (finalSetters) {
+            case NONE:
+                return null;
+            case UNREFLECTED:
+                return new Setter('r', () -> MethodHandles.lookup().unreflectSetter(field));
+            case UNSAFE:
+                return model.adapter(field)
+                    .filter(UnsafeFieldAdapterImpl.class::isInstance)
+                    .map(adapter -> new Setter('u', () -> ((UnsafeFieldAdapterImpl) adapter).setter(model.getType())))
+                    .orElse(null);
+            default:
+                throw Checks.mustNotHappen();
+        }
+    }
+
+    /**
+     * Creates the setters of final fields, in the order of the class data.
+     *
+     * @return method handles
+     * @throws IllegalAccessException if a field is not accessible
+     */
+    List<MethodHandle> setters() throws IllegalAccessException {
+        List<MethodHandle> handles = new ArrayList<>();
+        for (Setter setter : setters) {
+            handles.add(setter.create.create());
+        }
+        return handles;
     }
 
     /**
      * Returns the actions of the declared fields: copiers of the type with the same signature are the same class.
      *
-     * @return one letter of the action per field
+     * @return one letter of the action per field, followed by the kind of the setter of a final field
      */
     String signature() {
         return signature.toString();

@@ -34,6 +34,13 @@ import io.github.sugarcubes.cloner.util.Lazy;
  */
 class LowLevelAccess8 implements LowLevelAccess {
 
+    /**
+     * The first JDK which checks the mutation of final fields, see {@link #checksFinalFieldMutation()}.
+     */
+    private static final int FINAL_FIELD_MUTATION_CHECKED = 26;
+
+    private static final boolean CHECKS_FINAL_FIELD_MUTATION = featureVersion() >= FINAL_FIELD_MUTATION_CHECKED;
+
     @Override
     public Reflection reflection(ModuleOpening opening, Supplier<UnsafeBridge> unsafe) {
         // no modules, nothing to open
@@ -67,6 +74,20 @@ class LowLevelAccess8 implements LowLevelAccess {
     @Override
     public MethodHandles.Lookup trustedLookup() {
         return TrustedLookup.byReflection();
+    }
+
+    @Override
+    public boolean checksFinalFieldMutation() {
+        return CHECKS_FINAL_FIELD_MUTATION;
+    }
+
+    /**
+     * Returns the feature version of the running JDK: the specification version is {@code 1.8} on JDK 8, the feature
+     * version on JDK 9+.
+     */
+    private static int featureVersion() {
+        String version = System.getProperty("java.specification.version");
+        return version.startsWith("1.") ? Integer.parseInt(version.substring(2)) : Integer.parseInt(version);
     }
 
 }
