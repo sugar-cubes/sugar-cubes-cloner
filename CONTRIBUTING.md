@@ -67,7 +67,9 @@ JDK, `-PtestJdkVendor=ibm` on OpenJ9.
 
 The modules in `tests/` test the cloner and its build tools with the classes of other JVM languages, one module per
 version of a language (`kotlin-1.9`, `scala-3.3`, `groovy-6`, ...); the sources shared by the versions of a language
-are in `tests/<language>`. The tests of a module whose classes need a newer JDK than `-PtestJdk` are skipped.
+are in `tests/<language>`. The tests of a module whose classes need a newer JDK than `-PtestJdk` are skipped. The
+module `tests/agent` tests the agent which adds copy constructors when classes are loaded: on JDK 8 with ASM, on JDK
+25 with the ClassFile API, and on JDK 17 with ASM in the class loader of the classes only.
 
 `-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
 `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,

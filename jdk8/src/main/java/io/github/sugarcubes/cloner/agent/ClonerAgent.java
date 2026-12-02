@@ -20,7 +20,9 @@ import java.lang.instrument.Instrumentation;
 /**
  * Java agent which gives access to {@link Instrumentation} for the cloner, needed for
  * {@link io.github.sugarcubes.cloner.ModuleOpening#INSTRUMENTATION}. Start the JVM with
- * {@code -javaagent:<cloner jar>} or load the agent into a running JVM with the Attach API.
+ * {@code -javaagent:<cloner jar>} or load the agent into a running JVM with the Attach API. Started with the JVM, it
+ * also adds copy constructors to the classes listed in the resources {@code META-INF/sugar-cubes-cloner/copy-constructors}
+ * when they are loaded, see {@link CopyConstructorTransformer}.
  *
  * @author Maxim Butov
  */
@@ -36,6 +38,8 @@ public class ClonerAgent {
      */
     public static void premain(String agentArgs, Instrumentation instrumentation) {
         initialize(instrumentation);
+        // loaded into a running JVM, the agent could not add constructors to the classes loaded before
+        CopyConstructorTransformer.install(instrumentation);
     }
 
     /**

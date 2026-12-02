@@ -15,7 +15,8 @@
  */
 /**
  * Java agent of the cloner: gives the cloner {@link java.lang.instrument.Instrumentation}, which opens modules for
- * {@link io.github.sugarcubes.cloner.ModuleOpening#INSTRUMENTATION}. Internal, not exported.
+ * {@link io.github.sugarcubes.cloner.ModuleOpening#INSTRUMENTATION}, and adds copy constructors to classes when they are
+ * loaded. Internal, not exported.
  *
  * @author Maxim Butov
  */
