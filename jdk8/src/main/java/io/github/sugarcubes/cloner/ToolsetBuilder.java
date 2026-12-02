@@ -359,7 +359,7 @@ public final class ToolsetBuilder {
             case REFLECTION:
                 return ReflectionFieldAdapterImpl.factory(context.reflection);
             case UNSAFE:
-                return UnsafeFieldAdapterImpl.factory(context.unsafe.get());
+                return UnsafeFieldAdapterImpl.factory(withMemoryAccess(context.unsafe.get()));
             case VAR_HANDLE:
                 return context.platform.lowLevelAccess().varHandleFieldAdapters()
                     .orElseThrow(() -> new ClonerException("VarHandle field access needs JDK 9+."));
@@ -377,6 +377,35 @@ public final class ToolsetBuilder {
      * Unsafe allocator created when first needed; if Unsafe is not available, the types are left to the constructor
      * fallback.
      */
+    /**
+     * Field read by the probe of {@code Unsafe} memory access.
+     */
+    private static final class MemoryAccessProbe {
+
+        @SuppressWarnings("unused")
+        int value;
+
+    }
+
+    /**
+     * Checks that the JVM allows the memory access of {@code Unsafe}: since JDK 24 it may be denied by
+     * {@code --sun-misc-unsafe-memory-access=deny}, a future JDK will deny it by default. On JDK 24+ the JVM warns
+     * about the first use.
+     */
+    private static UnsafeBridge withMemoryAccess(UnsafeBridge unsafe) {
+        try {
+            unsafe.objectFieldOffset(MemoryAccessProbe.class.getDeclaredField("value"));
+        }
+        catch (NoSuchFieldException e) {
+            throw Checks.mustNotHappen();
+        }
+        catch (UnsupportedOperationException e) {
+            throw new ClonerException("The JVM denies the memory access of Unsafe (--sun-misc-unsafe-memory-access): "
+                + "choose another field access.", e);
+        }
+        return unsafe;
+    }
+
     private static InstanceAllocatorFactory unsafeAllocatorIfAvailable(Supplier<UnsafeBridge> unsafe) {
         Lazy<Optional<InstanceAllocatorFactory>> factory = new Lazy<>(() -> {
             try {

@@ -51,7 +51,9 @@ public final class Toolsets {
     }
 
     /**
-     * Reflection only, never {@code Unsafe}: fields of packages not opened to the cloner cannot be copied.
+     * Reflection for fields, never {@code Unsafe}: fields of packages not opened to the cloner cannot be copied; on JDK
+     * 26+ final fields need {@code --enable-final-field-mutation} if the JVM denies their mutation. Instances are
+     * created as by {@link #conservative()}.
      *
      * @return reflection toolset
      */

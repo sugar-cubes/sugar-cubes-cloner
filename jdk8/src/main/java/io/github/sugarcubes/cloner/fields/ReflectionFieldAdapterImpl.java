@@ -16,7 +16,9 @@
 package io.github.sugarcubes.cloner.fields;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
@@ -58,7 +60,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public <T> void setObject(Object target, T value) throws Exception {
-        field.set(target, value);
+        try {
+            field.set(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -68,7 +75,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setInt(Object target, int value) throws Exception {
-        field.setInt(target, value);
+        try {
+            field.setInt(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -78,7 +90,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setByte(Object target, byte value) throws Exception {
-        field.setByte(target, value);
+        try {
+            field.setByte(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -88,7 +105,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setBoolean(Object target, boolean value) throws Exception {
-        field.setBoolean(target, value);
+        try {
+            field.setBoolean(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -98,7 +120,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setShort(Object target, short value) throws Exception {
-        field.setShort(target, value);
+        try {
+            field.setShort(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -108,7 +135,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setChar(Object target, char value) throws Exception {
-        field.setChar(target, value);
+        try {
+            field.setChar(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -118,7 +150,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setLong(Object target, long value) throws Exception {
-        field.setLong(target, value);
+        try {
+            field.setLong(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -128,7 +165,12 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setFloat(Object target, float value) throws Exception {
-        field.setFloat(target, value);
+        try {
+            field.setFloat(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
     }
 
     @Override
@@ -138,7 +180,29 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
 
     @Override
     public void setDouble(Object target, double value) throws Exception {
-        field.setDouble(target, value);
+        try {
+            field.setDouble(target, value);
+        }
+        catch (IllegalAccessException e) {
+            throw denied(e);
+        }
+    }
+
+    /**
+     * Explains a denied write: the field is accessible, so the JVM denies the mutation of a final field (JEP 500,
+     * JDK 26+, {@code --illegal-final-field-mutation=deny}).
+     *
+     * @param e exception of the write
+     * @return exception to throw
+     */
+    private Exception denied(IllegalAccessException e) {
+        if (!Modifier.isFinal(field.getModifiers())) {
+            return e;
+        }
+        return new ClonerException(String.format("The JVM denies writing the final field %s.%s by reflection. Allow "
+            + "it to the cloner with --enable-final-field-mutation=ALL-UNNAMED (or io.github.sugarcubes.cloner on the "
+            + "module path), add a copy constructor to the class with the build tools, or choose another field "
+            + "access, e.g. FieldAccess.UNSAFE.", field.getDeclaringClass().getName(), field.getName()), e);
     }
 
 }

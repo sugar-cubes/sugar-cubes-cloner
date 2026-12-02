@@ -61,16 +61,6 @@ final class ToolsetDetection {
 
     }
 
-    /**
-     * Field read by the probe of {@code Unsafe} memory access.
-     */
-    private static final class Probe {
-
-        @SuppressWarnings("unused")
-        int value;
-
-    }
-
     private static final Lazy<Choice> CHOICE = new Lazy<>(ToolsetDetection::detect);
 
     /**
@@ -88,8 +78,7 @@ final class ToolsetDetection {
 
     private static Choice detect() {
         boolean unsafe = isAvailable(() -> unsafeBridge());
-        boolean memoryAccess = unsafe && isAvailable(() -> unsafeBridge().objectFieldOffset(
-            Probe.class.getDeclaredField("value")));
+        boolean memoryAccess = unsafe && Toolsets.isAvailable(FieldAccess.UNSAFE);
 
         List<Allocation> allocation = new ArrayList<>();
         if (unsafe) {

@@ -86,6 +86,7 @@ val noOpensTest = tasks.register<Test>("noOpensTest") {
     moduleOpeningTest()
     filter.excludeTestsMatching("*.AgentTest")
     filter.excludeTestsMatching("*.RestrictedJvmTest")
+    filter.excludeTestsMatching("*.FinalFieldMutationTest")
 }
 
 val agentTest = tasks.register<Test>("agentTest") {
@@ -115,6 +116,26 @@ val unsafeAndNativeDeniedTest = tasks.register<Test>("unsafeAndNativeDeniedTest"
     restrictedJvmTest("NONE", "--sun-misc-unsafe-memory-access=deny", "--illegal-native-access=deny")
 }
 
+fun Test.finalMutationDeniedTest(vararg options: String) {
+    moduleOpeningTest()
+    // JEP 500 appeared in JDK 26
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(27)) })
+    filter.includeTestsMatching("*.FinalFieldMutationTest")
+    jvmArgs(listOf("--illegal-final-field-mutation=deny") + options)
+}
+
+val finalMutationDeniedTest = tasks.register<Test>("finalMutationDeniedTest") {
+    description = "Tests the cloner on JDK 27 which denies the mutation of final fields."
+    finalMutationDeniedTest()
+}
+
+val unsafeAndFinalMutationDeniedTest = tasks.register<Test>("unsafeAndFinalMutationDeniedTest") {
+    description = "Tests the cloner on JDK 27 which denies Unsafe memory access and the mutation of final fields, " +
+        "enabled for the cloner."
+    finalMutationDeniedTest("--sun-misc-unsafe-memory-access=deny", "--enable-final-field-mutation=ALL-UNNAMED")
+}
+
 tasks.named("check") {
-    dependsOn(noOpensTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest)
+    dependsOn(noOpensTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest, finalMutationDeniedTest,
+        unsafeAndFinalMutationDeniedTest)
 }

@@ -29,7 +29,8 @@ public enum FieldAccess {
 
     /**
      * {@code Unsafe}, works for any package. Since JDK 24 the JVM warns on the first use of {@code sun.misc.Unsafe}
-     * memory access.
+     * memory access; if it is denied ({@code --sun-misc-unsafe-memory-access=deny}), a toolset with this mechanism is
+     * not built.
      */
     UNSAFE,
 
