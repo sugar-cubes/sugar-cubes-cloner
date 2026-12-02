@@ -1,5 +1,25 @@
 # Changelog
 
+## [2.2.0] - 2026-12-02
+
+_The agent adds copy constructors when classes are loaded, the cloner works on JDK 26 and 28 without warnings and with their restrictions._
+
+### Changed
+
+- Change class files in the build tools by the code of the cloner, with the ClassFile API of the JVM on JDK 24+ if the cloner is on the classpath of the compilation, by ASM otherwise; `asm-commons` is not needed any more ([`1feb946`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/1feb946), [`24e774d`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/24e774d)) (Maxim Butov)
+
+### Added
+
+- Add copy constructors to the classes listed in `META-INF/sugar-cubes-cloner/copy-constructors` when they are loaded, if the cloner is started as an agent with the JVM ([`95541a8`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/95541a8)) (Maxim Butov)
+- Describe the restrictions of every Java version, the agent and the JVM languages on their own pages, add `llms.txt` for AI agents ([`ad2cf5a`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/ad2cf5a), [`777d14f`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/777d14f), [`5539e99`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/5539e99)) (Maxim Butov)
+
+### Fixed
+
+- Create instances of classes which are not serializable on JDK 28, whose `ReflectionFactory` refuses them: by `Unsafe.allocateInstance()` in the profiles `conservative()`, `reflection()` and `narcissus()` ([`c2f035d`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c2f035d)) (Maxim Butov)
+- Write final fields in generated copiers without deep reflection on JDK 26+: no warning of JEP 500, and the copiers are generated with `--illegal-final-field-mutation=deny` ([`1596bae`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/1596bae)) (Maxim Butov)
+- Read final fields made accessible by Narcissus on JDK 26+ with the mutation of final fields denied ([`151ede6`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/151ede6)) (Maxim Butov)
+- Explain a final field write denied by the JVM and denied `Unsafe` memory access, with the remedies, instead of advising to open packages ([`806264a`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/806264a)) (Maxim Butov)
+
 ## [2.1.0] - 2026-12-01
 
 _Classes of Kotlin, Scala and Groovy are cloned and enhanced at build time, the build tools work in Maven 3.0+ and Gradle 4.9+._
@@ -65,5 +85,6 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 _Releases before 2.0.0 are described on [GitHub](https://github.com/sugar-cubes/sugar-cubes-cloner/releases)._
 
+[2.2.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.0
 [2.1.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.1.0
 [2.0.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.0.0
