@@ -43,7 +43,7 @@ class LowLevelAccess9 extends LowLevelAccess8 {
                 throw new ClonerException("Narcissus is not available: put it on the classpath.");
             }
             // makes members accessible itself, opens nothing
-            return new NarcissusReflection();
+            return new NarcissusReflection(new ReflectionImpl9(ModuleOpener.NONE));
         }
         return new ReflectionImpl9(moduleOpener(opening, unsafe));
     }

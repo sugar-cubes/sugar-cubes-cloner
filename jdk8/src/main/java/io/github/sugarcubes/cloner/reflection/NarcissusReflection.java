@@ -21,7 +21,11 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Member;
 import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
+import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.Lazy;
 import io.github.toolfactory.narcissus.Narcissus;
@@ -30,6 +34,11 @@ import io.github.toolfactory.narcissus.Narcissus;
  * Reflection on the Narcissus library (JNI): members are found without the filters of the JDK reflection and made
  * accessible by setting their accessible flag directly, so no package is opened and modules are not changed; only the
  * members the cloner uses become accessible. Loading this class needs Narcissus.
+ *
+ * <p>Fields are those of the JDK reflection, Narcissus adds only the fields which the JDK reflection hides, and a
+ * member which the JDK reflection can make accessible, e.g. of an open package, is made accessible by it: on JDK 26+,
+ * if the mutation of final fields is denied (JEP 500), the JVM checks a write against the module of the caller, but
+ * cannot even read a final field of an object of JNI or whose flag is set directly.</p>
  *
  * @author Maxim Butov
  */
@@ -42,9 +51,27 @@ public class NarcissusReflection extends AbstractReflection {
     private static final Lazy<Field> OVERRIDE = new Lazy<>(
         () -> ClonerExceptionUtils.replaceException(() -> Narcissus.findField(AccessibleObject.class, "override")));
 
+    private final Reflection standard;
+
+    /**
+     * Constructor.
+     *
+     * @param standard reflection which tries to make a member accessible before the flag is set directly
+     */
+    public NarcissusReflection(Reflection standard) {
+        this.standard = standard;
+    }
+
     @Override
     protected Field[] getDeclaredFieldsImpl(Class<?> type) {
-        return Narcissus.getDeclaredFields(type);
+        Field[] visible = type.getDeclaredFields();
+        Field[] all = Narcissus.getDeclaredFields(type);
+        if (visible.length == all.length) {
+            return visible;
+        }
+        Set<String> names = Arrays.stream(visible).map(Field::getName).collect(Collectors.toSet());
+        return Stream.concat(Arrays.stream(visible), Arrays.stream(all).filter(field -> !names.contains(field.getName())))
+            .toArray(Field[]::new);
     }
 
     @Override
@@ -69,7 +96,9 @@ public class NarcissusReflection extends AbstractReflection {
 
     @Override
     protected <T extends AccessibleObject & Member> T makeAccessibleImpl(T member) {
-        Narcissus.setBooleanField(member, OVERRIDE.get(), true);
+        if (!standard.tryMakeAccessible(member).isPresent()) {
+            Narcissus.setBooleanField(member, OVERRIDE.get(), true);
+        }
         return member;
     }
 
