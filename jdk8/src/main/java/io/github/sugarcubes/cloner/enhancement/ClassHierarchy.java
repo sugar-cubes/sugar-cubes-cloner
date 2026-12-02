@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -21,14 +21,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import org.objectweb.asm.Opcodes;
+import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 
 
 /**
- * Classes of a build and of its classpath, as the build tools see them: which classes get copy constructors in this
- * build and which superclasses have them.
+ * Classes as the build tools or the cloner agent see them: which classes get copy constructors in this enhancement (the
+ * classes of a build, or the classes which a class loader loads) and which superclasses have them.
  *
- * <p>A class gets a copy constructor if it is compiled in this build, matches the masks, is a class (not an interface,
+ * <p>A class gets a copy constructor if it is enhanced, matches the masks, is a class (not an interface,
  * an enum, an annotation, a module or package descriptor), and its superclass is {@code Object}, {@code Record} or a
  * class with a copy constructor: the constructor calls the copy constructor of the superclass.</p>
  *
@@ -56,10 +56,10 @@ public abstract class ClassHierarchy {
 
     private static final String GROOVY_META_CLASS = "groovy/lang/MetaClass";
 
-    private static final int NOT_A_CLASS = Opcodes.ACC_INTERFACE | Opcodes.ACC_ENUM | Opcodes.ACC_ANNOTATION
-        | Opcodes.ACC_MODULE;
+    private static final int NOT_A_CLASS = AccessFlags.INTERFACE | AccessFlags.ENUM | AccessFlags.ANNOTATION
+        | AccessFlags.MODULE;
 
-    private final TargetMasks targets;
+    private final ClassMasks targets;
 
     private final Map<String, Optional<String>> problems = new HashMap<>();
 
@@ -68,7 +68,7 @@ public abstract class ClassHierarchy {
      *
      * @param targets classes which get copy constructors
      */
-    protected ClassHierarchy(TargetMasks targets) {
+    protected ClassHierarchy(ClassMasks targets) {
         this.targets = targets;
     }
 
@@ -81,10 +81,10 @@ public abstract class ClassHierarchy {
     protected abstract ClassInfo find(String name);
 
     /**
-     * Tells whether the class is compiled in this build.
+     * Tells whether the class is enhanced: compiled in this build, or loaded after the agent started.
      *
      * @param name internal name
-     * @return {@code true} for classes of this build
+     * @return {@code true} for enhanced classes
      */
     protected abstract boolean isLocal(String name);
 
@@ -173,7 +173,7 @@ public abstract class ClassHierarchy {
     }
 
     /**
-     * Explains why a class of this build which matches the masks and is a class cannot get a copy constructor.
+     * Explains why an enhanced class which matches the masks and is a class cannot get a copy constructor.
      *
      * @param name internal name
      * @return problem or empty if the class gets a copy constructor, is not a target or not a class
@@ -188,7 +188,7 @@ public abstract class ClassHierarchy {
     }
 
     /**
-     * Explains why a class of this build which matches the masks cannot get a copy constructor.
+     * Explains why an enhanced class which matches the masks cannot get a copy constructor.
      *
      * @param name internal name
      * @return problem or empty if the class gets a copy constructor
@@ -217,11 +217,11 @@ public abstract class ClassHierarchy {
             return Optional.empty();
         }
         return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
-            + "class", superName.replace('/', '.'), TargetMasks.RESOURCE));
+            + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
     }
 
     /**
-     * Tells whether the class has a copy constructor or gets it in this build.
+     * Tells whether the class has a copy constructor or gets it in this enhancement.
      *
      * @param name internal name
      * @return {@code true} if instances of subclasses can call it

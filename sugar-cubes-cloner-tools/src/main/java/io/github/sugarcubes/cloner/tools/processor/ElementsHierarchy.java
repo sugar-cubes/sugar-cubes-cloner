@@ -39,10 +39,11 @@ import javax.tools.StandardLocation;
 
 import org.objectweb.asm.Opcodes;
 
-import io.github.sugarcubes.cloner.tools.ClassFiles;
-import io.github.sugarcubes.cloner.tools.ClassHierarchy;
-import io.github.sugarcubes.cloner.tools.ClassInfo;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.enhancement.ClassHierarchy;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 
 /**
  * Classes as the processor sees them: types of the compilation and of the classpath by the language model; whether a
@@ -56,14 +57,17 @@ final class ElementsHierarchy extends ClassHierarchy {
 
     private final Filer filer;
 
+    private final BytecodeBackend backend;
+
     private final Map<String, TypeElement> local = new HashMap<>();
 
     private final Map<String, ClassInfo> cache = new HashMap<>();
 
-    ElementsHierarchy(TargetMasks targets, Elements elements, Filer filer) {
+    ElementsHierarchy(ClassMasks targets, Elements elements, Filer filer, BytecodeBackend backend) {
         super(targets);
         this.elements = elements;
         this.filer = filer;
+        this.backend = backend;
     }
 
     /**
@@ -141,7 +145,8 @@ final class ElementsHierarchy extends ClassHierarchy {
             FileObject file = filer.getResource(StandardLocation.CLASS_PATH, packageName,
                 name.substring(slash + 1) + ".class");
             try (InputStream in = file.openInputStream()) {
-                return ClassInfo.read(ClassFiles.readAll(in));
+                byte[] bytes = ClassFiles.readAll(in);
+                return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
             }
         }
         catch (IOException | IllegalArgumentException e) {

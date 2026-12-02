@@ -34,10 +34,17 @@ import java.util.function.Consumer;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.enhancement.ClassHierarchy;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
+
 
 /**
  * Adds copy constructors to the classes of a directory after compilation: the common part of the Maven and Gradle
- * plugins. The masks are read from {@value TargetMasks#RESOURCE} in the directory or given explicitly; other
+ * plugins. The masks are read from {@value ClassMasks#RESOURCE} in the directory or given explicitly; other
  * classes of the classpath are read to check superclasses.
  *
  * @author Maxim Butov
@@ -56,6 +63,8 @@ public final class ClassesDirectoryEnhancer {
 
         private final Map<CopyConstructorEnhancer.Status, Integer> counts = new HashMap<>();
 
+        private String engine;
+
         void add(CopyConstructorEnhancer.Status status) {
             counts.merge(status, 1, Integer::sum);
         }
@@ -70,19 +79,31 @@ public final class ClassesDirectoryEnhancer {
             return counts.getOrDefault(status, 0);
         }
 
+        /**
+         * Returns the bytecode engine which read the classes.
+         *
+         * @return {@code ClassFile API}, {@code ASM}, or {@code null} if no class was read
+         */
+        public String getEngine() {
+            return engine;
+        }
+
         @Override
         public String toString() {
             String report = String.format("%d enhanced, %d already enhanced, %d skipped",
                 count(CopyConstructorEnhancer.Status.ENHANCED), count(CopyConstructorEnhancer.Status.ALREADY_ENHANCED),
                 count(CopyConstructorEnhancer.Status.SKIPPED));
             int unsupported = count(CopyConstructorEnhancer.Status.UNSUPPORTED);
-            return unsupported == 0 ? report : String.format("%s, %d of unsupported versions", report, unsupported);
+            if (unsupported != 0) {
+                report = String.format("%s, %d of unsupported versions", report, unsupported);
+            }
+            return engine == null ? report : String.format("%s, by %s", report, engine);
         }
 
     }
 
     /**
-     * Reads the masks of the resource {@value TargetMasks#RESOURCE} in the directories.
+     * Reads the masks of the resource {@value ClassMasks#RESOURCE} in the directories.
      *
      * @param roots directories, e.g. classes or resources of a source set
      * @return masks, empty if there is no resource
@@ -90,10 +111,10 @@ public final class ClassesDirectoryEnhancer {
     public static List<String> readMasks(Collection<File> roots) {
         List<String> masks = new ArrayList<>();
         for (File root : roots) {
-            File file = new File(root, TargetMasks.RESOURCE);
+            File file = new File(root, ClassMasks.RESOURCE);
             if (file.isFile()) {
                 try {
-                    masks.addAll(TargetMasks.parse(file.toURI().toURL()));
+                    masks.addAll(ClassMasks.parse(file.toURI().toURL()));
                 }
                 catch (IOException e) {
                     throw new UncheckedIOException(e);
@@ -129,12 +150,14 @@ public final class ClassesDirectoryEnhancer {
             String relative = classes.relativize(file).toString().replace(File.separatorChar, '/');
             local.put(relative.substring(0, relative.length() - CLASS_SUFFIX.length()), file);
         }
-        try (URLClassLoader loader = new URLClassLoader(urls(classpath), null)) {
-            ClassHierarchy hierarchy = new FilesHierarchy(TargetMasks.of(masks), local, loader);
+        try (URLClassLoader loader = new URLClassLoader(urls(classpath), null);
+            BuildBytecode bytecode = BuildBytecode.forClasspath(classpath)) {
+            BytecodeBackend backend = bytecode.getBackend();
+            ClassHierarchy hierarchy = new FilesHierarchy(ClassMasks.of(masks), local, loader, backend);
             String unsupported = null;
             for (Map.Entry<String, Path> entry : local.entrySet()) {
                 byte[] bytes = Files.readAllBytes(entry.getValue());
-                CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy);
+                CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy, backend);
                 report.add(result.getStatus());
                 if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
                     Files.write(entry.getValue(), result.getBytes());
@@ -147,6 +170,7 @@ public final class ClassesDirectoryEnhancer {
                     unsupported = result.getProblem();
                 }
             }
+            report.engine = bytecode.getName();
             if (unsupported != null) {
                 warnings.accept(String.format("%d classes get no copy constructors: %s; update the build tools of the "
                     + "cloner", report.count(CopyConstructorEnhancer.Status.UNSUPPORTED), unsupported));
@@ -172,12 +196,15 @@ public final class ClassesDirectoryEnhancer {
 
         private final ClassLoader classpath;
 
+        private final BytecodeBackend backend;
+
         private final Map<String, ClassInfo> cache = new HashMap<>();
 
-        FilesHierarchy(TargetMasks targets, Map<String, Path> local, ClassLoader classpath) {
+        FilesHierarchy(ClassMasks targets, Map<String, Path> local, ClassLoader classpath, BytecodeBackend backend) {
             super(targets);
             this.local = Collections.unmodifiableMap(local);
             this.classpath = classpath;
+            this.backend = backend;
         }
 
         @Override
@@ -205,7 +232,7 @@ public final class ClassesDirectoryEnhancer {
                     }
                 }
                 // a class of an unsupported version is not found: its subclasses get no copy constructors
-                return ClassFiles.isSupported(bytes) ? ClassInfo.read(bytes) : null;
+                return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
             }
             catch (IOException e) {
                 throw new UncheckedIOException(e);

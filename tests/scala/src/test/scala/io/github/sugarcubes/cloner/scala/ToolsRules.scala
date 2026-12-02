@@ -1,18 +1,19 @@
 package io.github.sugarcubes.cloner.scala
 
-import io.github.sugarcubes.cloner.tools.{ClassHierarchy, ClassInfo, TargetMasks}
+import io.github.sugarcubes.cloner.enhancement.{ClassHierarchy, ClassInfo, ClassMasks}
+import io.github.sugarcubes.cloner.tools.BuildBytecode
 
 import java.util.Optional
 
 /** The rules of the build tools, read from the class files on the classpath of the tests. */
 object ToolsRules {
 
-  private val hierarchy = new ClassHierarchy(TargetMasks.of(java.util.Collections.singletonList("**"))) {
+  private val hierarchy = new ClassHierarchy(ClassMasks.of(java.util.Collections.singletonList("**"))) {
 
     override def find(name: String): ClassInfo = {
       val resource = getClass.getClassLoader.getResourceAsStream(name + ".class")
       if (resource == null) null
-      else try ClassInfo.read(readAll(resource)) finally resource.close()
+      else try ClassInfo.read(readAll(resource), BuildBytecode.ASM) finally resource.close()
     }
 
     override def isLocal(name: String): Boolean = false

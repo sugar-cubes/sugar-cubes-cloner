@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.tools;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.net.MalformedURLException;
@@ -35,6 +36,8 @@ import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.samples.Order;
 
 /**
@@ -61,6 +64,21 @@ final class Samples {
     private Samples() {
     }
 
+    /**
+     * Classpath of the samples: the jar of the cloner, whose engine on the ClassFile API the build tools use on JDK 24+.
+     */
+    static List<File> classpath() {
+        return Collections.singletonList(new File(System.getProperty("cloner.jar")));
+    }
+
+    /**
+     * Engine which the build tools choose with the cloner on the classpath.
+     */
+    static String expectedEngine() {
+        String version = System.getProperty("java.specification.version");
+        return !version.startsWith("1.") && Integer.parseInt(version) >= 24 ? "ClassFile API" : "ASM";
+    }
+
     static Path sources() {
         return Paths.get(System.getProperty("samples.sources"));
     }
@@ -74,7 +92,7 @@ final class Samples {
     }
 
     static void writeMasks(Path root) throws IOException {
-        Path file = root.resolve(TargetMasks.RESOURCE);
+        Path file = root.resolve(ClassMasks.RESOURCE);
         Files.createDirectories(file.getParent());
         Files.write(file, MASKS);
     }
@@ -94,12 +112,12 @@ final class Samples {
 
     static void assertEnhanced(Path root) throws IOException {
         for (String name : ENHANCED) {
-            Assertions.assertTrue(ClassInfo.read(classFile(root, name)).hasCopyConstructor(), name);
+            Assertions.assertTrue(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
         }
         for (String name : SKIPPED) {
-            Assertions.assertFalse(ClassInfo.read(classFile(root, name)).hasCopyConstructor(), name);
+            Assertions.assertFalse(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
         }
-        Assertions.assertFalse(ClassInfo.read(classFile(root, "NotListed")).hasCopyConstructor());
+        Assertions.assertFalse(ClassInfo.read(classFile(root, "NotListed"), BuildBytecode.ASM).hasCopyConstructor());
     }
 
     /**

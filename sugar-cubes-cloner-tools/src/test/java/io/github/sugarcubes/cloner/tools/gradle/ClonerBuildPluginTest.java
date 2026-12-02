@@ -34,9 +34,10 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.sugarcubes.cloner.tools.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 class ClonerBuildPluginTest {
 
@@ -130,7 +131,7 @@ class ClonerBuildPluginTest {
             + "public class Order extends Base {\n    private final List<String> lines = new ArrayList<>();\n\n"
             + "    public Order() {\n        super(1);\n    }\n}\n");
         write(java.resolve("Lines.java"), "package demo;\n\npublic class Lines extends java.util.ArrayList<String> {\n}\n");
-        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
+        Path masks = project.resolve("src/main/resources/" + ClassMasks.RESOURCE);
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
         BuildResult result = gradle(project, OLDEST, "classes");
@@ -171,7 +172,7 @@ class ClonerBuildPluginTest {
         Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
         write(java.resolve("JavaOrder.java"), "package demo;\n\npublic class JavaOrder extends Base {\n"
             + "    public JavaOrder() {\n        super(1);\n    }\n}\n");
-        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
+        Path masks = project.resolve("src/main/resources/" + ClassMasks.RESOURCE);
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
 
@@ -223,7 +224,7 @@ class ClonerBuildPluginTest {
         Path groovy = Files.createDirectories(project.resolve("src/main/groovy/demo"));
         write(groovy.resolve("GroovyOrder.groovy"), "package demo\n\nclass GroovyOrder extends Base {\n"
             + "    List<String> lines = []\n\n    GroovyOrder() {\n        super(1)\n    }\n}\n");
-        Path masks = project.resolve("src/main/resources/" + TargetMasks.RESOURCE);
+        Path masks = project.resolve("src/main/resources/" + ClassMasks.RESOURCE);
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
 
@@ -289,7 +290,7 @@ class ClonerBuildPluginTest {
     }
 
     private static boolean hasCopyConstructor(Path classes, String name) throws IOException {
-        return ClassInfo.read(Files.readAllBytes(classes.resolve(name + ".class"))).hasCopyConstructor();
+        return ClassInfo.read(Files.readAllBytes(classes.resolve(name + ".class")), BuildBytecode.ASM).hasCopyConstructor();
     }
 
     /**

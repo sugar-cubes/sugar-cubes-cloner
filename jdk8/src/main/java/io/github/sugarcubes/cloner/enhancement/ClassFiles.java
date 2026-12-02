@@ -13,13 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-
-import org.objectweb.asm.ClassReader;
 
 /**
  * Reading of class files on JDK 8.
@@ -45,24 +43,6 @@ public final class ClassFiles {
      */
     public static int majorVersion(byte[] bytes) {
         return (bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | bytes[MAJOR_VERSION_OFFSET + 1] & BYTE;
-    }
-
-    /**
-     * Tells whether the bytecode library of the build tools reads the class file: a class of a newer Java version
-     * is skipped instead of failing the build, the cloner copies it as usual.
-     *
-     * @param bytes class file
-     * @return {@code true} if the class file can be read
-     */
-    public static boolean isSupported(byte[] bytes) {
-        try {
-            new ClassReader(bytes);
-            return true;
-        }
-        catch (IllegalArgumentException e) {
-            // Unsupported class file major version
-            return false;
-        }
     }
 
     /**

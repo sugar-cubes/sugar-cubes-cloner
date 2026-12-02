@@ -44,9 +44,10 @@ import com.sun.source.util.JavacTask;
 import com.sun.source.util.TaskEvent;
 import com.sun.source.util.TaskListener;
 
-import io.github.sugarcubes.cloner.tools.ClassFiles;
-import io.github.sugarcubes.cloner.tools.CopyConstructorEnhancer;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
+import io.github.sugarcubes.cloner.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
+import io.github.sugarcubes.cloner.tools.BuildBytecode;
 
 /**
  * Annotation processor which adds copy constructors (see {@code io.github.sugarcubes.cloner.generation.CopyConstructors})
@@ -54,7 +55,7 @@ import io.github.sugarcubes.cloner.tools.TargetMasks;
  * rewrites a class file right after javac has written it.
  *
  * <p>The masks are taken, in this order, from the options {@value #TARGETS} (masks separated by commas or spaces) and
- * {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value TargetMasks#RESOURCE} in the class
+ * {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value ClassMasks#RESOURCE} in the class
  * output (Maven copies resources before compilation). Option {@value #ENHANCE}{@code =false} only checks the classes:
  * a build plugin adds the constructors then.</p>
  *
@@ -87,6 +88,11 @@ public class CopyConstructorProcessor extends AbstractProcessor {
 
     private ElementsHierarchy hierarchy;
 
+    /**
+     * Engine of the compilation, closed when it is finished.
+     */
+    private BuildBytecode bytecode = BuildBytecode.asm();
+
     private boolean enhance;
 
     @Override
@@ -111,13 +117,16 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (masks.isEmpty()) {
             return;
         }
-        hierarchy = new ElementsHierarchy(TargetMasks.of(masks), environment.getElementUtils(),
-            environment.getFiler());
         enhance = !"false".equals(environment.getOptions().get(ENHANCE));
+        Optional<JavacTask> task = enhance ? JavacTasks.of(environment) : Optional.empty();
+        if (task.isPresent()) {
+            bytecode = clonerBytecode();
+        }
+        hierarchy = new ElementsHierarchy(ClassMasks.of(masks), environment.getElementUtils(),
+            environment.getFiler(), bytecode.getBackend());
         if (!enhance) {
             return;
         }
-        Optional<JavacTask> task = JavacTasks.of(environment);
         if (task.isPresent()) {
             task.get().addTaskListener(new TaskListener() {
 
@@ -130,6 +139,10 @@ public class CopyConstructorProcessor extends AbstractProcessor {
                     if (event.getKind() == TaskEvent.Kind.GENERATE && event.getTypeElement() != null) {
                         generated(event.getTypeElement());
                     }
+                    // the kind of JDK 9+; on JDK 8 the engine is ASM, nothing to close
+                    else if ("COMPILATION".equals(event.getKind().name())) {
+                        bytecode.close();
+                    }
                 }
 
             });
@@ -138,6 +151,21 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             warning(null, String.format("cannot add copy constructors: the compiler is not javac or its environment "
                 + "%s is not supported; use the Maven or Gradle plugin", environment.getClass().getName()));
             enhance = false;
+        }
+    }
+
+    /**
+     * Chooses the engine by the cloner on the classpath of the compilation.
+     */
+    private BuildBytecode clonerBytecode() {
+        try {
+            FileObject cloner = processingEnv.getFiler().getResource(StandardLocation.CLASS_PATH,
+                "io.github.sugarcubes.cloner", "Cloners.class");
+            return BuildBytecode.forClonerClass(cloner.toUri());
+        }
+        catch (IOException | IllegalArgumentException e) {
+            // no cloner on the classpath
+            return BuildBytecode.asm();
         }
     }
 
@@ -156,14 +184,14 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             if (file != null) {
                 for (String path : file.split(File.pathSeparator)) {
                     if (!path.isEmpty()) {
-                        masks.addAll(TargetMasks.parse(new File(path).toURI().toURL()));
+                        masks.addAll(ClassMasks.parse(new File(path).toURI().toURL()));
                     }
                 }
             }
             else if (targets == null) {
                 FileObject resource = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "",
-                    TargetMasks.RESOURCE);
-                masks.addAll(TargetMasks.parse(resource.toUri().toURL()));
+                    ClassMasks.RESOURCE);
+                masks.addAll(ClassMasks.parse(resource.toUri().toURL()));
             }
         }
         catch (IOException | IllegalArgumentException e) {
@@ -219,7 +247,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             try (InputStream in = Files.newInputStream(path)) {
                 bytes = ClassFiles.readAll(in);
             }
-            CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy);
+            CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy,
+                bytecode.getBackend());
             if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
                 Files.write(path, result.getBytes());
             }

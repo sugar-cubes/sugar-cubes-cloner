@@ -56,7 +56,6 @@ groovy6 = "6.0.1"
 
 [libraries]
 asm = { module = "org.ow2.asm:asm", version.ref = "asm" }
-asm-commons = { module = "org.ow2.asm:asm-commons", version.ref = "asm" }
 
 narcissus = { module = "io.github.toolfactory:narcissus", version.ref = "narcissus" }
 

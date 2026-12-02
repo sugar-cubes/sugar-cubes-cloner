@@ -13,16 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
-import org.objectweb.asm.AnnotationVisitor;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.FieldVisitor;
-import org.objectweb.asm.Opcodes;
+import io.github.sugarcubes.cloner.bytecode.AccessFlags;
+import io.github.sugarcubes.cloner.bytecode.ClassStructure;
 
 /**
  * What a class file tells about Kotlin and Scala: the kind of the class from {@code kotlin.Metadata}, the static final
@@ -132,67 +131,48 @@ public final class LanguageInfo {
     }
 
     /**
-     * Collects the information while a class file is visited, passes the visit on.
+     * Returns the information of the structure of a class file.
+     *
+     * @param structure structure of the class file
+     * @return information, {@link #NONE} for a class which is neither of Kotlin nor a Scala object
      */
-    static final class Reader extends ClassVisitor {
-
-        private final String name;
-
-        private int kind;
-
-        private final Set<String> constants = new HashSet<>();
-
-        private boolean holdsItself;
-
-        private boolean scalaObject;
-
-        private String outer;
-
-        Reader(String name, ClassVisitor next) {
-            super(Opcodes.ASM9, next);
-            this.name = name;
-        }
-
-        @Override
-        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-            if (!METADATA.equals(descriptor)) {
-                return super.visitAnnotation(descriptor, visible);
-            }
-            kind = CLASS_KIND;
-            return new AnnotationVisitor(Opcodes.ASM9) {
-                @Override
-                public void visit(String attribute, Object value) {
-                    if ("k".equals(attribute) && value instanceof Integer) {
-                        kind = (Integer) value;
-                    }
-                }
-            };
-        }
-
-        @Override
-        public void visitInnerClass(String inner, String outerName, String innerName, int access) {
-            if (name.equals(inner)) {
-                outer = outerName;
-            }
-            super.visitInnerClass(inner, outerName, innerName, access);
-        }
-
-        @Override
-        public FieldVisitor visitField(int access, String field, String descriptor, String signature, Object value) {
-            int constant = Opcodes.ACC_STATIC | Opcodes.ACC_FINAL;
-            if ((access & constant) == constant && descriptor.startsWith("L")) {
+    public static LanguageInfo of(ClassStructure structure) {
+        String name = structure.getName();
+        int kind = kind(structure);
+        Set<String> constants = new HashSet<>();
+        boolean holdsItself = false;
+        boolean scalaObject = false;
+        for (ClassStructure.Member field : structure.getFields()) {
+            String descriptor = field.getDescriptor();
+            if (field.is(AccessFlags.STATIC) && field.is(AccessFlags.FINAL) && descriptor.startsWith("L")) {
                 String type = descriptor.substring(1, descriptor.length() - 1);
                 constants.add(type);
-                holdsItself |= INSTANCE.equals(field) && name.equals(type);
-                scalaObject |= MODULE.equals(field) && name.equals(type);
+                holdsItself |= INSTANCE.equals(field.getName()) && name.equals(type);
+                scalaObject |= MODULE.equals(field.getName()) && name.equals(type);
             }
-            return super.visitField(access, field, descriptor, signature, value);
         }
-
-        LanguageInfo result() {
-            return kind == 0 && !scalaObject ? NONE : new LanguageInfo(kind, constants, outer, holdsItself, scalaObject);
+        if (kind == 0 && !scalaObject) {
+            return NONE;
         }
+        // no outer class for local and anonymous classes
+        String outer = structure.getInnerClasses().stream()
+            .filter(inner -> name.equals(inner.getName()))
+            .findFirst()
+            .map(ClassStructure.InnerClass::getOuterName)
+            .orElse(null);
+        return new LanguageInfo(kind, constants, outer, holdsItself, scalaObject);
+    }
 
+    /**
+     * Returns the kind of {@code kotlin.Metadata}, {@code 0} without it.
+     */
+    private static int kind(ClassStructure structure) {
+        Map<String, Object> metadata = structure.getAnnotation(METADATA);
+        if (metadata == null) {
+            return 0;
+        }
+        Object value = metadata.get("k");
+        return value instanceof Integer ? (Integer) value : CLASS_KIND;
     }
 
 }

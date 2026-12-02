@@ -15,8 +15,8 @@
  */
 /**
  * Generated copiers and copy constructors: copiers of classes copied by fields generated at runtime (hidden or
- * anonymous classes written by the ClassFile API or ASM through a bytecode backend), the contract of copy constructors
- * added at build time, and the masks of the classes which get them. Internal, not exported; the build tools use it.
+ * anonymous classes written by the ClassFile API or ASM through a bytecode backend), and the contract of copy
+ * constructors, which the classes enhanced at build time or by the agent call. Internal, not exported.
  *
  * @author Maxim Butov
  */

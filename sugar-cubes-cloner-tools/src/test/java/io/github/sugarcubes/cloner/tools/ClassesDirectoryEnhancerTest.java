@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.tools.CopyConstructorEnhancer.Status;
+import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer.Status;
 
 class ClassesDirectoryEnhancerTest {
 
@@ -35,9 +35,10 @@ class ClassesDirectoryEnhancerTest {
         Samples.copyClasses(dir);
         List<String> warnings = new ArrayList<>();
 
-        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(),
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
             Samples.MASKS, warnings::add);
 
+        Assertions.assertEquals(Samples.expectedEngine(), report.getEngine());
         Assertions.assertEquals(Samples.ENHANCED.size(), report.count(Status.ENHANCED), report.toString());
         Assertions.assertEquals(Samples.SKIPPED.size(), report.count(Status.SKIPPED), report.toString());
         Assertions.assertEquals(Samples.SKIPPED.size(), warnings.size());
@@ -49,9 +50,9 @@ class ClassesDirectoryEnhancerTest {
     @Test
     void enhancingIsIdempotent(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);
-        ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(), Samples.MASKS, warning -> { });
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
 
-        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(),
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
             Samples.MASKS, warning -> { });
 
         Assertions.assertEquals(0, report.count(Status.ENHANCED));
@@ -61,7 +62,7 @@ class ClassesDirectoryEnhancerTest {
     @Test
     void enhancedClassesAreClonedByCopyConstructors(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);
-        ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(), Samples.MASKS, warning -> { });
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
 
         Samples.assertClonedByCopyConstructors(dir);
     }
@@ -69,7 +70,7 @@ class ClassesDirectoryEnhancerTest {
     @Test
     void serialVersionIsKept(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);
-        ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(), Samples.MASKS, warning -> { });
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
         ClassLoader loader = Samples.loader(dir);
 
         for (String name : new String[] {"Line", "DiscountLine"}) {
@@ -93,12 +94,12 @@ class ClassesDirectoryEnhancerTest {
         Files.write(order, bytes);
         List<String> warnings = new ArrayList<>();
 
-        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(),
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
             Samples.MASKS, warnings::add);
 
         Assertions.assertEquals(1, report.count(Status.UNSUPPORTED), report.toString());
         Assertions.assertEquals(Samples.ENHANCED.size() - 1, report.count(Status.ENHANCED), report.toString());
-        Assertions.assertTrue(report.toString().endsWith(", 1 of unsupported versions"), report.toString());
+        Assertions.assertTrue(report.toString().contains(", 1 of unsupported versions"), report.toString());
         Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("class file version 99 is not supported")),
             warnings.toString());
         Assertions.assertArrayEquals(bytes, Files.readAllBytes(order));
@@ -108,7 +109,7 @@ class ClassesDirectoryEnhancerTest {
     void noMasksNoChanges(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);
 
-        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Collections.emptyList(),
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
             Collections.emptyList(), warning -> { });
 
         Assertions.assertEquals(0, report.count(Status.ENHANCED));

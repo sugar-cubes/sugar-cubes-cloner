@@ -17,8 +17,10 @@
  * Build tools of the cloner: add copy constructors (see {@code io.github.sugarcubes.cloner.generation.CopyConstructors})
  * to the classes listed by masks in {@code META-INF/sugar-cubes-cloner/copy-constructors}.
  *
- * <p>This package is the common part: {@link io.github.sugarcubes.cloner.tools.CopyConstructorEnhancer} rewrites a
- * class file, {@link io.github.sugarcubes.cloner.tools.ClassHierarchy} decides which classes can get the constructor,
+ * <p>The constructors are added by the packages {@code bytecode} and {@code enhancement} of the cloner, whose copy the
+ * jar of the build tools contains, by the engine which {@link io.github.sugarcubes.cloner.tools.BuildBytecode} chooses:
+ * the ClassFile API of the cloner on the classpath on JDK 24+, otherwise ASM. This package is the common part of the
+ * build:
  * {@link io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer} enhances a directory of compiled classes. The
  * subpackages deliver it: an annotation processor, a Maven plugin and a Gradle plugin, which may be combined.</p>
  *

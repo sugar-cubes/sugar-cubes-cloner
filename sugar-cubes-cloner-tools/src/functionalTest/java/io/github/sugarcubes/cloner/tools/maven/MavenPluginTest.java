@@ -32,8 +32,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.sugarcubes.cloner.tools.ClassInfo;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.BuildBytecode;
 
 /**
  * The goals of the Maven plugin in Maven builds of a sample project, with the cloner and the plugin of the current
@@ -131,8 +132,8 @@ class MavenPluginTest {
         // the oldest Maven reaches Maven Central by HTTP, which Maven Central refuses
         write("settings.xml", "<settings><mirrors><mirror><id>central-https</id><mirrorOf>central</mirrorOf>"
             + "<url>https://repo.maven.apache.org/maven2</url></mirror></mirrors></settings>\n");
-        write("src/main/resources/" + TargetMasks.RESOURCE, "demo.**\n");
-        write("src/test/resources/" + TargetMasks.RESOURCE, "demo.**\n");
+        write("src/main/resources/" + ClassMasks.RESOURCE, "demo.**\n");
+        write("src/test/resources/" + ClassMasks.RESOURCE, "demo.**\n");
     }
 
     @ParameterizedTest
@@ -197,7 +198,7 @@ class MavenPluginTest {
     }
 
     private boolean hasCopyConstructor(String directory, String name) throws IOException {
-        return ClassInfo.read(Files.readAllBytes(project.resolve(directory).resolve(name + ".class")))
+        return ClassInfo.read(Files.readAllBytes(project.resolve(directory).resolve(name + ".class")), BuildBytecode.ASM)
             .hasCopyConstructor();
     }
 

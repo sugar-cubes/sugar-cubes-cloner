@@ -13,21 +13,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
-import org.objectweb.asm.ClassReader;
-import org.objectweb.asm.ClassVisitor;
-import org.objectweb.asm.FieldVisitor;
-import org.objectweb.asm.MethodVisitor;
-import org.objectweb.asm.Opcodes;
-
+import io.github.sugarcubes.cloner.bytecode.AccessFlags;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.bytecode.ClassStructure;
 
 /**
- * What the build tools need to know about a class: its kind, superclass, interfaces and whether it already has a copy
+ * What the enhancement needs to know about a class: its kind, superclass, interfaces and whether it already has a copy
  * constructor.
  *
  * @author Maxim Butov
@@ -95,38 +91,28 @@ public final class ClassInfo {
      * Reads the information from a class file.
      *
      * @param bytes class file
+     * @param backend engine which reads it
      * @return class information
      */
-    public static ClassInfo read(byte[] bytes) {
-        ClassReader reader = new ClassReader(bytes);
-        String name = reader.getClassName();
+    public static ClassInfo read(byte[] bytes, BytecodeBackend backend) {
+        return of(backend.read(bytes));
+    }
+
+    /**
+     * Returns the information of the structure of a class file.
+     *
+     * @param structure structure of the class file
+     * @return class information
+     */
+    public static ClassInfo of(ClassStructure structure) {
+        String name = structure.getName();
         String descriptor = CopyConstructorNames.descriptor(name);
-        boolean[] members = new boolean[2];
-        ClassVisitor own = new ClassVisitor(Opcodes.ASM9) {
-
-            @Override
-            public FieldVisitor visitField(int access, String field, String fieldDescriptor, String signature,
-                Object value) {
-                if (SERIAL_VERSION_UID.equals(field) && (access & Opcodes.ACC_STATIC) != 0) {
-                    members[1] = true;
-                }
-                return null;
-            }
-
-            @Override
-            public MethodVisitor visitMethod(int access, String method, String methodDescriptor, String signature,
-                String[] exceptions) {
-                if ("<init>".equals(method) && descriptor.equals(methodDescriptor)) {
-                    members[0] = true;
-                }
-                return null;
-            }
-
-        };
-        LanguageInfo.Reader language = new LanguageInfo.Reader(name, own);
-        reader.accept(language, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-        return new ClassInfo(name, reader.getAccess(), reader.getSuperName(), Arrays.asList(reader.getInterfaces()),
-            members[0], members[1], language.result());
+        boolean copyConstructor = structure.getMethods().stream()
+            .anyMatch(method -> "<init>".equals(method.getName()) && descriptor.equals(method.getDescriptor()));
+        boolean serialVersionUid = structure.getFields().stream()
+            .anyMatch(field -> SERIAL_VERSION_UID.equals(field.getName()) && field.is(AccessFlags.STATIC));
+        return new ClassInfo(name, structure.getAccess(), structure.getSuperName(), structure.getInterfaces(),
+            copyConstructor, serialVersionUid, LanguageInfo.of(structure));
     }
 
     /**

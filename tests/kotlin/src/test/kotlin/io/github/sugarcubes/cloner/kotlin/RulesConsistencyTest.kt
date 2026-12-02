@@ -2,9 +2,10 @@ package io.github.sugarcubes.cloner.kotlin
 
 import io.github.sugarcubes.cloner.Cloners
 import io.github.sugarcubes.cloner.UncopyableObjectException
-import io.github.sugarcubes.cloner.tools.ClassHierarchy
-import io.github.sugarcubes.cloner.tools.ClassInfo
-import io.github.sugarcubes.cloner.tools.TargetMasks
+import io.github.sugarcubes.cloner.enhancement.ClassHierarchy
+import io.github.sugarcubes.cloner.enhancement.ClassInfo
+import io.github.sugarcubes.cloner.enhancement.ClassMasks
+import io.github.sugarcubes.cloner.tools.BuildBytecode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -27,15 +28,15 @@ class RulesConsistencyTest {
     /**
      * The build tools read the compiled classes of the tests.
      */
-    private val hierarchy = object : ClassHierarchy(TargetMasks.of(listOf("$packageName.**"))) {
+    private val hierarchy = object : ClassHierarchy(ClassMasks.of(listOf("$packageName.**"))) {
 
         override fun find(name: String): ClassInfo? {
             val file = classes.resolve(name.substringAfterLast('/') + ".class")
             if (name.startsWith(packageName.replace('.', '/')) && Files.exists(file)) {
-                return ClassInfo.read(Files.readAllBytes(file))
+                return ClassInfo.read(Files.readAllBytes(file), BuildBytecode.ASM)
             }
             val resource = javaClass.classLoader.getResourceAsStream("$name.class") ?: return null
-            return resource.use { ClassInfo.read(it.readBytes()) }
+            return resource.use { ClassInfo.read(it.readBytes(), BuildBytecode.ASM) }
         }
 
         override fun isLocal(name: String) = name.startsWith(packageName.replace('.', '/'))

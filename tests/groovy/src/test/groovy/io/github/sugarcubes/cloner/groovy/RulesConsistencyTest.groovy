@@ -1,9 +1,10 @@
 package io.github.sugarcubes.cloner.groovy
 
 import io.github.sugarcubes.cloner.Cloners
-import io.github.sugarcubes.cloner.tools.ClassHierarchy
-import io.github.sugarcubes.cloner.tools.ClassInfo
-import io.github.sugarcubes.cloner.tools.TargetMasks
+import io.github.sugarcubes.cloner.enhancement.ClassHierarchy
+import io.github.sugarcubes.cloner.enhancement.ClassInfo
+import io.github.sugarcubes.cloner.enhancement.ClassMasks
+import io.github.sugarcubes.cloner.tools.BuildBytecode
 import org.junit.jupiter.api.Test
 
 import static org.junit.jupiter.api.Assertions.*
@@ -13,12 +14,12 @@ import static org.junit.jupiter.api.Assertions.*
  */
 class RulesConsistencyTest {
 
-    private final ClassHierarchy hierarchy = new ClassHierarchy(TargetMasks.of(['**'])) {
+    private final ClassHierarchy hierarchy = new ClassHierarchy(ClassMasks.of(['**'])) {
 
         @Override
         ClassInfo find(String name) {
             InputStream resource = RulesConsistencyTest.classLoader.getResourceAsStream(name + '.class')
-            resource == null ? null : resource.withCloseable { ClassInfo.read(it.bytes) }
+            resource == null ? null : resource.withCloseable { ClassInfo.read(it.bytes, BuildBytecode.ASM) }
         }
 
         @Override

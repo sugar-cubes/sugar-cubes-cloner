@@ -13,12 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
 /**
- * Names of the copy constructors of the cloner in bytecode, the same as in
- * {@code io.github.sugarcubes.cloner.generation.CopyConstructors}, which a test compares: the build tools do not depend
- * on the cloner.
+ * Names of the copy constructors in bytecode, the same as in
+ * {@code io.github.sugarcubes.cloner.generation.CopyConstructors}, which a test compares: this package does not depend
+ * on the rest of the cloner, the build tools contain a copy of it.
  *
  * @author Maxim Butov
  */

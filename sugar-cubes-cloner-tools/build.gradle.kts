@@ -12,12 +12,32 @@ description = "Build tools of the cloner: copy constructors by an annotation pro
 // the processor runs in javac 8+, the Maven goals on JDK 8+: compiled by JDK 8, which checks the API
 val jdk8 = javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(8)) }
 
+// The packages bytecode and enhancement of the cloner, which add copy constructors, are copied into the classes of the
+// build tools in the same packages; they depend only on the JDK and ASM. No dependency on the cloner: some Gradle
+// versions cannot read the classes of new Java versions in its multi-release jar on the classpath of the Gradle plugin.
+val clonerClasses = configurations.create("clonerClasses") {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+
+val clonerPackages = listOf("io/github/sugarcubes/cloner/bytecode/**", "io/github/sugarcubes/cloner/enhancement/**")
+
+val copyClonerClasses = tasks.register<Sync>("copyClonerClasses") {
+    description = "Copies the classes of the cloner which the build tools use."
+    from(clonerClasses.elements.map { jars -> jars.map { zipTree(it) } }) {
+        include(clonerPackages)
+    }
+    into(layout.buildDirectory.dir("cloner-classes"))
+}
+
+sourceSets.main {
+    output.dir(mapOf("builtBy" to copyClonerClasses), layout.buildDirectory.dir("cloner-classes"))
+}
+
 dependencies {
-    // no dependency on the cloner: some Gradle versions cannot read the classes of new Java versions in its
-    // multi-release jar on the classpath of the Gradle plugin; TargetMasks and CopyConstructorNames repeat what the
-    // build tools need, the tests compare them with the cloner
+    clonerClasses(project(":jdk8"))
+    compileOnly(project(":jdk8"))
     implementation(libs.asm)
-    implementation(libs.asm.commons)
     compileOnly(libs.maven.plugin.api)
     // javac API (com.sun.source) of JDK 8
     compileOnly(files(jdk8.map { it.metadata.installationPath.file("lib/tools.jar") }))
@@ -57,11 +77,11 @@ tasks.named<ProcessResources>("processResources") {
     }
 }
 
-tasks.named<Test>("test") {
-    // JDK 17 unless -PtestJdk is given, see java-conventions
-    if (findProperty("testJdk") == null) {
-        javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(jdk17) })
-    }
+fun Test.toolsTest() {
+    // the classes of the cloner copied into the build tools
+    val clonerClassesDir = layout.buildDirectory.dir("cloner-classes")
+    inputs.files(copyClonerClasses).withPropertyName("clonerClasses")
+    systemProperty("cloner.classes", clonerClassesDir.get().asFile.absolutePath)
     val samples = file("src/test/java")
     val processorPath = files(tasks.named("jar"), configurations.runtimeClasspath)
     inputs.files(processorPath).withPropertyName("processorPath")
@@ -86,6 +106,37 @@ tasks.named<Test>("test") {
     jvmArgumentProviders.add(CommandLineArgumentProvider {
         listOf("-Dprocessor.classpath=${processorPath.asPath}")
     })
+}
+
+tasks.named<Test>("test") {
+    toolsTest()
+    // JDK 17 unless -PtestJdk is given, see java-conventions
+    if (findProperty("testJdk") == null) {
+        javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(jdk17) })
+    }
+}
+
+// the engine on the ClassFile API of the cloner, which the build tools use on JDK 24+
+val jvmEngineTest = tasks.register<Test>("jvmEngineTest") {
+    description = "Tests the build tools on JDK 25, where they use the ClassFile API of the cloner on the classpath."
+    group = "verification"
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    toolsTest()
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    filter {
+        includeTestsMatching("*.BuildBytecodeTest")
+        includeTestsMatching("*.ClassesDirectoryEnhancerTest")
+        includeTestsMatching("*.CopyConstructorProcessorTest")
+        includeTestsMatching("*.EnhanceMojoTest")
+        // the plugin in the current Gradle, which runs on the JDK of the tests
+        includeTestsMatching("*.ClonerBuildPluginTest.pluginEnhancesClasses")
+    }
+}
+
+tasks.named("check") {
+    dependsOn(jvmEngineTest)
 }
 
 tasks.named<Jar>("jar") {

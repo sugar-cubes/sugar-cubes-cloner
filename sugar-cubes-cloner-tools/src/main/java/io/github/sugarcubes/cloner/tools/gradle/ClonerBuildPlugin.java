@@ -40,13 +40,13 @@ import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.process.CommandLineArgumentProvider;
 
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
 import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
 
 /**
  * Gradle plugin {@code io.github.sugar-cubes.cloner}: after the compilation of every source set adds copy constructors
- * to the classes listed by masks in {@value TargetMasks#RESOURCE} of the resources of the source set. If the
+ * to the classes listed by masks in {@value ClassMasks#RESOURCE} of the resources of the source set. If the
  * annotation processor of the cloner is on the processor path, the plugin passes it the masks files too, and the
  * plugin finds the classes already enhanced.
  *
@@ -98,7 +98,7 @@ public class ClonerBuildPlugin implements Plugin<Project> {
      */
     private static FileCollection inputMasks(Project project, Task task, SourceSet sourceSet) {
         FileCollection masks = project.files(project.provider(() -> sourceSet.getResources().getSrcDirs().stream()
-            .map(dir -> new File(dir, TargetMasks.RESOURCE))
+            .map(dir -> new File(dir, ClassMasks.RESOURCE))
             .collect(Collectors.toList())))
             .filter(File::isFile);
         task.getInputs().files(masks).withPropertyName("copyConstructorTargets")
@@ -168,7 +168,7 @@ public class ClonerBuildPlugin implements Plugin<Project> {
             List<String> lines = new ArrayList<>();
             for (File file : masks.getFiles()) {
                 try {
-                    lines.addAll(TargetMasks.parse(file.toURI().toURL()));
+                    lines.addAll(ClassMasks.parse(file.toURI().toURL()));
                 }
                 catch (IOException e) {
                     throw new UncheckedIOException(e);

@@ -13,23 +13,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.tools;
+package io.github.sugarcubes.cloner.enhancement;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
+import java.util.Enumeration;
 import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Classes which get copy constructors, listed by masks in the resource {@value #RESOURCE}. The same format and the same
- * matching as {@code io.github.sugarcubes.cloner.generation.GenerationTargets} and {@code ClassNameFilter} of the
- * cloner, which a test compares: the build tools do not depend on the cloner, so the classpath of the Gradle plugin
- * holds no multi-release jar, whose classes of new Java versions some Gradle versions cannot read.
+ * Classes which get copy constructors, listed by masks in the resources {@value #RESOURCE}: a project lists its own
+ * classes, the build tools add copy constructors to them at build time, the cloner agent when they are loaded.
  *
  * <p>The resource is a text file in UTF-8, one mask per line, {@code #} starts a comment. Masks have the syntax of
  * ProGuard/R8 class filters: {@code ?} - any character but a dot, {@code *} - any characters but dots,
@@ -38,18 +39,23 @@ import java.util.regex.Pattern;
  *
  * @author Maxim Butov
  */
-public final class TargetMasks {
+public final class ClassMasks {
 
     /**
      * Name of the resources with the masks.
      */
     public static final String RESOURCE = "META-INF/sugar-cubes-cloner/copy-constructors";
 
+    /**
+     * Matches nothing.
+     */
+    public static final ClassMasks NONE = new ClassMasks(Collections.emptyList(), Collections.emptyList());
+
     private final List<Pattern> includes;
 
     private final List<Pattern> excludes;
 
-    private TargetMasks(List<Pattern> includes, List<Pattern> excludes) {
+    private ClassMasks(List<Pattern> includes, List<Pattern> excludes) {
         this.includes = includes;
         this.excludes = excludes;
     }
@@ -61,7 +67,7 @@ public final class TargetMasks {
      * @return filter
      * @throws IllegalArgumentException if a mask is invalid
      */
-    public static TargetMasks of(Collection<String> masks) {
+    public static ClassMasks of(Collection<String> masks) {
         List<Pattern> includes = new ArrayList<>();
         List<Pattern> excludes = new ArrayList<>();
         for (String mask : masks) {
@@ -72,7 +78,7 @@ public final class TargetMasks {
                 includes.add(compile(mask));
             }
         }
-        return new TargetMasks(includes, excludes);
+        return new ClassMasks(includes, excludes);
     }
 
     private static Pattern compile(String mask) {
@@ -95,6 +101,28 @@ public final class TargetMasks {
             }
         }
         return Pattern.compile(regex.toString());
+    }
+
+    /**
+     * Reads the masks of all resources {@value #RESOURCE} which the class loader finds.
+     *
+     * @param loader class loader
+     * @return masks, {@link #NONE} if there are no resources
+     * @throws UncheckedIOException if a resource cannot be read
+     * @throws IllegalArgumentException if a mask is invalid
+     */
+    public static ClassMasks read(ClassLoader loader) {
+        List<String> masks = new ArrayList<>();
+        try {
+            Enumeration<URL> resources = loader.getResources(RESOURCE);
+            while (resources.hasMoreElements()) {
+                masks.addAll(parse(resources.nextElement()));
+            }
+        }
+        catch (IOException e) {
+            throw new UncheckedIOException(String.format("Cannot read %s.", RESOURCE), e);
+        }
+        return masks.isEmpty() ? NONE : of(masks);
     }
 
     /**

@@ -45,9 +45,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.tools.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
-import io.github.sugarcubes.cloner.tools.TargetMasks;
 
 class CopyConstructorProcessorTest {
 
@@ -68,14 +69,14 @@ class CopyConstructorProcessorTest {
         List<Diagnostic<? extends JavaFileObject>> diagnostics = compile(out, new CopyConstructorProcessor(), TARGETS,
             "-A" + CopyConstructorProcessor.ENHANCE + "=false");
 
-        Assertions.assertFalse(ClassInfo.read(SamplesAccess.classFile(out, "Order")).hasCopyConstructor());
+        Assertions.assertFalse(ClassInfo.read(SamplesAccess.classFile(out, "Order"), BuildBytecode.ASM).hasCopyConstructor());
         assertSkippedReported(diagnostics);
     }
 
     @Test
     void masksFile(@TempDir Path out, @TempDir Path resources) throws Exception {
         SamplesAccess.writeMasks(resources);
-        Path file = resources.resolve(TargetMasks.RESOURCE);
+        Path file = resources.resolve(ClassMasks.RESOURCE);
 
         compile(out, new CopyConstructorProcessor(), "-A" + CopyConstructorProcessor.TARGETS_FILE + "=" + file);
 
