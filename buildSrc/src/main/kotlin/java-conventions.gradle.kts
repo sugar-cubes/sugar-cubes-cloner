@@ -40,6 +40,15 @@ if (testJdk != null) {
     }
 }
 
+// options of the JVM of the tests, separated by spaces: -PtestJvmArgs="--illegal-final-field-mutation=deny"
+val testJvmArgs = (findProperty("testJvmArgs") as String?)?.split(" ")?.filter { it.isNotBlank() }
+
+if (testJvmArgs != null) {
+    tasks.withType<Test>().configureEach {
+        jvmArgs(testJvmArgs)
+    }
+}
+
 tasks.withType<Javadoc> {
     enabled = false
 }
