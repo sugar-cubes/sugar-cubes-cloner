@@ -13,7 +13,8 @@ Order clone = Cloners.clone(order);
 - **Safe by default.** Threads, open files, sockets and the like are not copied silently: the cloner asks you what the
   clone gets.
 - **Sequential or parallel.** One thread without recursion, or a thread pool for large graphs.
-- **Java 8 to 26.** One multi-release jar, the module `io.github.sugarcubes.cloner`, tested on HotSpot and OpenJ9.
+- **Java 8 to 28.** One multi-release jar, the module `io.github.sugarcubes.cloner`, tested on HotSpot and OpenJ9,
+  see [Java versions](java-versions.md).
 
 ## Installation
 
@@ -42,6 +43,7 @@ The library has no required dependencies.
 - [Modes](modes.md): sequential, recursive and parallel cloning.
 - [JDK types](jdk-types.md): what happens to strings, collections, records, threads.
 - [Toolsets](toolsets.md): how objects are created and fields accessed, JVM options.
+- [Java versions](java-versions.md): restrictions of every JDK, warnings, JVM options.
 - [Performance](performance.md): generated copiers and copy constructors.
 - [Build tools](build-tools.md): copy constructors by an annotation processor, a Maven or a Gradle plugin.
 - [Kotlin](kotlin.md): data classes, objects, lambdas, coroutines.

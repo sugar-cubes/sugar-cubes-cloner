@@ -24,17 +24,18 @@ Cloner cloner = Cloners.builder()
 `Toolset[moduleOpening=UNSAFE, allocation=[UNSAFE, REFLECTION_FACTORY], constructorFallback=constructors, fieldAccess=[UNSAFE, REFLECTION]]`.
 
 !!! note "Warnings of JDK 24+"
-    Since JDK 24 the JVM warns once when `sun.misc.Unsafe` accesses memory (JEP 471). The warning is harmless. To get
+    Since JDK 24 the JVM warns once when `sun.misc.Unsafe` accesses memory (JEP 498). The warning is harmless. To get
     rid of it, start the JVM with `--sun-misc-unsafe-memory-access=allow`, or use a toolset without `Unsafe` field
-    access (see below) and open the packages the cloner needs.
+    access (see below) and open the packages the cloner needs. See [Java versions](java-versions.md) for the
+    restrictions of every JDK.
 
 ## Profiles
 
 | Toolset                    | Mechanisms                                                                           |
 |----------------------------|--------------------------------------------------------------------------------------|
 | `Toolsets.defaults()`      | chosen for the running JVM, see above                                                |
-| `Toolsets.conservative()`  | reflection, `Unsafe` only for fields reflection cannot access, `ReflectionFactory`, no module opening; the same on every JVM |
-| `Toolsets.reflection()`    | reflection only, never `Unsafe`: fields of closed packages cannot be copied          |
+| `Toolsets.conservative()`  | reflection, `Unsafe` only for fields reflection cannot access, `ReflectionFactory` (`Unsafe` for classes it refuses on JDK 28+), no module opening; the same on every JVM |
+| `Toolsets.reflection()`    | reflection for fields: fields of closed packages cannot be copied; on JDK 26+ final fields need `--enable-final-field-mutation` if the JVM denies their mutation |
 | `Toolsets.unsafe()`        | `Unsafe` for allocation and fields                                                   |
 | `Toolsets.narcissus()`     | the [Narcissus](https://github.com/toolfactory/narcissus) library for fields         |
 

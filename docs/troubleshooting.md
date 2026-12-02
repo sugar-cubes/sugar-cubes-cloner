@@ -22,6 +22,17 @@ the package by `--add-opens`, or choose a module opening, see [Toolsets](toolset
 No field access mechanism of the toolset can access the field. The same remedies as above; `Toolsets.unsafe()` reaches
 any field of a normal class.
 
+## `The JVM denies writing the final field ... by reflection ...`
+
+JDK 26+ started with `--illegal-final-field-mutation=deny` (a future default) does not let reflection write final
+fields. Start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`, add copy constructors to the class with the
+[build tools](build-tools.md), or use a toolset with `Unsafe` field access, see [Java versions](java-versions.md).
+
+## `The JVM denies the memory access of Unsafe ...`
+
+The toolset needs `Unsafe` field access, and the JVM is started with `--sun-misc-unsafe-memory-access=deny` (a
+future default). Use the default toolset, it accesses fields by reflection then.
+
 ## `Cannot clone ...: it is part of a reference cycle ...`
 
 An object which creates its clone from copied values (a record, a `Copyable`, a single-phase custom copier) is part of
@@ -41,6 +52,16 @@ A custom copier or a `Copyable` must call `CopyContext.register(clone)` exactly 
 
 JDK 24+ warns once about `Unsafe` memory access, which the default toolset uses for fields. It is harmless; see
 [Toolsets](toolsets.md#the-default-toolset) for how to avoid it.
+
+## `WARNING: Final field ... has been mutated reflectively by class io.github.sugarcubes.cloner...`
+
+JDK 26+ warns once when reflection writes a final field: the toolset accesses fields by reflection. Start the JVM with
+`--enable-final-field-mutation=ALL-UNNAMED`, or see [Java versions](java-versions.md#warnings) for the other ways.
+
+## `UnsupportedOperationException: Run with -Djdk.reflect.allowNonSerializableConstruction=true ...`
+
+JDK 28 refuses `sun.reflect.ReflectionFactory` for classes which are not serializable. The toolsets of the cloner
+create them by `Unsafe` then; a custom allocator calling `ReflectionFactory` must do the same.
 
 ## `WARNING: A restricted method in java.lang.System has been called ... narcissus`
 

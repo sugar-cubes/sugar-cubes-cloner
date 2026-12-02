@@ -4,7 +4,7 @@
 [![maven central](https://img.shields.io/maven-central/v/io.github.sugar-cubes/sugar-cubes-cloner)](https://central.sonatype.com/artifact/io.github.sugar-cubes/sugar-cubes-cloner)
 
 Deep cloning of any Java objects: object graphs with shared references and cycles, JDK collections, records, your own
-classes without any code in them. Fast, configurable, thread safe, Java 8 to 26.
+classes without any code in them. Fast, configurable, thread safe, Java 8 to 28.
 
 ```java
 Order clone = Cloners.clone(order);
