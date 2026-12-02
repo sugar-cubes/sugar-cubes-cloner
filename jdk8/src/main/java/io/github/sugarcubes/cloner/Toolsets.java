@@ -40,8 +40,9 @@ public final class Toolsets {
     /**
      * Conservative toolset, the same for every JVM: reflection, with {@code Unsafe} only for fields which reflection
      * cannot access (packages not opened to the cloner); instances are created without constructors by
-     * {@code sun.reflect.ReflectionFactory}, or by {@code Unsafe} if the runtime has no {@code jdk.unsupported} module,
-     * constructors are the last fallback; packages are not opened. The same as {@code Toolsets.builder().build()}.
+     * {@code sun.reflect.ReflectionFactory}, or by {@code Unsafe} for classes which it refuses (classes which are not
+     * serializable on JDK 28+) and if the runtime has no {@code jdk.unsupported} module, constructors are the last
+     * fallback; packages are not opened. The same as {@code Toolsets.builder().build()}.
      *
      * @return conservative toolset
      */

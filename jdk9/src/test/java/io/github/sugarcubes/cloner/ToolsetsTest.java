@@ -64,7 +64,7 @@ class ToolsetsTest {
     void builderDefaultsDoNotDependOnJvm() throws Exception {
         Toolset toolset = Toolsets.builder().build();
 
-        Assertions.assertEquals("Toolset[moduleOpening=NONE, allocation=[REFLECTION_FACTORY], "
+        Assertions.assertEquals("Toolset[moduleOpening=NONE, allocation=[REFLECTION_FACTORY, UNSAFE if available], "
             + "constructorFallback=constructors, fieldAccess=[REFLECTION, UNSAFE if reflection cannot access]]",
             toolset.toString());
         Assertions.assertInstanceOf(ReflectionFieldAdapterImpl.class,

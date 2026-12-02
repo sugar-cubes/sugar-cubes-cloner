@@ -47,8 +47,9 @@ import io.github.sugarcubes.cloner.util.NarcissusUtils;
  * be set instead.
  *
  * <p>Not set mechanisms are those of {@link Toolsets#conservative()}, they do not depend on the JVM as
- * {@link Toolsets#defaults()} does: no module opening, {@link Allocation#REFLECTION_FACTORY} as instance allocator with
- * constructors as fallback, reflection field access with {@code Unsafe} for fields which reflection cannot access.</p>
+ * {@link Toolsets#defaults()} does: no module opening, {@link Allocation#REFLECTION_FACTORY} as instance allocator,
+ * {@code Unsafe} for classes which it refuses (JDK 28+), constructors as fallback; reflection field access with
+ * {@code Unsafe} for fields which reflection cannot access.</p>
  *
  * <p>Instance allocators create objects without calling constructors, as {@link Object#clone()} does. Constructors
  * may have side effects (registration, counters, validation) which a clone should not repeat, so allocators calling
@@ -301,10 +302,9 @@ public final class ToolsetBuilder {
             list.add(new Mechanism<>(Allocation.REFLECTION_FACTORY.name(),
                 context -> new ReflectionFactoryAllocatorFactory()));
         }
-        else {
-            list.add(new Mechanism<>(Allocation.UNSAFE.name() + " if available",
-                context -> unsafeAllocatorIfAvailable(context.unsafe)));
-        }
+        // classes which ReflectionFactory refuses (JDK 28+), or no ReflectionFactory at all
+        list.add(new Mechanism<>(Allocation.UNSAFE.name() + " if available",
+            context -> unsafeAllocatorIfAvailable(context.unsafe)));
         return list;
     }
 

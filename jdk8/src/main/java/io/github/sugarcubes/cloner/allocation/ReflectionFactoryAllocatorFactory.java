@@ -15,19 +15,27 @@
  */
 package io.github.sugarcubes.cloner.allocation;
 
+import java.io.Serializable;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
 import io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.Lazy;
 import sun.reflect.ReflectionFactory;
 
 /**
  * Creates instances with {@code sun.reflect.ReflectionFactory} of the {@code jdk.unsupported} module, the mechanism of
  * deserialization: the constructor of {@link Object} only is called. Needs neither {@code Unsafe}, nor opened
- * packages, nor additional libraries; a critical internal API (JEP 260), not planned for removal.
+ * packages, nor additional libraries; a critical internal API (JEP 260).
+ *
+ * <p>JDK 28 refuses to create instances of classes which are not {@link Serializable} this way, unless started with
+ * {@code -Djdk.reflect.allowNonSerializableConstruction=true}, which a later JDK will ignore. Then only the classes
+ * whose superclasses are all serializable get allocators, by the constructor of deserialization, which also calls only
+ * the constructor of {@link Object}; the next mechanism of the toolset creates the others.</p>
  *
  * @author Maxim Butov
  */
@@ -39,6 +47,17 @@ public final class ReflectionFactoryAllocatorFactory implements InstanceAllocato
 
     private final Constructor<Object> objectConstructor =
         ClonerExceptionUtils.replaceException(() -> Object.class.getDeclaredConstructor());
+
+    /**
+     * {@code newConstructorForSerialization(Class)} of JDK 9+, found when the JDK refuses the method with a constructor.
+     */
+    private final Lazy<Method> serializationConstructor = new Lazy<>(() -> ClonerExceptionUtils.replaceException(
+        () -> ReflectionFactory.class.getMethod("newConstructorForSerialization", Class.class)));
+
+    /**
+     * Whether the JDK refuses to create instances of classes which are not serializable (JDK 28+).
+     */
+    private volatile boolean refused;
 
     /**
      * Tells whether the mechanism is available: a runtime image may lack the {@code jdk.unsupported} module.
@@ -55,10 +74,39 @@ public final class ReflectionFactoryAllocatorFactory implements InstanceAllocato
         if (!ClassUtils.isAllocatable(type)) {
             return Optional.empty();
         }
-        // created once per type, already accessible
-        Constructor<T> constructor = (Constructor<T>) reflectionFactory.newConstructorForSerialization(type, objectConstructor);
+        Constructor<T> constructor = constructor(type);
+        if (constructor == null) {
+            return Optional.empty();
+        }
         // null instead of an empty array of arguments: a method reference would allocate one on every call
         return Optional.of(() -> constructor.newInstance((Object[]) null));
+    }
+
+    /**
+     * Returns the constructor which calls the constructor of {@link Object} only, created once per type, already
+     * accessible.
+     *
+     * @return constructor, or {@code null} if the JDK refuses to create it
+     */
+    @SuppressWarnings("unchecked")
+    private <T> Constructor<T> constructor(Class<T> type) {
+        if (!refused) {
+            try {
+                return (Constructor<T>) reflectionFactory.newConstructorForSerialization(type, objectConstructor);
+            }
+            catch (UnsupportedOperationException e) {
+                // JDK 28+ without -Djdk.reflect.allowNonSerializableConstruction=true
+                refused = true;
+            }
+        }
+        for (Class<?> superclass = type; superclass != Object.class; superclass = superclass.getSuperclass()) {
+            if (!Serializable.class.isAssignableFrom(superclass)) {
+                // the constructor of deserialization would call the constructor of this superclass
+                return null;
+            }
+        }
+        return (Constructor<T>) ClonerExceptionUtils.replaceException(
+            () -> serializationConstructor.get().invoke(reflectionFactory, type));
     }
 
 }

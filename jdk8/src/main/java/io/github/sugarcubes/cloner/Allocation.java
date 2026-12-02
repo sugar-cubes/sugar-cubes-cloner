@@ -24,7 +24,9 @@ public enum Allocation {
 
     /**
      * {@code sun.reflect.ReflectionFactory} of the {@code jdk.unsupported} module, the mechanism of deserialization:
-     * needs neither {@code Unsafe}, nor opened packages, nor additional libraries.
+     * needs neither {@code Unsafe}, nor opened packages, nor additional libraries. JDK 28 refuses it for classes which
+     * are not serializable, unless started with {@code -Djdk.reflect.allowNonSerializableConstruction=true}: the next
+     * mechanism creates them.
      */
     REFLECTION_FACTORY,
 
