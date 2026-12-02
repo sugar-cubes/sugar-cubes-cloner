@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.generation;
+package io.github.sugarcubes.cloner.bytecode;
 
 /**
  * Position in the code of a method, a target of jumps; created by {@link CodeEmitter#newLabel()} of the same backend.

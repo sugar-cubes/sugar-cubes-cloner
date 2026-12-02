@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.generation;
+package io.github.sugarcubes.cloner.bytecode;
 
 import java.util.function.Consumer;
 

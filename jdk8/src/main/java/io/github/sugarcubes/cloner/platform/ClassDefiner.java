@@ -20,7 +20,7 @@ import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Optional;
 
-import io.github.sugarcubes.cloner.generation.BytecodeBackend;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 
 /**
  * Definition of classes with the private access of a host class: anonymous classes of {@code sun.misc.Unsafe} on JDK

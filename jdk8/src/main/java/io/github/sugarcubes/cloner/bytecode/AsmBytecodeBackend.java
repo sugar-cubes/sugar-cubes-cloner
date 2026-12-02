@@ -13,11 +13,19 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.generation;
+package io.github.sugarcubes.cloner.bytecode;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
+import org.objectweb.asm.AnnotationVisitor;
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
 import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.FieldVisitor;
 import org.objectweb.asm.Label;
 import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
@@ -25,12 +33,23 @@ import org.objectweb.asm.Type;
 
 
 /**
- * Backend on the ASM library, which must be on the classpath; loading this class needs ASM, so its availability is
- * checked by {@link CopierGenerator} without touching this class.
+ * Backend on the ASM library; loading this class needs ASM, so its availability is checked without touching this
+ * class. Uses only public members of this package: it may be defined by another class loader, which sees the ASM of
+ * the class being changed.
  *
  * @author Maxim Butov
  */
 public final class AsmBytecodeBackend implements BytecodeBackend {
+
+    /**
+     * Access flags of the class file; ASM adds its own above them, e.g. for deprecated members.
+     */
+    private static final int CLASS_FILE_FLAGS = 0xFFFF;
+
+    /**
+     * The minor version is in the upper half of the version of ASM.
+     */
+    private static final int MAJOR_VERSION = 0xFFFF;
 
     @Override
     public byte[] write(int version, String name, String superName, List<FieldSpec> fields, List<MethodSpec> methods) {
@@ -56,6 +75,123 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
         }
         writer.visitEnd();
         return writer.toByteArray();
+    }
+
+    @Override
+    public boolean canRead(byte[] bytes) {
+        try {
+            new ClassReader(bytes);
+            return true;
+        }
+        catch (IllegalArgumentException e) {
+            // Unsupported class file major version
+            return false;
+        }
+    }
+
+    @Override
+    public ClassStructure read(byte[] bytes) {
+        StructureReader reader = new StructureReader();
+        new ClassReader(bytes).accept(reader, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return reader.result();
+    }
+
+    @Override
+    public byte[] addMembers(byte[] bytes, List<FieldSpec> fields, List<MethodSpec> methods) {
+        ClassReader reader = new ClassReader(bytes);
+        // the added code does not branch, it needs no frames
+        ClassWriter writer = new ClassWriter(reader, ClassWriter.COMPUTE_MAXS);
+        reader.accept(new ClassVisitor(Opcodes.ASM9, writer) {
+            @Override
+            public void visitEnd() {
+                for (FieldSpec field : fields) {
+                    super.visitField(field.getAccess(), field.getName(), field.getDescriptor(), null,
+                        field.getConstantValue()).visitEnd();
+                }
+                for (MethodSpec method : methods) {
+                    MethodVisitor visitor = super.visitMethod(method.getAccess(), method.getName(),
+                        method.getDescriptor(), null, null);
+                    visitor.visitCode();
+                    method.emit(new Emitter(visitor));
+                    visitor.visitMaxs(0, 0);
+                    visitor.visitEnd();
+                }
+                super.visitEnd();
+            }
+        }, 0);
+        return writer.toByteArray();
+    }
+
+    /**
+     * Collects the structure of a class.
+     */
+    private static final class StructureReader extends ClassVisitor {
+
+        private int version;
+        private int access;
+        private String name;
+        private String superName;
+        private List<String> interfaces;
+        private final List<ClassStructure.Member> fields = new ArrayList<>();
+        private final List<ClassStructure.Member> methods = new ArrayList<>();
+        private final List<ClassStructure.InnerClass> innerClasses = new ArrayList<>();
+        private final Map<String, Map<String, Object>> annotations = new HashMap<>();
+
+        StructureReader() {
+            super(Opcodes.ASM9);
+        }
+
+        @Override
+        public void visit(int version, int access, String name, String signature, String superName,
+            String[] interfaces) {
+            this.version = version & MAJOR_VERSION;
+            this.access = access & CLASS_FILE_FLAGS;
+            this.name = name;
+            this.superName = superName;
+            this.interfaces = interfaces != null ? Arrays.asList(interfaces) : new ArrayList<>();
+        }
+
+        @Override
+        public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
+            if (!visible) {
+                return null;
+            }
+            Map<String, Object> elements = new HashMap<>();
+            annotations.put(descriptor, elements);
+            return new AnnotationVisitor(Opcodes.ASM9) {
+                @Override
+                public void visit(String element, Object value) {
+                    if (value instanceof Number || value instanceof String || value instanceof Boolean
+                        || value instanceof Character) {
+                        elements.put(element, value);
+                    }
+                }
+            };
+        }
+
+        @Override
+        public void visitInnerClass(String inner, String outerName, String innerName, int access) {
+            innerClasses.add(new ClassStructure.InnerClass(inner, outerName, access & CLASS_FILE_FLAGS));
+        }
+
+        @Override
+        public FieldVisitor visitField(int access, String field, String descriptor, String signature, Object value) {
+            fields.add(new ClassStructure.Member(access & CLASS_FILE_FLAGS, field, descriptor));
+            return null;
+        }
+
+        @Override
+        public MethodVisitor visitMethod(int access, String method, String descriptor, String signature,
+            String[] exceptions) {
+            methods.add(new ClassStructure.Member(access & CLASS_FILE_FLAGS, method, descriptor));
+            return null;
+        }
+
+        ClassStructure result() {
+            return new ClassStructure(version, access, name, superName, interfaces, fields, methods, innerClasses,
+                annotations);
+        }
+
     }
 
     /**

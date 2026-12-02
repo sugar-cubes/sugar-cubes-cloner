@@ -17,7 +17,7 @@ package io.github.sugarcubes.cloner.platform;
 
 import java.util.Optional;
 
-import io.github.sugarcubes.cloner.generation.BytecodeBackend;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 
 /**
  * {@link ClassDefiner} of JDK 24+: classes are written by the ClassFile API, no library is needed.

@@ -13,10 +13,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.generation;
+package io.github.sugarcubes.cloner.bytecode;
 
 /**
- * Field of a generated class.
+ * Field of a generated class, or added to a class.
  *
  * @author Maxim Butov
  */
@@ -28,6 +28,8 @@ public final class FieldSpec {
 
     private final String descriptor;
 
+    private final Object constantValue;
+
     /**
      * Creates the field.
      *
@@ -36,9 +38,23 @@ public final class FieldSpec {
      * @param descriptor field descriptor
      */
     public FieldSpec(int access, String name, String descriptor) {
+        this(access, name, descriptor, null);
+    }
+
+    /**
+     * Creates a static final field with a constant value (the {@code ConstantValue} attribute).
+     *
+     * @param access access flags ({@link java.lang.reflect.Modifier} values)
+     * @param name field name
+     * @param descriptor field descriptor
+     * @param constantValue {@link Integer}, {@link Long}, {@link Float}, {@link Double}, {@link String} or
+     *     {@code null}
+     */
+    public FieldSpec(int access, String name, String descriptor, Object constantValue) {
         this.access = access;
         this.name = name;
         this.descriptor = descriptor;
+        this.constantValue = constantValue;
     }
 
     /**
@@ -66,6 +82,15 @@ public final class FieldSpec {
      */
     public String getDescriptor() {
         return descriptor;
+    }
+
+    /**
+     * Returns the constant value.
+     *
+     * @return constant value or {@code null}
+     */
+    public Object getConstantValue() {
+        return constantValue;
     }
 
 }

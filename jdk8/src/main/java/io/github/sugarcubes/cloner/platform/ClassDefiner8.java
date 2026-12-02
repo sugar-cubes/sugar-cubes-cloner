@@ -24,7 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.ClonerException;
-import io.github.sugarcubes.cloner.generation.BytecodeBackend;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.unsafe.SunMiscUnsafeBridge;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;

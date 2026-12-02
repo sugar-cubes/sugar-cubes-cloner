@@ -13,27 +13,12 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package io.github.sugarcubes.cloner.generation;
-
-import java.util.List;
-
 /**
- * Writer of class files: ASM or the ClassFile API of JDK 24+. The copier template does not depend on it.
+ * Class files through an engine: the ClassFile API of JDK 24+ or ASM. {@link
+ * io.github.sugarcubes.cloner.bytecode.BytecodeBackend} writes classes, reads the structure of a class and adds members
+ * to it; {@link io.github.sugarcubes.cloner.bytecode.CodeEmitter} emits the code of methods. Depends only on the JDK
+ * and ASM, the build tools contain a copy of it. Internal, not exported.
  *
  * @author Maxim Butov
  */
-public interface BytecodeBackend {
-
-    /**
-     * Writes a final synthetic class.
-     *
-     * @param version class file version
-     * @param name internal name of the class
-     * @param superName internal name of the super class
-     * @param fields fields
-     * @param methods methods
-     * @return class file
-     */
-    byte[] write(int version, String name, String superName, List<FieldSpec> fields, List<MethodSpec> methods);
-
-}
+package io.github.sugarcubes.cloner.bytecode;
