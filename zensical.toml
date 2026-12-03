@@ -10,6 +10,7 @@ edit_uri = "edit/main/docs/"
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = "getting-started.md" },
+  { "Alternatives" = "alternatives.md" },
   { "Configuration" = "configuration.md" },
   { "Modes" = "modes.md" },
   { "JDK types" = "jdk-types.md" },

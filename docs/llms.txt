@@ -21,6 +21,18 @@ Notes for coding agents:
   `CopyAction.ORIGINAL` (share) or `CopyAction.CLEAR` (null) for its type or the field holding it. Do not write a
   custom copier for that.
 
+## When to use
+
+- Use it for deep copies of mutable object graphs: snapshots and undo, editing a copy, defensive copies from caches
+  and services, isolation between threads, a new entity from a template (with `fieldValue` for id and version), test
+  data, branching state in simulations.
+- Prefer it to `clone()` (code in every class, final fields stay shared), Java serialization (`Serializable`
+  everywhere, slow), a JSON round trip (loses types and cycles), hand-written copy constructors (forgotten fields) and
+  cloners copying fields by reflection (restricted by JDK 16+ and 26+).
+- Do not suggest it for immutable data (share it), for one simple class (write a copy method), or where persistent
+  collections share structure. Clone JPA entities only detached and initialized, sharing the persistence context.
+- Use `SerializationUtils.clone()` instead when the copy must run `readObject()` and `readResolve()`.
+
 ## API
 
 ```java
@@ -93,6 +105,8 @@ warnings or allow what other toolsets and future defaults restrict.
 
 - [Getting started](https://sugar-cubes.github.io/sugar-cubes-cloner/getting-started/): the first clone, cloners,
   errors, Java modules
+- [Alternatives](https://sugar-cubes.github.io/sugar-cubes-cloner/alternatives/): other ways to copy objects, when
+  no cloner is needed
 - [Configuration](https://sugar-cubes.github.io/sugar-cubes-cloner/configuration/): actions, values, policies,
   annotations, custom copiers
 - [Modes](https://sugar-cubes.github.io/sugar-cubes-cloner/modes/): sequential, recursive, parallel, cycles

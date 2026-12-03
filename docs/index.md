@@ -16,6 +16,25 @@ Order clone = Cloners.clone(order);
 - **Java 8 to 28.** One multi-release jar, the module `io.github.sugarcubes.cloner`, tested on HotSpot and OpenJ9,
   see [Java versions](java-versions.md).
 
+## What it solves
+
+A deep copy is needed whenever code must change an object graph without touching the original, or must keep the
+original safe from code it does not control:
+
+- **Snapshots and undo.** Keep the state before a change, return to it if the change fails.
+- **Editing a copy.** A form, a draft or a wizard works with a copy; the original changes only when it is saved.
+- **Defensive copies.** A cache or a service hands out copies, so callers cannot corrupt the shared state.
+- **Isolation between threads.** Every thread or task gets its own instance of a mutable graph.
+- **A new entity from a template.** Copy an order with a new id, version and creation time, see
+  [Values of fields](configuration.md#values-of-fields).
+- **Test data.** One reference object, a modified copy in every test.
+- **Branching state.** Simulations, games and solvers try variants on copies of the state.
+
+The usual ways to copy fail on real graphs: `clone()` needs code in every class, serialization needs `Serializable`
+everywhere, JSON loses types and cycles, copy constructors written by hand forget new fields, and libraries copying
+fields by reflection hit the restrictions of new JDKs. See [Alternatives](alternatives.md) for the comparison and for
+the cases when you need no cloner.
+
 ## Installation
 
 === "Maven"
@@ -39,6 +58,7 @@ The library has no required dependencies.
 ## Where next
 
 - [Getting started](getting-started.md): the first clone, cloners, errors.
+- [Alternatives](alternatives.md): other ways to copy objects, when no cloner is needed.
 - [Configuration](configuration.md): copy actions, policies, annotations, custom copiers.
 - [Modes](modes.md): sequential, recursive and parallel cloning.
 - [JDK types](jdk-types.md): what happens to strings, collections, records, threads.
