@@ -55,6 +55,16 @@ abstract class PythonEnvironment @Inject constructor(private val exec: ExecOpera
     fun create() {
         val dir = directory.get().asFile
         exec.exec { commandLine(python.get(), "-m", "venv", "--clear", dir) }
+        // Python 3.14 adds a link named with the Greek letter pi ("pi-thon"): a JVM without a UTF-8 locale
+        // (sun.jnu.encoding) cannot read the name, Gradle could not snapshot the output and clean could not delete
+        // it; Python removes such names itself
+        val bin = dir.resolve("bin")
+        if (bin.isDirectory) {
+            exec.exec {
+                commandLine(python.get(), "-c", "import os, sys; d = sys.argv[1]; " +
+                    "[os.remove(os.path.join(d, n)) for n in os.listdir(d) if not n.isascii()]", bin)
+            }
+        }
         val pip = dir.resolve(if (System.getProperty("os.name").startsWith("Windows")) "Scripts/pip.exe" else "bin/pip")
         exec.exec { commandLine(pip, "install", "--quiet", "--disable-pip-version-check", "-r", requirements.get()) }
     }
