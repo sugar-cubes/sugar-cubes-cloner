@@ -25,13 +25,31 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # also the JDKs of the toolchains, which the build downloads
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            jdks
+      # what the builds of the tests download: Gradle versions of the TestKit tests, the Maven repository of the
+      # functional tests; renewed when the versions change
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .gradle/test-caches
+            !.gradle/test-caches/testkit/daemon
+          key: test-caches-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: test-caches-
       # the documentation is built by Zensical in a virtual environment
       - uses: actions/setup-python@v7
         with:
           python-version: 3.x
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
       - name: Build
-        # the other JDKs of the build are provisioned by the toolchain resolver
-        run: ./gradlew build
+        # the other JDKs of the build are provisioned by the toolchain resolver; the build cache reuses the results
+        # of the tasks whose inputs have not changed, saved with Gradle user home
+        run: ./gradlew build --build-cache
       - name: Site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: ./gradlew :docs:site
@@ -96,7 +114,13 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # also the JDKs of the toolchains, which the build downloads
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            jdks
       - name: Tests on JDK 28
         run: >
-          ./gradlew test -x :jdk8:test -x :jdk9:test -x :sugar-cubes-cloner-tools:test -PtestJdk=28
+          ./gradlew test --build-cache -x :jdk8:test -x :jdk9:test -x :sugar-cubes-cloner-tools:test -PtestJdk=28
           -Porg.gradle.java.installations.paths=${{ steps.next.outputs.path }}

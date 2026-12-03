@@ -22,11 +22,28 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+        with:
+          # also the JDKs of the toolchains, which the build downloads
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            jdks
+      # what the builds of the tests download, saved by the build workflow
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            .gradle/test-caches
+            !.gradle/test-caches/testkit/daemon
+          key: test-caches-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: test-caches-
       # the documentation is built by Zensical in a virtual environment
       - uses: actions/setup-python@v7
         with:
           python-version: 3.x
+          cache: pip
+          cache-dependency-path: docs/requirements.txt
       - name: Build
+        # without the build cache: a release runs all its tasks
         run: ./gradlew build
       - name: Publish
         # Maven Central: the deployment waits for the manual publishing in https://central.sonatype.com

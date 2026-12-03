@@ -78,6 +78,12 @@ the tests are in the packages `com.acme.*`: the agent never changes the classes 
 module `tests/module-path` runs an application on the module path and in jlink images, with and without
 `jdk.unsupported`, see [Dependencies](docs/src/markdown/dependencies.md#jdk-modules).
 
+The builds which the tests run keep what they download in `.gradle/test-caches`, which `clean` does not delete: the
+Gradle user home of the TestKit builds (Gradle distributions and plugins) and the local repository of Maven of the
+functional tests. `--build-cache` (or `org.gradle.caching=true` in `~/.gradle/gradle.properties`) reuses the results
+of tasks whose inputs have not changed; the version and the commit in the manifests of the jars do not count, so the
+tests of unchanged modules are not run again after a commit.
+
 `-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
 `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
