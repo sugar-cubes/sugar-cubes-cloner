@@ -1,0 +1,5 @@
+# the classes of the language tests, which the agent gives copy constructors in the tasks agentTest and
+# agentClassFileTest of the modules in tests/
+com.acme.kotlin.**
+com.acme.scala.**
+com.acme.groovy.**

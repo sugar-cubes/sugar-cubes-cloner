@@ -71,6 +71,11 @@ are in `tests/<language>`. The tests of a module whose classes need a newer JDK 
 module `tests/agent` tests the agent which adds copy constructors when classes are loaded: on JDK 8 with ASM, on JDK
 25 with the ClassFile API, and on JDK 17 with ASM in the class loader of the classes only.
 
+The modules of the languages run their tests also with the agent, which gives their classes copy constructors when
+they are loaded: `agentTest` on JDK 17 with ASM, `agentClassFileTest` on JDK 25 with the ClassFile API. The shared
+test in `tests/language-agent` checks that the agent changes the classes which the build tools change. The classes of
+the tests are in the packages `com.acme.*`: the agent never changes the classes of the packages of the cloner.
+
 `-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
 `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
