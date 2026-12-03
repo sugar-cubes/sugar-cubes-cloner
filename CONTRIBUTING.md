@@ -74,7 +74,9 @@ module `tests/agent` tests the agent which adds copy constructors when classes a
 The modules of the languages run their tests also with the agent, which gives their classes copy constructors when
 they are loaded: `agentTest` on JDK 17 with ASM, `agentClassFileTest` on JDK 25 with the ClassFile API. The shared
 test in `tests/language-agent` checks that the agent changes the classes which the build tools change. The classes of
-the tests are in the packages `com.acme.*`: the agent never changes the classes of the packages of the cloner.
+the tests are in the packages `com.acme.*`: the agent never changes the classes of the packages of the cloner. The
+module `tests/module-path` runs an application on the module path and in jlink images, with and without
+`jdk.unsupported`, see [Dependencies](docs/src/markdown/dependencies.md#jdk-modules).
 
 `-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
 `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,

@@ -1,0 +1,81 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.acme.modular;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
+
+import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.Cloners;
+import io.github.sugarcubes.cloner.Toolsets;
+
+import com.acme.modular.open.Line;
+
+/**
+ * Clones the classes of the application and tells which optional modules the JVM resolved. The arguments are the
+ * expected results, {@code name=value}: the program fails if a result differs.
+ */
+public final class Main {
+
+    private Main() {
+    }
+
+    /**
+     * Runs the checks.
+     *
+     * @param args expected results
+     */
+    public static void main(String[] args) {
+        Map<String, String> results = new LinkedHashMap<>();
+        results.put("jdk.unsupported", String.valueOf(isResolved("jdk.unsupported")));
+        results.put("org.objectweb.asm", String.valueOf(isResolved("org.objectweb.asm")));
+        com.acme.modular.open.Order open = new com.acme.modular.open.Order("o-1", "tea", "milk");
+        results.put("open", check("open", () -> Cloners.clone(open).isCopyOf(open)));
+        Line line = new Line("tea", 2);
+        results.put("open.noArgs", check("open.noArgs", () -> Cloners.clone(line).isCopyOf(line)));
+        com.acme.modular.closed.Order closed = new com.acme.modular.closed.Order("o-2", "sugar");
+        results.put("closed", check("closed", () -> Cloners.clone(closed).isCopyOf(closed)));
+        System.out.println(Toolsets.defaults());
+        results.forEach((name, value) -> System.out.println(name + "=" + value));
+        for (String arg : args) {
+            String name = arg.substring(0, arg.indexOf('='));
+            String expected = arg.substring(arg.indexOf('=') + 1);
+            if (!expected.equals(results.get(name))) {
+                throw new IllegalStateException(String.format("%s: expected %s, got %s", name, expected,
+                    results.get(name)));
+            }
+        }
+    }
+
+    /**
+     * Returns the result of the check, {@code fails} if the cloner cannot clone.
+     */
+    private static String check(String name, BooleanSupplier check) {
+        try {
+            return String.valueOf(check.getAsBoolean());
+        }
+        catch (ClonerException e) {
+            System.out.println(name + ": " + e.getMessage());
+            return "fails";
+        }
+    }
+
+    private static boolean isResolved(String module) {
+        return ModuleLayer.boot().findModule(module).isPresent();
+    }
+
+}

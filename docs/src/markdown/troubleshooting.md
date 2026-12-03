@@ -45,7 +45,9 @@ fields, or write a `TwoPhaseObjectCopier` for one of the types.
 ## `No instance allocator supports ...`
 
 No mechanism of the toolset can create an instance of the class without a constructor, and the constructor fallback
-is disabled or the class has no usable constructor. Use the default toolset or enable the constructor fallback.
+is disabled or the class has no usable constructor. Use the default toolset or enable the constructor fallback. On the
+module path the cloner gets no `Unsafe` unless the application requires `jdk.unsupported`, see
+[Dependencies](dependencies.md#jdk-modules).
 
 ## `Registration mismatch when cloning ...`
 

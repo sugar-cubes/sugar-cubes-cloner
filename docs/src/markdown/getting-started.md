@@ -62,11 +62,16 @@ The jar is a multi-release jar with the module `io.github.sugarcubes.cloner`:
 ```java
 module com.acme.app {
     requires io.github.sugarcubes.cloner;
+    requires jdk.unsupported;
 }
 ```
 
-The default toolset reaches the fields of any class, see [Toolsets](toolsets.md). Classes of your named modules are
-cloned faster with generated copiers if their packages are open to the cloner:
+On the module path the JVM resolves only the modules which the application requires, and the optional modules of
+the cloner are not among them: require `jdk.unsupported`, which gives the cloner `Unsafe`, otherwise it creates objects
+only by their constructors without arguments and reaches only the fields of open packages, see
+[Dependencies](dependencies.md#jdk-modules). With it the default toolset reaches the fields of any class, see
+[Toolsets](toolsets.md). Classes of your named modules are cloned faster with generated copiers if their packages are
+open to the cloner:
 
 ```java
 module com.acme.model {

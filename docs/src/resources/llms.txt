@@ -91,8 +91,11 @@ warnings or allow what other toolsets and future defaults restrict.
   `--enable-final-field-mutation=ALL-UNNAMED`, by copy constructors, or by keeping the default toolset.
 - JDK 28: `ReflectionFactory` refuses non-serializable classes; the cloner falls back to `Unsafe` by itself.
 - Named modules of the application: `opens com.acme.model to io.github.sugarcubes.cloner;` makes cloning faster. An
-  application on the module path does not resolve the optional modules of the cloner by itself: add
-  `--add-modules jdk.unsupported` (and `org.objectweb.asm` with ASM); a jlink image needs `jdk.unsupported` too.
+  application on the module path, also in a jlink image, does not resolve the optional modules of the cloner by
+  itself: `requires jdk.unsupported;` (and `requires org.objectweb.asm;` with ASM) in its module descriptor, or
+  `--add-modules jdk.unsupported,org.objectweb.asm`. Without `jdk.unsupported` the cloner creates objects only by
+  constructors without arguments and reaches only fields of open packages. A classpath application in a jlink image
+  needs `jdk.unsupported` in the image.
 
 ## Faster cloning and future JDKs
 

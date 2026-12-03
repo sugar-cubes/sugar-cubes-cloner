@@ -55,14 +55,29 @@ The cloner uses these modules of the JDK if they are present (`requires static` 
 
 | Module             | Gives                                                  | Without it                                                                     |
 |--------------------|--------------------------------------------------------|--------------------------------------------------------------------------------|
-| `jdk.unsupported`  | `sun.misc.Unsafe` and `sun.reflect.ReflectionFactory`  | fields are accessed by reflection, objects are created by constructors, packages are opened only by the agent or Narcissus |
+| `jdk.unsupported`  | `sun.misc.Unsafe` and `sun.reflect.ReflectionFactory`  | objects are created only by their constructors without arguments, fields are reached by reflection only in packages open to the cloner, the packages of the JDK are opened only by the agent or Narcissus |
 | `java.instrument`  | the agent                                              | no agent                                                                       |
 
-Every JDK has them. They matter in two cases:
+Every JDK has them. An application on the classpath gets them without any options; in a runtime image built by
+jlink list them to jlink: `--add-modules jdk.unsupported`. An application on the module path resolves only the
+modules it requires, also in an image: `requires static` of the cloner adds neither `jdk.unsupported` nor ASM or
+Narcissus. Require them in your module descriptor:
 
-- **A runtime image built by jlink** has only the modules you list: add `--add-modules jdk.unsupported` to jlink, and
-  `java.instrument` if the agent is used.
-- **An application on the module path** resolves only the modules it requires: `requires static` of the cloner does
-  not add `jdk.unsupported`, ASM or Narcissus. Require them in your module descriptor or start the JVM with
-  `--add-modules jdk.unsupported,org.objectweb.asm`. `-javaagent` adds `java.instrument` by itself. Applications on
-  the classpath need nothing.
+```java
+module com.acme.app {
+    requires io.github.sugarcubes.cloner;
+    // Unsafe and ReflectionFactory: classes without a constructor without arguments, closed packages
+    requires jdk.unsupported;
+    // generated copiers on JDK 8 to 23, ASM on the module path
+    requires org.objectweb.asm;
+}
+```
+
+or start the JVM with `--add-modules jdk.unsupported,org.objectweb.asm`. jlink adds the required modules to the image
+by itself. A module which only `--add-modules` of jlink gives a modular application is in the image but not resolved,
+unless the launcher of the image adds it too: `--add-options=" --add-modules=jdk.unsupported"` (the space keeps jlink
+from reading the value as its own option). `-javaagent` adds `java.instrument` by itself.
+
+Without `jdk.unsupported` the default toolset is
+`Toolset[moduleOpening=NONE, allocation=[], constructorFallback=constructors, fieldAccess=[REFLECTION]]`, and a class
+without a constructor without arguments fails with `No instance allocator supports ...`.

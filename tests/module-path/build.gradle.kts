@@ -1,0 +1,132 @@
+// The cloner in an application on the module path and in runtime images built by jlink: the optional modules of the
+// cloner (requires static) are resolved only if the application or the JVM options add them, see
+// docs/src/markdown/dependencies.md. Every check runs the application, which fails if a result differs from the
+// expected one.
+
+plugins {
+    id("java-conventions")
+}
+
+description = "Tests of the cloner on the module path and in jlink images, not published"
+
+java {
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(17))
+    }
+}
+
+dependencies {
+    // the multi-release jar, as users get it
+    implementation(project(":sugar-cubes-cloner")) {
+        attributes {
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+        }
+    }
+    runtimeOnly(libs.asm)
+}
+
+val appModule = "com.acme.modular"
+val mainClassName = "com.acme.modular.Main"
+val toolchain = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(17)) }
+
+fun JavaExec.modulePathCheck(vararg expected: String) {
+    group = "verification"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainModule.set(appModule)
+    mainClass.set(mainClassName)
+    javaLauncher.set(toolchain)
+    args(expected.toList())
+}
+
+// without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments,
+// fields are reached by reflection in open packages only
+val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails")
+val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true")
+
+val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
+    description = "Runs the application on the module path: the optional modules of the cloner are not resolved."
+    modulePathCheck("org.objectweb.asm=false", *withoutUnsupported)
+}
+
+val addModulesCheck = tasks.register<JavaExec>("addModulesCheck") {
+    description = "Runs the application on the module path with --add-modules jdk.unsupported,org.objectweb.asm."
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported)
+    jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
+}
+
+/**
+ * Builds a runtime image of the application and the cloner with the modules and runs the application in it.
+ */
+abstract class ImageCheck @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+
+    @get:Nested
+    abstract val launcher: Property<JavaLauncher>
+
+    @get:Classpath
+    abstract val modulePath: ConfigurableFileCollection
+
+    @get:Input
+    abstract val modules: ListProperty<String>
+
+    @get:Input
+    abstract val options: ListProperty<String>
+
+    @get:Input
+    abstract val mainClass: Property<String>
+
+    @get:Input
+    abstract val expected: ListProperty<String>
+
+    @get:OutputDirectory
+    abstract val image: DirectoryProperty
+
+    @TaskAction
+    fun check() {
+        val home = launcher.get().metadata.installationPath
+        val output = image.get().asFile
+        output.deleteRecursively()
+        exec.exec {
+            executable = home.file("bin/jlink").asFile.path
+            args(listOf("--module-path", modulePath.asPath, "--add-modules", modules.get().joinToString(","),
+                "--output", output.path) + options.get())
+        }
+        exec.exec {
+            executable = output.resolve("bin/java").path
+            args(listOf("-m", "${modules.get().first()}/${mainClass.get()}") + expected.get())
+        }
+    }
+
+}
+
+fun ImageCheck.imageCheck(name: String, modules: List<String>, options: List<String>, vararg expected: String) {
+    group = "verification"
+    launcher.set(toolchain)
+    modulePath.from(tasks.jar, configurations.runtimeClasspath)
+    this.modules.set(modules)
+    this.options.set(options)
+    mainClass.set(mainClassName)
+    this.expected.set(expected.toList())
+    image.set(layout.buildDirectory.dir("images/$name"))
+}
+
+val imageCheck = tasks.register<ImageCheck>("imageCheck") {
+    description = "Runs the application in a jlink image without jdk.unsupported."
+    imageCheck("minimal", listOf(appModule), listOf(), *withoutUnsupported)
+}
+
+val unresolvedImageCheck = tasks.register<ImageCheck>("unresolvedImageCheck") {
+    description = "Runs the application in a jlink image with jdk.unsupported, which the application does not require."
+    // the image has the module, the JVM resolves only the modules which the main module requires
+    imageCheck("unresolved", listOf(appModule, "jdk.unsupported"), listOf(), *withoutUnsupported)
+}
+
+val unsupportedImageCheck = tasks.register<ImageCheck>("unsupportedImageCheck") {
+    description = "Runs the application in a jlink image with jdk.unsupported added to the options of its launcher."
+    // the space: jlink takes a value starting with -- for its own option
+    imageCheck("unsupported", listOf(appModule, "jdk.unsupported"), listOf("--add-options= --add-modules=jdk.unsupported"),
+        *withUnsupported)
+}
+
+tasks.named("check") {
+    dependsOn(modulePathCheck, addModulesCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
+}
