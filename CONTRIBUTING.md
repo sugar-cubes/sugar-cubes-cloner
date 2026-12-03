@@ -76,6 +76,11 @@ module `tests/agent` tests the agent which adds copy constructors when classes a
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
 [Java versions](docs/src/markdown/java-versions.md#tested-versions).
 
+`RandomGraphTest` of the modules `jdk8`, `jdk9`, `jdk16` and `jdk24` clones random graphs with shared references and
+cycles in every mode, with and without generated copiers, by several toolsets, and compares the clones with the
+originals: the same values, new objects, the same shape. A failure names the graph (its seed) and the path to the
+object. The graphs and the comparison are in the test fixtures of `jdk8`.
+
 ## API compatibility
 
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and
