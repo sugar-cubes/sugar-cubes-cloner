@@ -6,6 +6,9 @@ The graph contains a live object: a thread, a reference, an open file, a socket,
 the clone gets by a type, field or object action: `CopyAction.ORIGINAL` to share it, `CopyAction.CLEAR` to drop it, or
 a custom copier. See [JDK types](jdk-types.md#not-copied-live-objects).
 
+The message names the object which references the live one. To see the whole path from the root, clone the same
+graph with `Cloners.builder().mode(CloningMode.RECURSIVE)`, see [Modes](modes.md#recursive-mode-for-diagnostics).
+
 ## `UncopyableObjectException: Cannot copy ...$$Lambda... the lambda captures values, which cannot be read ...`
 
 The package of a capturing lambda is not open to the cloner, e.g. a lambda of the JDK with a toolset without module
