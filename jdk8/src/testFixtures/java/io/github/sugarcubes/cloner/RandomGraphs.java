@@ -24,15 +24,22 @@ import java.util.Map;
 import java.util.Random;
 import java.util.TreeMap;
 
+import io.github.sugarcubes.cloner.generation.CopyConstructors;
+
 /**
  * Random object graphs with shared references and cycles: the objects of a graph reference each other at random,
- * through mutable and final fields, arrays, lists and maps. The same seed gives the same graph.
+ * through mutable and final fields, copy constructors, arrays, lists and maps. The same seed gives the same graph.
  */
 public final class RandomGraphs {
 
     private final Random random;
 
     private final List<Object> objects = new ArrayList<>();
+
+    /**
+     * Objects of the graph by type, for {@link #pick(Class)}: it is called when all objects are created.
+     */
+    private final Map<Class<?>, List<Object>> candidates = new HashMap<>();
 
     private RandomGraphs(long seed) {
         this.random = new Random(seed);
@@ -115,6 +122,31 @@ public final class RandomGraphs {
 
     }
 
+    /**
+     * Object with a copy constructor in the form the build tools generate: the clone registers itself and copies the
+     * references while it is being constructed, a reference may lead back to it.
+     */
+    public static final class CopiedNode {
+
+        final int id;
+        final Object ref;
+        Object other;
+
+        CopiedNode(int id, Object ref) {
+            this.id = id;
+            this.ref = ref;
+        }
+
+        private CopiedNode(CopyConstructors marker, CopiedNode original, CopyContext context) throws Exception {
+            super();
+            CopyConstructors.register(context, this);
+            this.id = original.id;
+            this.ref = CopyConstructors.copy(context, original.ref, this, CopiedNode.class, "ref");
+            this.other = CopyConstructors.copy(context, original.other, this, CopiedNode.class, "other");
+        }
+
+    }
+
     private Object[] build(int size) {
         Object[] root = new Object[size];
         for (int k = 0; k < size; k++) {
@@ -128,11 +160,13 @@ public final class RandomGraphs {
     }
 
     private Object newObject() {
-        switch (random.nextInt(9)) {
+        switch (random.nextInt(10)) {
             case 0:
             case 1:
             case 2:
                 return new Node();
+            case 9:
+                return new CopiedNode(random.nextInt(), reference());
             case 3:
                 // the reference leads to an earlier object, which may reference this one later
                 return new FinalNode(random.nextInt(), reference(), random.nextBoolean() ? longs() : null);
@@ -164,6 +198,9 @@ public final class RandomGraphs {
     private void wire(Object object) {
         if (object instanceof Node) {
             wireNode((Node) object);
+        }
+        else if (object instanceof CopiedNode) {
+            ((CopiedNode) object).other = reference();
         }
         else if (object instanceof Object[]) {
             Object[] array = (Object[]) object;
@@ -226,13 +263,16 @@ public final class RandomGraphs {
      * Returns an object of the graph of the type or null.
      */
     private <T> T pick(Class<T> type) {
-        List<T> candidates = new ArrayList<>();
-        for (Object object : objects) {
-            if (type.isInstance(object)) {
-                candidates.add(type.cast(object));
+        List<Object> objects = candidates.computeIfAbsent(type, key -> {
+            List<Object> instances = new ArrayList<>();
+            for (Object object : this.objects) {
+                if (type.isInstance(object)) {
+                    instances.add(object);
+                }
             }
-        }
-        return candidates.isEmpty() || random.nextInt(4) == 0 ? null : candidates.get(random.nextInt(candidates.size()));
+            return instances;
+        });
+        return objects.isEmpty() || random.nextInt(4) == 0 ? null : type.cast(objects.get(random.nextInt(objects.size())));
     }
 
     private String text() {

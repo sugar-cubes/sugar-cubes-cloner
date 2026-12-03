@@ -94,6 +94,11 @@ cycles in every mode, with and without generated copiers, by several toolsets, a
 originals: the same values, new objects, the same shape. A failure names the graph (its seed) and the path to the
 object. The graphs and the comparison are in the test fixtures of `jdk8`.
 
+Its tests tagged `stress` run in the task `stressTest`, a part of `check`: large graphs cloned in the parallel mode on
+executors of 1 to 16 threads and on the default one, and new cloners used by many threads at once, which create the
+copiers concurrently. A clone which does not finish in a minute fails with the stacks of all threads. Each test runs
+10 rounds, `-PstressRounds=1000` makes a long run, e.g. on a server.
+
 ## API compatibility
 
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and
