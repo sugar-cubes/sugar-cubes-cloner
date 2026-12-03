@@ -108,6 +108,7 @@ val buildPages = tasks.register<Exec>("buildPages") {
     dependsOn(pythonEnvironment)
     inputs.files(prepareSources).withPropertyName("sources")
     inputs.file("zensical.toml").withPropertyName("configuration")
+    inputs.dir("src/overrides").withPropertyName("overrides")
     inputs.file("requirements.txt").withPropertyName("requirements")
     outputs.dir(zensicalSite).withPropertyName("site")
     // Zensical does not remove the pages of deleted sources

@@ -1,6 +1,6 @@
 [project]
 site_name = "Sugar Cubes Cloner"
-site_description = "Deep cloning of any Java objects"
+site_description = "Deep cloning of Java object graphs: shared references and cycles, records, JDK collections, your classes without any code in them. Fast, thread safe, Java 8 to 28."
 site_author = "Maxim Butov"
 site_url = "https://sugar-cubes.github.io/sugar-cubes-cloner/"
 copyright = "Copyright &copy; 2017-2026 Maxim Butov, Apache License 2.0"
@@ -31,6 +31,8 @@ nav = [
 ]
 
 [project.theme]
+# templates over those of the theme: the preview of the links to the site, see src/overrides/main.html
+custom_dir = "src/overrides"
 language = "en"
 logo = "assets/logo.svg"
 favicon = "assets/logo.svg"

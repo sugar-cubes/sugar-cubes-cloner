@@ -1,0 +1,16 @@
+{#- the preview of the links to the site in messengers and social networks (Open Graph, Twitter cards) -#}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {%- set description = page.meta.description if page.meta and page.meta.description else config.site_description %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{% if not page.url %}{{ config.site_name }}{% else %}{{ page.title | striptags }} - {{ config.site_name }}{% endif %}">
+  <meta property="og:description" content="{{ description | e }}">
+  <meta property="og:url" content="{{ page.canonical_url }}">
+  <meta property="og:image" content="{{ config.site_url }}assets/social-preview.png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" content="{{ config.site_name }}">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock %}
