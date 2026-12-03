@@ -22,6 +22,10 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+      # the documentation is built by Zensical in a virtual environment
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.x
       - name: Build
         run: ./gradlew build
       - name: Publish
@@ -57,3 +61,28 @@ jobs:
           gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file notes.md $prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Site
+        # the documentation shows the version of the release; a pre-release keeps the site of the last release
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: ./gradlew :docs:site
+      - uses: actions/upload-pages-artifact@v5
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          path: docs/build/site
+
+  site:
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment

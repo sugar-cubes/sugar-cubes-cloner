@@ -74,7 +74,18 @@ module `tests/agent` tests the agent which adds copy constructors when classes a
 `-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
 `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
-[Java versions](docs/java-versions.md#tested-versions).
+[Java versions](docs/src/markdown/java-versions.md#tested-versions).
+
+## Documentation
+
+The module `docs` is the documentation site: the pages in `docs/src/markdown`, the files copied as they are (images,
+`llms.txt` for AI agents) in `docs/src/resources`, the navigation in `docs/zensical.toml`. `${cloner.version}` in
+them is the version of the last release. `./gradlew :docs:site` builds the site with the Javadoc into
+`docs/build/site`; Zensical runs in a Python virtual environment of the build, `python3` must be installed
+(`-Ppython=...` for another command). `./gradlew build` builds the pages in the strict mode: a broken link fails it.
+
+The `build` workflow publishes the site of every green build of `main` to GitHub Pages, the `release` workflow the
+site of a release, with its version.
 
 ## Changelog
 
@@ -116,8 +127,8 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
 
 ### Releasing
 
-1. Set the release date in the section of the version in CHANGELOG.md, the version in README.md and in the docs
-   (`docs/*.md`, `docs/llms.txt`, which also summarizes the API for AI agents: keep it in line with the changes),
-   commit it to `main`.
+1. Set the release date in the section of the version in CHANGELOG.md and the version in README.md, check that
+   `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line with the changes; commit it to
+   `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
 3. Check the deployment in the Central Portal and publish it.

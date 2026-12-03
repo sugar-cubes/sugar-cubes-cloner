@@ -6,7 +6,10 @@ site_url = "https://sugar-cubes.github.io/sugar-cubes-cloner/"
 copyright = "Copyright &copy; 2017-2026 Maxim Butov, Apache License 2.0"
 repo_url = "https://github.com/sugar-cubes/sugar-cubes-cloner"
 repo_name = "sugar-cubes/sugar-cubes-cloner"
-edit_uri = "edit/main/docs/"
+edit_uri = "edit/main/docs/src/markdown/"
+# the sources with the version filled in and the pages, see build.gradle.kts
+docs_dir = "build/zensical/docs"
+site_dir = "build/zensical/site"
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = "getting-started.md" },

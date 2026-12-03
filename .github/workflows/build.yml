@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - main
+  # publishes the site again
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -23,9 +25,20 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v6
+      # the documentation is built by Zensical in a virtual environment
+      - uses: actions/setup-python@v7
+        with:
+          python-version: 3.x
       - name: Build
         # the other JDKs of the build are provisioned by the toolchain resolver
         run: ./gradlew build
+      - name: Site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: ./gradlew :docs:site
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: docs/build/site
       - name: Publish snapshot
         # <tag>-<commits since the tag>-SNAPSHOT to GitHub Packages and the Central snapshots
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -45,6 +58,24 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORG_GRADLE_PROJECT_centralPortalUsername: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
           ORG_GRADLE_PROJECT_centralPortalPassword: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
+
+  site:
+    # the site of a green build of main, the pages and the Javadoc
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v5
+        id: deployment
 
   next-jdk:
     # the early access build of the next JDK, its changes reach the cloner before its release; the modules jdk8 and

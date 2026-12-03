@@ -7,4 +7,4 @@ build
 *.iws
 /gradle.properties
 /repo/
-/site/
+/docs/.cache/

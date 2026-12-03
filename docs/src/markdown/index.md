@@ -43,14 +43,14 @@ the cases when you need no cloner.
     <dependency>
         <groupId>io.github.sugar-cubes</groupId>
         <artifactId>sugar-cubes-cloner</artifactId>
-        <version>2.2.0</version>
+        <version>${cloner.version}</version>
     </dependency>
     ```
 
 === "Gradle"
 
     ```kotlin
-    implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.2.0")
+    implementation("io.github.sugar-cubes:sugar-cubes-cloner:${cloner.version}")
     ```
 
 The library has no required dependencies.

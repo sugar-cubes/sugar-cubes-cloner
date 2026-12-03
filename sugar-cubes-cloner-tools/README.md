@@ -5,4 +5,4 @@ constructors to the classes listed in `META-INF/sugar-cubes-cloner/copy-construc
 by `new` and writes final fields directly.
 
 See [Build tools](https://sugar-cubes.github.io/sugar-cubes-cloner/build-tools/) on the site of the project
-(source: [docs/build-tools.md](../docs/build-tools.md)).
+(source: [docs/src/markdown/build-tools.md](../docs/src/markdown/build-tools.md)).

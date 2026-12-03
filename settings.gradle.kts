@@ -14,6 +14,7 @@ include("jdk16")
 include("jdk24")
 include("sugar-cubes-cloner")
 include("sugar-cubes-cloner-tools")
+include("docs")
 // tests with the classes of other JVM languages, one module per version of a language, see tests/
 include("tests:kotlin-1.9")
 include("tests:kotlin-2.4")

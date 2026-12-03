@@ -28,7 +28,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Restrictions of newer JDKs on the mechanisms of the toolsets, see docs/java-versions.md: JDK 28 refuses
+ * Restrictions of newer JDKs on the mechanisms of the toolsets, see docs/src/markdown/java-versions.md: JDK 28 refuses
  * {@code ReflectionFactory} for classes which are not serializable, JDK 26+ checks the mutation of final fields
  * (JEP 500). The JVMs which deny mechanisms are tested by the tasks of the {@code moduleOpeningTest} source set.
  */

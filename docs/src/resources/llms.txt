@@ -1,7 +1,7 @@
 # Sugar Cubes Cloner
 
 > Deep cloning of any Java objects, Java 8 to 28: object graphs with shared references and cycles, JDK collections,
-> records, classes without any code in them. Maven coordinates `io.github.sugar-cubes:sugar-cubes-cloner:2.2.0`, one
+> records, classes without any code in them. Maven coordinates `io.github.sugar-cubes:sugar-cubes-cloner:${cloner.version}`, one
 > multi-release jar, the module `io.github.sugarcubes.cloner`, no required dependencies. The whole public API is in
 > the package `io.github.sugarcubes.cloner`.
 
