@@ -80,5 +80,5 @@ loader without parent. Its classes are cloned as usual.
 
 ## `WARNING: A restricted method in java.lang.System has been called ... narcissus`
 
-Narcissus loads a native library. Start the JVM with `--enable-native-access=ALL-UNNAMED`, or remove Narcissus from
-the classpath if you do not need it.
+[Narcissus](https://github.com/toolfactory/narcissus) loads a native library. Start the JVM with
+`--enable-native-access=ALL-UNNAMED`, or remove Narcissus from the classpath if you do not need it.

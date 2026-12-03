@@ -18,7 +18,7 @@ Cloner cloner = Cloners.builder()
 |----------------|---------------------------------------------------------------------------------------------|
 | Field access   | `Unsafe`, unless its memory access is denied; reflection; `VarHandle` if `Unsafe` is denied and `java.lang.invoke` is open |
 | Allocation     | `Unsafe.allocateInstance()`; `sun.reflect.ReflectionFactory`; constructors as the last fallback |
-| Module opening | the cloner agent if started; `Unsafe`, if its memory access is allowed; Narcissus if it is on the classpath |
+| Module opening | the cloner agent if started; `Unsafe`, if its memory access is allowed; [Narcissus](https://github.com/toolfactory/narcissus) if it is on the classpath |
 
 `Toolsets.defaults().toString()` tells the choice, e.g.
 `Toolset[moduleOpening=UNSAFE, allocation=[UNSAFE, REFLECTION_FACTORY], constructorFallback=constructors, fieldAccess=[UNSAFE, REFLECTION]]`.
@@ -71,5 +71,5 @@ openers:
 |-------------------|-------------------------------------------------------------------------------------------|
 | `INSTRUMENTATION` | the cloner [agent](agent.md): start the JVM with `-javaagent:/path/to/sugar-cubes-cloner.jar` |
 | `UNSAFE`          | `Unsafe`, needs its memory access allowed                                                 |
-| `NARCISSUS`       | the Narcissus library on the classpath; since JDK 24 it needs `--enable-native-access=ALL-UNNAMED` to avoid a warning |
+| `NARCISSUS`       | the Narcissus library on the classpath (`io.github.toolfactory:narcissus:${versions.narcissus}`); since JDK 24 it needs `--enable-native-access=ALL-UNNAMED` to avoid a warning |
 | `NONE`            | only what the JVM options open                                                            |

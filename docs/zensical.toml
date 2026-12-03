@@ -13,6 +13,7 @@ site_dir = "build/zensical/site"
 nav = [
   { "Home" = "index.md" },
   { "Getting started" = "getting-started.md" },
+  { "Dependencies" = "dependencies.md" },
   { "Alternatives" = "alternatives.md" },
   { "Configuration" = "configuration.md" },
   { "Modes" = "modes.md" },

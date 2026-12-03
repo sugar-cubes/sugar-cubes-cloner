@@ -44,8 +44,8 @@ io.github.sugarcubes.cloner.fields.ReflectionFieldAdapterImpl in unnamed module 
 it and silences the warning. Classes with copy constructors from the [build tools](build-tools.md) write their final
 fields in the constructor, the JVM does not check that.
 
-On JDK 24+ Narcissus warns that it loads a native library unless the JVM is started with
-`--enable-native-access=ALL-UNNAMED`.
+On JDK 24+ [Narcissus](https://github.com/toolfactory/narcissus) warns that it loads a native library unless the JVM
+is started with `--enable-native-access=ALL-UNNAMED`.
 
 ## JVM options
 

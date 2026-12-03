@@ -53,11 +53,12 @@ the cases when you need no cloner.
     implementation("io.github.sugar-cubes:sugar-cubes-cloner:${cloner.version}")
     ```
 
-The library has no required dependencies.
+The library has no required dependencies, see [Dependencies](dependencies.md) for the optional ones.
 
 ## Where next
 
 - [Getting started](getting-started.md): the first clone, cloners, errors.
+- [Dependencies](dependencies.md): optional libraries, JDK modules, jlink and the module path.
 - [Alternatives](alternatives.md): other ways to copy objects, when no cloner is needed.
 - [Configuration](configuration.md): copy actions, policies, annotations, custom copiers.
 - [Modes](modes.md): sequential, recursive and parallel cloning.

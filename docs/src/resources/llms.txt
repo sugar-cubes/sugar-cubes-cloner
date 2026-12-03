@@ -89,12 +89,14 @@ warnings or allow what other toolsets and future defaults restrict.
 - JDK 26+: toolsets which write final fields by reflection warn or fail (JEP 500); fix by
   `--enable-final-field-mutation=ALL-UNNAMED`, by copy constructors, or by keeping the default toolset.
 - JDK 28: `ReflectionFactory` refuses non-serializable classes; the cloner falls back to `Unsafe` by itself.
-- Named modules of the application: `opens com.acme.model to io.github.sugarcubes.cloner;` makes cloning faster.
+- Named modules of the application: `opens com.acme.model to io.github.sugarcubes.cloner;` makes cloning faster. An
+  application on the module path does not resolve the optional modules of the cloner by itself: add
+  `--add-modules jdk.unsupported` (and `org.objectweb.asm` with ASM); a jlink image needs `jdk.unsupported` too.
 
 ## Faster cloning and future JDKs
 
-- Generated copiers are on by default: the ClassFile API on JDK 24+, ASM (`org.ow2.asm:asm`) on older JDKs if it is
-  on the classpath.
+- Generated copiers are on by default: the ClassFile API on JDK 24+, ASM (`org.ow2.asm:asm:${versions.asm}`, an
+  optional dependency) on older JDKs if it is on the classpath. Without ASM on JDK 8-23 cloning works, slower.
 - Copy constructors make the cloner independent of `Unsafe` and of final field mutation. List the classes by masks in
   the resource `META-INF/sugar-cubes-cloner/copy-constructors` (`com.acme.model.**`, `!` excludes), then add them by
   the build tools `io.github.sugar-cubes:sugar-cubes-cloner-tools` (annotation processor, Maven goal `enhance`,
@@ -105,6 +107,8 @@ warnings or allow what other toolsets and future defaults restrict.
 
 - [Getting started](https://sugar-cubes.github.io/sugar-cubes-cloner/getting-started/): the first clone, cloners,
   errors, Java modules
+- [Dependencies](https://sugar-cubes.github.io/sugar-cubes-cloner/dependencies/): optional libraries, JDK modules,
+  jlink and the module path
 - [Alternatives](https://sugar-cubes.github.io/sugar-cubes-cloner/alternatives/): other ways to copy objects, when
   no cloner is needed
 - [Configuration](https://sugar-cubes.github.io/sugar-cubes-cloner/configuration/): actions, values, policies,
