@@ -4,6 +4,8 @@ plugins {
     alias(libs.plugins.spotless) apply false
     // version from the Git tags
     id("git-version")
+    // coverage of the tests by JaCoCo: coverageReport
+    id("coverage-report")
     // publishing of the modules to Maven Central through the Central Portal
     id("com.gradleup.nmcp.aggregation")
 }

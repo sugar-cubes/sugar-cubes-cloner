@@ -2,6 +2,7 @@ plugins {
     id("java-conventions")
     id("optional-dependencies")
     id("checkstyle-conventions")
+    id("coverage")
     id("stress-tests")
     id("build-utils")
 }

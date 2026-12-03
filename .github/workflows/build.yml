@@ -49,7 +49,14 @@ jobs:
       - name: Build
         # the other JDKs of the build are provisioned by the toolchain resolver; the build cache reuses the results
         # of the tasks whose inputs have not changed, saved with Gradle user home
-        run: ./gradlew build --build-cache
+        run: ./gradlew build coverageReport --build-cache
+      - name: Coverage
+        # the covered lines and branches of the modules on the page of the run, the HTML reports as an artifact
+        run: cat build/reports/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage
+          path: build/reports/coverage
       - name: Site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: ./gradlew :docs:site

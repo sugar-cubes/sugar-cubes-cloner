@@ -99,6 +99,15 @@ executors of 1 to 16 threads and on the default one, and new cloners used by man
 copiers concurrently. A clone which does not finish in a minute fails with the stacks of all threads. Each test runs
 10 rounds, `-PstressRounds=1000` makes a long run, e.g. on a server.
 
+## Coverage
+
+Every test task of the modules `jdk8`, `jdk9`, `jdk15`, `jdk16` and `jdk24` records its coverage by
+[JaCoCo](https://www.jacoco.org/jacoco/), also the tests on other JDKs. `./gradlew coverageReport` runs the tests and
+writes `build/reports/coverage`: a report of every module (`jdk8/index.html`, ...) by the tests of all modules, and the
+covered lines and branches of the modules in `summary.md`. The reports are per module, as the modules for different
+JDKs have classes with the same name. The CI shows the summary on the page of the build and keeps the reports as the
+artifact `coverage`.
+
 ## Benchmarks
 
 The [JMH](https://github.com/openjdk/jmh) benchmarks are in `jdk9/src/jmh`: `ClonersBenchmark` - the modes and other
