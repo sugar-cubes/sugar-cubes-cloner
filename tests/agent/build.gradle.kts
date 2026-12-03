@@ -53,7 +53,7 @@ fun Test.agentTest(jdk: Int, withAsm: Boolean) {
     classpath = if (withAsm) sourceSets.test.get().runtimeClasspath
         else sourceSets.test.get().runtimeClasspath.filter { !it.name.startsWith("asm-") }
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(jdk)) })
-    inputs.files(clonerJar).withPropertyName("agent")
+    inputs.files(clonerJar).withPropertyName("agent").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${clonerJar.singleFile}") })
     systemProperty("engine", if (withAsm) "asm" else "jvm")
 }

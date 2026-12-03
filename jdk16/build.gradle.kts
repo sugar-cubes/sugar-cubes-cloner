@@ -93,7 +93,7 @@ val agentTest = tasks.register<Test>("agentTest") {
     description = "Tests module opening by the cloner agent on JDK 17 without --add-opens."
     moduleOpeningTest()
     filter.includeTestsMatching("*.AgentTest")
-    inputs.files(agent)
+    inputs.files(agent).withPropertyName("agent").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${agent.singleFile}") })
 }
 

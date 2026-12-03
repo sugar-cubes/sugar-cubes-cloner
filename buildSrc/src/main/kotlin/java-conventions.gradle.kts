@@ -20,6 +20,19 @@ tasks.withType<JavaCompile> {
     options.encoding = "utf-8"
 }
 
+// the version and the commit in the manifests and in the descriptor of the Maven plugin change with every commit, the
+// classes do not: the tests with the jars on their classpath are taken from the build cache; the functional tests of
+// the Maven plugin have the version as their input
+normalization {
+    runtimeClasspath {
+        ignore("META-INF/maven/plugin.xml")
+        metaInf {
+            ignoreAttribute("Implementation-Version")
+            ignoreAttribute("Implementation-Build")
+        }
+    }
+}
+
 tasks.named<Test>("test") {
     useJUnitPlatform()
     maxHeapSize = "1g"

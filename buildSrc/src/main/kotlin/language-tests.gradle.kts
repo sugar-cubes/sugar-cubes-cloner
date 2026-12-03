@@ -59,7 +59,7 @@ fun Test.agentTest(jdk: Int) {
     classpath = sourceSets["test"].runtimeClasspath
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(jdk)) })
     val agent: FileCollection = clonerJar
-    inputs.files(agent).withPropertyName("agent")
+    inputs.files(agent).withPropertyName("agent").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${agent.singleFile}") })
     systemProperty("cloner.agent", "true")
 }

@@ -65,6 +65,10 @@ java {
 // tests: records among the samples, Gradle TestKit of Gradle 9 needs JDK 17
 val jdk17 = JavaLanguageVersion.of(17)
 
+// what the builds of the tests download, kept between the builds of the project and cached by CI, unlike build/:
+// the Gradle user home of the TestKit builds (Gradle distributions, plugins) and the local repository of Maven
+val testCaches = rootProject.layout.projectDirectory.dir(".gradle/test-caches")
+
 tasks.named<JavaCompile>("compileTestJava") {
     javaCompiler.set(javaToolchains.compilerFor { languageVersion.set(jdk17) })
 }
@@ -84,16 +88,17 @@ fun Test.toolsTest() {
     systemProperty("cloner.classes", clonerClassesDir.get().asFile.absolutePath)
     val samples = file("src/test/java")
     val processorPath = files(tasks.named("jar"), configurations.runtimeClasspath)
-    inputs.files(processorPath).withPropertyName("processorPath")
+    inputs.files(processorPath).withPropertyName("processorPath").withNormalizer(ClasspathNormalizer::class)
     systemProperty("samples.sources", samples.absolutePath)
     // the jar of the cloner for the projects of the TestKit tests which need it on the compile classpath
     val clonerJar = configurations.testRuntimeClasspath.get().incoming.artifactView {
         componentFilter { it is ProjectComponentIdentifier && it.projectPath == ":sugar-cubes-cloner" }
     }.files
-    inputs.files(clonerJar).withPropertyName("clonerJar")
+    inputs.files(clonerJar).withPropertyName("clonerJar").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dcloner.jar=${clonerJar.singleFile}") })
     // the Tooling API loads classes of the oldest Gradle into the JVM of the tests, they need java.lang open
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
+    systemProperty("org.gradle.testkit.dir", testCaches.dir("testkit").asFile.absolutePath)
     // the oldest Gradle runs on JDK 8
     val jdk8Home = javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(8)) }
         .map { it.metadata.installationPath.asFile.absolutePath }
@@ -233,14 +238,16 @@ val functionalTest = tasks.register<Test>("functionalTest") {
     dependsOn(":sugar-cubes-cloner:publishAllPublicationsToTestRepoRepository",
         "publishAllPublicationsToTestRepoRepository")
     val mavenDirectory = layout.buildDirectory.dir("maven")
-    val localRepository = layout.buildDirectory.dir("maven-local-repository")
+    val localRepository = testCaches.dir("maven-repository")
     val testRepository = rootProject.layout.buildDirectory.dir("test-repo")
     val version = project.version.toString()
     inputs.property("version", version)
     doFirst {
+        // the cloner and the build tools of the build come from the test repository, not from an earlier build
+        localRepository.dir("io/github/sugar-cubes").asFile.deleteRecursively()
         systemProperty("cloner.mavenDirectory", mavenDirectory.get().asFile.absolutePath)
         systemProperty("cloner.mavenVersions", mavenVersions.joinToString(","))
-        systemProperty("cloner.mavenLocalRepository", localRepository.get().asFile.absolutePath)
+        systemProperty("cloner.mavenLocalRepository", localRepository.asFile.absolutePath)
         systemProperty("cloner.testRepository", testRepository.get().asFile.absolutePath)
         systemProperty("cloner.version", version)
     }
