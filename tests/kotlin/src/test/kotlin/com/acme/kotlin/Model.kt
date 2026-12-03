@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.kotlin
+package com.acme.kotlin
 
 data class Address(val city: String, val zip: Int)
 

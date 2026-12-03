@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.scala
+package com.acme.scala
 
 import scala.collection.mutable
 

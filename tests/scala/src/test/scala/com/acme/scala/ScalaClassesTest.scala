@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.scala
+package com.acme.scala
 
 import io.github.sugarcubes.cloner.{Cloners, CloningMode}
 import org.junit.jupiter.api.Assertions._

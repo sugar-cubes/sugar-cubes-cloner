@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.scala
+package com.acme.scala
 
 import io.github.sugarcubes.cloner.enhancement.{ClassHierarchy, ClassInfo, ClassMasks}
 import io.github.sugarcubes.cloner.tools.BuildBytecode

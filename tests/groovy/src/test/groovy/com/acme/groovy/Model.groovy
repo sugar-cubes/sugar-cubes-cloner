@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.groovy
+package com.acme.groovy
 
 import groovy.transform.CompileStatic
 import groovy.transform.EqualsAndHashCode

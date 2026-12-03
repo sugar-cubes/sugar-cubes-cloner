@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.kotlin
+package com.acme.kotlin
 
 import io.github.sugarcubes.cloner.Cloners
 import io.github.sugarcubes.cloner.UncopyableObjectException

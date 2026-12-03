@@ -1,4 +1,4 @@
-package io.github.sugarcubes.cloner.groovy
+package com.acme.groovy
 
 import io.github.sugarcubes.cloner.Cloners
 import io.github.sugarcubes.cloner.CloningMode
