@@ -35,13 +35,18 @@ java {
     }
 }
 
-// ./gradlew :jdk9:jmh runs the benchmarks of src/jmh on JDK 17 (MechanismsBenchmark needs it), -PjmhJdk=25 on
-// another JDK; --jmhArgs passes options to JMH, e.g. --jmhArgs="ClonersBenchmark -p sample=orders" runs one benchmark
-// with one sample; the results are in build/results/jmh
-val jmhJdk = providers.gradleProperty("jmhJdk").orElse("17")
+// ./gradlew :jdk9:jmh runs the benchmarks of src/jmh on JDK 25 (MechanismsBenchmark needs JDK 21+ for
+// --enable-native-access), -PjmhJdk=21 on another JDK; --jmhArgs passes options to JMH, e.g.
+// --jmhArgs="ClonersBenchmark -p sample=orders" runs one benchmark with one sample (the plugin keeps the last -p only);
+// the results are in build/results/jmh
+val jmhJdk = providers.gradleProperty("jmhJdk").orElse("25")
 
 jmh {
     jvmArgs.addAll(utils.modulesJvmArgs("--add-opens"))
+}
+
+// on the task: the plugin sets the toolchain of the module on the task, the launcher of the extension does not reach it
+tasks.named<me.champeau.jmh.JMHTask>("jmh") {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(jmhJdk.map { JavaLanguageVersion.of(it.toInt()) }) })
 }
 

@@ -111,8 +111,8 @@ artifact `coverage`.
 ## Benchmarks
 
 The [JMH](https://github.com/openjdk/jmh) benchmarks are in `jdk9/src/jmh`: `ClonersBenchmark` - the modes and other
-libraries, `GeneratedCopiersBenchmark` - generated copiers against copying by fields, `MechanismsBenchmark` - the field
-access and allocation mechanisms. `./gradlew :jdk9:jmh` runs them on JDK 17, `-PjmhJdk=25` on another JDK,
+libraries, `MechanismsBenchmark` - generated copiers against copying by fields with every field access and allocation
+mechanism. `./gradlew :jdk9:jmh` runs them on JDK 25, `-PjmhJdk=21` on another JDK,
 `--jmhArgs="ClonersBenchmark -p sample=orders"` passes options to JMH; the results are in `jdk9/build/results/jmh`.
 Run them on an idle machine, the numbers of [Performance](docs/src/markdown/performance.md) are measured so.
 

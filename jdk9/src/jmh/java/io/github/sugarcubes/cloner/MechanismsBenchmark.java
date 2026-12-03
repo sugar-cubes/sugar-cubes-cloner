@@ -32,8 +32,9 @@ import org.openjdk.jmh.annotations.Warmup;
 import io.github.sugarcubes.cloner.model.Orders;
 
 /**
- * Field access and allocation mechanisms on a graph of own classes: field access is measured without generated
- * copiers, allocation with them.
+ * Generated copiers against copying by fields, by every field access and allocation mechanism, on the orders of own
+ * classes ({@link Orders}): field access is measured without generated copiers, allocation with them; 1000 orders show
+ * the cost per object, 1 order the cost per call.
  *
  * @author Maxim Butov
  */
@@ -53,6 +54,9 @@ public class MechanismsBenchmark {
     @Param({"REFLECTION_FACTORY", "UNSAFE"})
     private String allocation;
 
+    @Param({"1000", "1"})
+    private int orders;
+
     private Cloner byFields;
     private Cloner generated;
 
@@ -66,7 +70,7 @@ public class MechanismsBenchmark {
             .build();
         byFields = Cloners.builder().toolset(toolset).generatedCopiers(false).build();
         generated = Cloners.builder().toolset(toolset).generatedCopiers(true).build();
-        sample = Orders.sample(1000);
+        sample = Orders.sample(orders);
     }
 
     @Benchmark
