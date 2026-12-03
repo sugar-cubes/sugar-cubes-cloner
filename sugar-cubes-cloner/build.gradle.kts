@@ -2,6 +2,12 @@ plugins {
     id("java-conventions")
     id("java-library")
     id("publishing-conventions")
+    id("api-compatibility")
+}
+
+// the packages exported by the module descriptor
+apiCompatibility {
+    packages.addAll("io.github.sugarcubes.cloner", "io.github.sugarcubes.cloner.spi")
 }
 
 val clonerModules = listOf(

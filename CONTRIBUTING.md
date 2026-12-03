@@ -76,6 +76,16 @@ module `tests/agent` tests the agent which adds copy constructors when classes a
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
 [Java versions](docs/src/markdown/java-versions.md#tested-versions).
 
+## API compatibility
+
+`checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and
+`io.github.sugarcubes.cloner.spi`) of the jar with the last release from Maven Central by
+[japicmp](https://github.com/siom79/japicmp) and fails on a binary or source incompatible change; the report is
+`sugar-cubes-cloner/build/reports/japicmp/index.html`. A tagged commit is compared with the previous release.
+
+A breaking change is marked in its commit by `!` or a `BREAKING CHANGE:` footer: after such a commit the
+incompatible changes are reported without failing, until the next release, which must be a major version.
+
 ## Documentation
 
 The module `docs` is the documentation site: the pages in `docs/src/markdown`, the files copied as they are (images,
