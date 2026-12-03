@@ -24,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import org.objenesis.strategy.StdInstantiatorStrategy;
 import org.openjdk.jmh.annotations.Benchmark;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
@@ -37,102 +38,115 @@ import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
 import com.esotericsoftware.kryo.Kryo;
+import com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy;
+
+import io.github.sugarcubes.cloner.model.Orders;
 
 /**
- * Benchmarks for cloners.
+ * The modes of the cloner and other libraries: Kryo and Cloning (kk) with reference tracking, Java serialization as the
+ * baseline.
  *
  * @author Maxim Butov
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MICROSECONDS)
-@Fork(value = 1)
-@Warmup(iterations = 1, time = 5, timeUnit = TimeUnit.SECONDS)
-@Measurement(iterations = 5, time = 5, timeUnit = TimeUnit.SECONDS)
+@Fork(value = 2)
+@Warmup(iterations = 3, time = 3, timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = 5, time = 3, timeUnit = TimeUnit.SECONDS)
 @SuppressWarnings("checkstyle:all")
 public class ClonersBenchmark {
 
-    private Cloner reflection;
+    /**
+     * Sample graph: {@code orders} - 1000 orders of own classes with 10 lines each ({@link Orders}); {@code jdk} -
+     * a large random graph of JDK types (collections, maps, arrays, boxed values, dates, see
+     * {@code TestObjectFactory}); {@code small} - a small one of them, it shows the cost per call.
+     */
+    @Param({"orders", "jdk", "small"})
+    private String sample;
+
+    private Cloner depthFirst;
+    private Cloner breadthFirst;
     private Cloner recursive;
-    private Cloner unsafe;
     private Cloner parallel;
-    private Cloner varhandle;
     private Kryo kryo;
     private com.rits.cloning.Cloner kk;
 
-    /**
-     * Size of the sample graph: a large one shows the cost per object, a small one the cost per call.
-     */
-    @Param({"large", "small"})
-    private String size;
-
-    private Object sample;
+    private Object graph;
 
     @Setup
     public void setup() {
-
-        reflection = Cloners.builder().build();
+        depthFirst = Cloners.builder().build();
+        breadthFirst = Cloners.builder().traversalAlgorithm(TraversalAlgorithm.BREADTH_FIRST).build();
         recursive = Cloners.builder().mode(CloningMode.RECURSIVE).build();
-        unsafe = Cloners.builder().build();
         parallel = Cloners.builder().mode(CloningMode.PARALLEL).build();
-        varhandle = Cloners.builder().build();
         kryo = new Kryo();
         kryo.setRegistrationRequired(false);
+        // shared objects and cycles as the cloner keeps them, objects without constructors without arguments
+        kryo.setReferences(true);
+        kryo.setInstantiatorStrategy(new DefaultInstantiatorStrategy(new StdInstantiatorStrategy()));
         kk = new com.rits.cloning.Cloner();
 
         // the same graph in every fork and run
         TestObjectFactory.seed(42);
-        sample = "large".equals(size)
-            ? Stream.generate(() -> TestObjectFactory.randomObject(10, 10)).limit(10).collect(Collectors.toList())
-            : TestObjectFactory.randomObject(4, 3);
-
+        switch (sample) {
+            case "orders":
+                graph = Orders.sample(1000);
+                break;
+            case "jdk":
+                graph = Stream.generate(() -> TestObjectFactory.randomObject(10, 6)).limit(10)
+                    .collect(Collectors.toList());
+                break;
+            case "small":
+                graph = TestObjectFactory.randomObject(4, 3);
+                break;
+            default:
+                throw new IllegalArgumentException(sample);
+        }
     }
 
     @Benchmark
     public Object serialization() throws IOException, ClassNotFoundException {
-        // the baseline: Java serialization to a byte array and back
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
-            out.writeObject(sample);
+            out.writeObject(graph);
         }
         try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
             return in.readObject();
         }
     }
 
+    /**
+     * The default cloner: sequential, depth first, generated copiers.
+     */
     @Benchmark
-    public void reflection() {
-        reflection.clone(sample);
+    public Object depthFirst() {
+        return depthFirst.clone(graph);
     }
 
     @Benchmark
-    public void recursive() {
-        recursive.clone(sample);
+    public Object breadthFirst() {
+        return breadthFirst.clone(graph);
     }
 
     @Benchmark
-    public void unsafe() {
-        unsafe.clone(sample);
+    public Object recursive() {
+        return recursive.clone(graph);
     }
 
     @Benchmark
-    public void parallel() {
-        parallel.clone(sample);
+    public Object parallel() {
+        return parallel.clone(graph);
     }
 
     @Benchmark
-    public void varhandle() {
-        varhandle.clone(sample);
+    public Object kryo() {
+        return kryo.copy(graph);
     }
 
     @Benchmark
-    public void kryo() {
-        kryo.copy(sample);
-    }
-
-    @Benchmark
-    public void kk() {
-        kk.deepClone(sample);
+    public Object kk() {
+        return kk.deepClone(graph);
     }
 
 }

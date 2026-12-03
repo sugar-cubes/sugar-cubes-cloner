@@ -15,8 +15,6 @@
  */
 package io.github.sugarcubes.cloner;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import org.openjdk.jmh.annotations.Benchmark;
@@ -31,10 +29,7 @@ import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
 
-import io.github.sugarcubes.cloner.model.Address;
-import io.github.sugarcubes.cloner.model.Customer;
-import io.github.sugarcubes.cloner.model.Order;
-import io.github.sugarcubes.cloner.model.Product;
+import io.github.sugarcubes.cloner.model.Orders;
 
 /**
  * Copiers by fields against generated copiers on a graph of own classes: orders, lines, products, customers.
@@ -62,23 +57,7 @@ public class GeneratedCopiersBenchmark {
     public void setup() {
         reflection = Cloners.builder().generatedCopiers(false).build();
         generated = Cloners.builder().generatedCopiers(true).build();
-        int orders = "large".equals(size) ? 1000 : 1;
-        int productCount = 100;
-        List<Product> products = new ArrayList<>();
-        for (int i = 0; i < productCount; i++) {
-            products.add(new Product("sku" + i, "product " + i, i * 0.1, i, new String[] {"a" + i % 5, "b" + i % 7}));
-        }
-        List<Order> list = new ArrayList<>();
-        for (int i = 0; i < orders; i++) {
-            Address address = new Address("street " + i, "city " + i % 10, 10000 + i, i * 0.01, i * 0.02);
-            Customer customer = new Customer(i, "customer " + i, "c" + i + "@mail", i % 3 == 0, address);
-            Order order = new Order(i, "N" + i, 1_700_000_000_000L + i, customer, address);
-            for (int j = 0; j < 10; j++) {
-                order.add(products.get((i * 7 + j) % productCount), j + 1, 9.99 + j);
-            }
-            list.add(order);
-        }
-        sample = list;
+        sample = Orders.sample("large".equals(size) ? 1000 : 1);
     }
 
     @Benchmark

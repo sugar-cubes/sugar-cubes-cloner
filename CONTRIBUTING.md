@@ -99,6 +99,14 @@ executors of 1 to 16 threads and on the default one, and new cloners used by man
 copiers concurrently. A clone which does not finish in a minute fails with the stacks of all threads. Each test runs
 10 rounds, `-PstressRounds=1000` makes a long run, e.g. on a server.
 
+## Benchmarks
+
+The [JMH](https://github.com/openjdk/jmh) benchmarks are in `jdk9/src/jmh`: `ClonersBenchmark` - the modes and other
+libraries, `GeneratedCopiersBenchmark` - generated copiers against copying by fields, `MechanismsBenchmark` - the field
+access and allocation mechanisms. `./gradlew :jdk9:jmh` runs them on JDK 17, `-PjmhJdk=25` on another JDK,
+`--jmhArgs="ClonersBenchmark -p sample=orders"` passes options to JMH; the results are in `jdk9/build/results/jmh`.
+Run them on an idle machine, the numbers of [Performance](docs/src/markdown/performance.md) are measured so.
+
 ## API compatibility
 
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and

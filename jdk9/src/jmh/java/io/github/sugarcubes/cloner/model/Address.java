@@ -15,7 +15,9 @@
  */
 package io.github.sugarcubes.cloner.model;
 
-public class Address {
+import java.io.Serializable;
+
+public class Address implements Serializable {
 
     private final String street;
     private final String city;

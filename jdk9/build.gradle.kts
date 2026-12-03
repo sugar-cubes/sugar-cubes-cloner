@@ -34,8 +34,14 @@ java {
     }
 }
 
+// ./gradlew :jdk9:jmh runs the benchmarks of src/jmh on JDK 17 (MechanismsBenchmark needs it), -PjmhJdk=25 on
+// another JDK; --jmhArgs passes options to JMH, e.g. --jmhArgs="ClonersBenchmark -p sample=orders" runs one benchmark
+// with one sample; the results are in build/results/jmh
+val jmhJdk = providers.gradleProperty("jmhJdk").orElse("17")
+
 jmh {
     jvmArgs.addAll(utils.modulesJvmArgs("--add-opens"))
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(jmhJdk.map { JavaLanguageVersion.of(it.toInt()) }) })
 }
 
 tasks.named<Jar>("jmhJar") {

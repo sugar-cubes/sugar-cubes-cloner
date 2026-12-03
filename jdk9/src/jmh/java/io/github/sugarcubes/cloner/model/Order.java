@@ -15,10 +15,11 @@
  */
 package io.github.sugarcubes.cloner.model;
 
+import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-public class Order {
+public class Order implements Serializable {
 
     public enum Status { NEW, PAID, SHIPPED }
 

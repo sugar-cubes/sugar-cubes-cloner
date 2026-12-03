@@ -15,7 +15,9 @@
  */
 package io.github.sugarcubes.cloner.model;
 
-public class Customer {
+import java.io.Serializable;
+
+public class Customer implements Serializable {
 
     private final long id;
     private String name;

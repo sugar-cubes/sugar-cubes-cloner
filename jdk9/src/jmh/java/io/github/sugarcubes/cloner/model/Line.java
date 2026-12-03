@@ -15,7 +15,9 @@
  */
 package io.github.sugarcubes.cloner.model;
 
-public class Line {
+import java.io.Serializable;
+
+public class Line implements Serializable {
 
     private Product product;
     private int quantity;
