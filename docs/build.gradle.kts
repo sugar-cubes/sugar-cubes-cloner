@@ -1,6 +1,8 @@
 // The documentation site: the pages of src/markdown and the files of src/resources built by Zensical, with the Javadoc
 // of the cloner in api/. Zensical runs in a Python virtual environment of the build, python3 must be installed
-// (-Ppython=... for another command). ${cloner.version} in the sources is the version of the last release.
+// (-Ppython=... for another command). Placeholders in the sources: ${cloner.version} is the version of the last
+// release, ${gradle.version} the Gradle of this build, which the tests of the Gradle plugin run as the current one,
+// ${versions.<alias>} a version of gradle/libs.versions.toml with dots for dashes, e.g. ${versions.maven.oldest}.
 //
 // site    builds build/site, which the CI publishes to GitHub Pages
 // check   builds the pages in the strict mode: a broken link fails the build
@@ -65,18 +67,28 @@ val pythonEnvironment = tasks.register<PythonEnvironment>("pythonEnvironment") {
     directory.set(venv)
 }
 
-// the input of Zensical, zensical.toml refers to it: the pages and the files with the version filled in
+// the input of Zensical, zensical.toml refers to it: the pages and the files with the versions filled in
 val zensicalSources = layout.buildDirectory.dir("zensical/docs")
 val zensicalSite = layout.buildDirectory.dir("zensical/site")
-val releaseVersion = project.extra["releaseVersion"].toString()
+
+val catalog = extensions.getByType<VersionCatalogsExtension>().named("libs")
+val placeholders: Map<String, String> = mapOf(
+    "cloner.version" to project.extra["releaseVersion"].toString(),
+    "gradle.version" to gradle.gradleVersion,
+) + catalog.versionAliases.associate { "versions.$it" to catalog.findVersion(it).get().requiredVersion }
 
 val prepareSources = tasks.register<Sync>("prepareSources") {
-    description = "Collects the sources of the site with the version of the last release."
-    inputs.property("releaseVersion", releaseVersion)
+    description = "Collects the sources of the site with the versions filled in."
+    inputs.property("placeholders", placeholders)
     from("src/markdown")
     from("src/resources")
     filesMatching(listOf("**/*.md", "**/*.txt")) {
-        filter { line: String -> line.replace("\${cloner.version}", releaseVersion) }
+        val file = path
+        filter { line: String ->
+            Regex("""\$\{((?:cloner|gradle|versions)\.[a-z0-9.]+)}""").replace(line) {
+                placeholders[it.groupValues[1]] ?: throw GradleException("Unknown placeholder ${it.value} in $file")
+            }
+        }
     }
     into(zensicalSources)
 }

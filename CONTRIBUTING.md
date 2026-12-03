@@ -79,8 +79,11 @@ module `tests/agent` tests the agent which adds copy constructors when classes a
 ## Documentation
 
 The module `docs` is the documentation site: the pages in `docs/src/markdown`, the files copied as they are (images,
-`llms.txt` for AI agents) in `docs/src/resources`, the navigation in `docs/zensical.toml`. `${cloner.version}` in
-them is the version of the last release. `./gradlew :docs:site` builds the site with the Javadoc into
+`llms.txt` for AI agents) in `docs/src/resources`, the navigation in `docs/zensical.toml`. Versions in them are
+placeholders, so the site tells the versions the build really uses: `${cloner.version}` is the version of the last
+release, `${gradle.version}` the Gradle of the build, which the tests of the Gradle plugin run as the current one,
+`${versions.maven.oldest}` and the like the versions of `gradle/libs.versions.toml`, dots for dashes; an unknown
+placeholder fails the build. `./gradlew :docs:site` builds the site with the Javadoc into
 `docs/build/site`; Zensical runs in a Python virtual environment of the build, `python3` must be installed
 (`-Ppython=...` for another command). `./gradlew build` builds the pages in the strict mode: a broken link fails it.
 

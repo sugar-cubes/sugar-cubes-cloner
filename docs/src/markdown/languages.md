@@ -132,7 +132,8 @@ The Maven and Gradle plugins add [copy constructors](build-tools.md) to the clas
 | Groovy   | GMavenPlus compiles to `target/classes`                  | `compileGroovy`, `compileTestGroovy`, ...       |
 
 The goal `enhance` processes `target/classes`; the Gradle plugin enhances these outputs as it does with `compileJava`.
-The Kotlin Gradle plugins 1.9 and 2.4 are tested in Gradle 6.8 and 9.
+The Kotlin Gradle plugins ${versions.kotlin1} and ${versions.kotlin2} are tested in Gradle
+${versions.gradle.kotlin1} and ${gradle.version}.
 
 - Classes which the cloner never copies get no copy constructors: Kotlin and Scala singletons, Kotlin file facades
   (`ModelKt`), coroutine jobs, Scala futures, Groovy meta classes.
