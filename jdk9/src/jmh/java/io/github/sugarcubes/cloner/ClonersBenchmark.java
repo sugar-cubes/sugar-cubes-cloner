@@ -43,8 +43,9 @@ import com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy;
 import io.github.sugarcubes.cloner.model.Orders;
 
 /**
- * The modes of the cloner and other libraries: Kryo and Cloning (kk) with reference tracking, Java serialization as the
- * baseline.
+ * The cloner against Java serialization (the baseline), Kryo and Cloning: the cloner as {@code Cloners.builder()}
+ * builds it, the other libraries track shared objects and cycles as the cloner does. The mechanisms of the cloner are
+ * compared by {@link MechanismsBenchmark}.
  *
  * @author Maxim Butov
  */
@@ -65,27 +66,21 @@ public class ClonersBenchmark {
     @Param({"orders", "jdk", "small"})
     private String sample;
 
-    private Cloner depthFirst;
-    private Cloner breadthFirst;
-    private Cloner recursive;
-    private Cloner parallel;
+    private Cloner cloner;
     private Kryo kryo;
-    private com.rits.cloning.Cloner kk;
+    private com.rits.cloning.Cloner cloning;
 
     private Object graph;
 
     @Setup
     public void setup() {
-        depthFirst = Cloners.builder().build();
-        breadthFirst = Cloners.builder().traversalAlgorithm(TraversalAlgorithm.BREADTH_FIRST).build();
-        recursive = Cloners.builder().mode(CloningMode.RECURSIVE).build();
-        parallel = Cloners.builder().mode(CloningMode.PARALLEL).build();
+        cloner = Cloners.builder().build();
         kryo = new Kryo();
         kryo.setRegistrationRequired(false);
         // shared objects and cycles as the cloner keeps them, objects without constructors without arguments
         kryo.setReferences(true);
         kryo.setInstantiatorStrategy(new DefaultInstantiatorStrategy(new StdInstantiatorStrategy()));
-        kk = new com.rits.cloning.Cloner();
+        cloning = new com.rits.cloning.Cloner();
 
         // the same graph in every fork and run
         TestObjectFactory.seed(42);
@@ -106,6 +101,11 @@ public class ClonersBenchmark {
     }
 
     @Benchmark
+    public Object sugarCubes() {
+        return cloner.clone(graph);
+    }
+
+    @Benchmark
     public Object serialization() throws IOException, ClassNotFoundException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
@@ -116,37 +116,14 @@ public class ClonersBenchmark {
         }
     }
 
-    /**
-     * The default cloner: sequential, depth first, generated copiers.
-     */
-    @Benchmark
-    public Object depthFirst() {
-        return depthFirst.clone(graph);
-    }
-
-    @Benchmark
-    public Object breadthFirst() {
-        return breadthFirst.clone(graph);
-    }
-
-    @Benchmark
-    public Object recursive() {
-        return recursive.clone(graph);
-    }
-
-    @Benchmark
-    public Object parallel() {
-        return parallel.clone(graph);
-    }
-
     @Benchmark
     public Object kryo() {
         return kryo.copy(graph);
     }
 
     @Benchmark
-    public Object kk() {
-        return kk.deepClone(graph);
+    public Object cloning() {
+        return cloning.deepClone(graph);
     }
 
 }
