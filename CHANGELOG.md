@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.2.2] - 2026-12-04
+
+_Immutable collections of different sizes and type predicates which agree no longer fail._
+
+### Fixed
+
+- Copy immutable collections (`List.of()`, `Set.of()`, `Map.of()`) of one class and different sizes in one graph: a collection longer than the first one copied failed with `ArrayIndexOutOfBoundsException`, e.g. in the metadata of Hibernate and of the CDI container of Quarkus ([`3827311`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/3827311)) (Maxim Butov)
+- Accept type predicates which match the same type with the same action, e.g. a proxy shared both as a proxy and as an `EntityManager`; only different actions fail with `Multiple actions found` ([`c7967ab`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c7967ab)) (Maxim Butov)
+
 ## [2.2.1] - 2026-12-04
 
 _A cloner which a graph keeps, loggers and secure random generators are shared, futures are not copied._
@@ -96,6 +105,7 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 _Releases before 2.0.0 are described on [GitHub](https://github.com/sugar-cubes/sugar-cubes-cloner/releases)._
 
+[2.2.2]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.2
 [2.2.1]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.1
 [2.2.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.0
 [2.1.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.1.0

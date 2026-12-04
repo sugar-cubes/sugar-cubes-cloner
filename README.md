@@ -32,14 +32,14 @@ Maven:
 <dependency>
     <groupId>io.github.sugar-cubes</groupId>
     <artifactId>sugar-cubes-cloner</artifactId>
-    <version>2.2.1</version>
+    <version>2.2.2</version>
 </dependency>
 ```
 
 Gradle:
 
 ```kotlin
-implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.2.1")
+implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.2.2")
 ```
 
 ## Documentation
