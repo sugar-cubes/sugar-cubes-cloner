@@ -5,7 +5,7 @@ on:
   push:
     branches:
       - main
-  # publishes the site again
+  # publishes the site again, the release workflow runs it for the site of a release
   workflow_dispatch:
 
 permissions:

@@ -137,8 +137,8 @@ placeholder fails the build. `./gradlew :docs:site` builds the site with the Jav
 `docs/build/site`; Zensical runs in a Python virtual environment of the build, `python3` must be installed
 (`-Ppython=...` for another command). `./gradlew build` builds the pages in the strict mode: a broken link fails it.
 
-The `build` workflow publishes the site of every green build of `main` to GitHub Pages, the `release` workflow the
-site of a release, with its version.
+The `build` workflow publishes the site of every green build of `main` to GitHub Pages. The `release` workflow runs
+it on `main` once more, so the site shows the version of the release: Pages ignores deployments from a tag.
 
 ## Changelog
 

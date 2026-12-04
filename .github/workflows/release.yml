@@ -8,6 +8,8 @@ on:
 permissions:
   contents: write
   packages: write
+  # starts the build workflow, which publishes the site
+  actions: write
 
 jobs:
   release:
@@ -79,27 +81,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Site
-        # the documentation shows the version of the release; a pre-release keeps the site of the last release
+        # the build workflow of main publishes the site, now with the version of the release: Pages ignores the
+        # deployments of the tag, though they succeed; a pre-release keeps the site of the last release
         if: ${{ !contains(github.ref_name, '-') }}
-        run: ./gradlew :docs:site
-      - uses: actions/upload-pages-artifact@v5
-        if: ${{ !contains(github.ref_name, '-') }}
-        with:
-          path: docs/build/site
-
-  site:
-    needs: release
-    if: ${{ !contains(github.ref_name, '-') }}
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@v5
-        id: deployment
+        run: gh workflow run build.yml --ref main
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
