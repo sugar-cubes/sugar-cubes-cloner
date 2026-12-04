@@ -98,15 +98,27 @@ class TypeKinds8 implements TypeKinds {
 
     /**
      * Objects of the running JVM with all their subtypes, shared: class loaders, reflection objects, keys of
-     * thread-local and class values. Their identity is what matters, a copy would be another object.
+     * thread-local and class values. Their identity is what matters, a copy would be another object. Also generators
+     * of secure random numbers.
      */
     private static final List<Class<?>> RUNTIME_SUPER_TYPES = unmodifiableList(
         ClassLoader.class, Runtime.class,
         java.lang.reflect.AccessibleObject.class, java.lang.reflect.Parameter.class,
         java.lang.invoke.MethodHandle.class, java.lang.invoke.MethodType.class,
         java.lang.invoke.MethodHandles.Lookup.class,
-        ThreadLocal.class, ClassValue.class
+        ThreadLocal.class, ClassValue.class,
+        // thread safe; a copy would repeat the numbers of the original, e.g. the same keys and nonces of DRBG
+        java.security.SecureRandom.class
     );
+
+    /**
+     * Singletons of the JVM given by name: {@code jdk.internal.misc.Unsafe} is not exported, {@code sun.misc.Unsafe}
+     * is in the module {@code jdk.unsupported}, which an application may not have. They have no state of their own, a
+     * copy would be a second instance.
+     */
+    private static final Set<String> RUNTIME_TYPE_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "sun.misc.Unsafe", "jdk.internal.misc.Unsafe"
+    )));
 
     /**
      * Live objects of the JVM and the operating system with all their subtypes: threads, references, open files,
@@ -147,7 +159,7 @@ class TypeKinds8 implements TypeKinds {
         if (CLONEABLE_TYPES.contains(type)) {
             return Kind.CLONEABLE;
         }
-        if (isSubtype(type, RUNTIME_SUPER_TYPES)) {
+        if (isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())) {
             return Kind.RUNTIME;
         }
         if (isSubtype(type, UNCOPYABLE_SUPER_TYPES)) {

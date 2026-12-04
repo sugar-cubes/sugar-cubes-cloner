@@ -29,7 +29,7 @@ class TypeKinds9 extends TypeKinds8 {
      * Objects of the running JVM which appeared in JDK 9, with all their subtypes.
      */
     private static final List<Class<?>> RUNTIME_SUPER_TYPES = unmodifiableList(Module.class, ModuleLayer.class,
-        ProcessHandle.class);
+        ProcessHandle.class, java.lang.invoke.VarHandle.class);
 
     /**
      * Uncopyable types which appeared in JDK 9, with all their subtypes.

@@ -21,7 +21,7 @@ A `Cloner` is configured once and reused:
 
 ```java
 Cloner cloner = Cloners.builder()
-    .typeAction(Logger.class, CopyAction.ORIGINAL)
+    .typeAction(Predicates.subclass(DataSource.class), CopyAction.ORIGINAL)
     .build();
 
 Order clone = cloner.clone(order);

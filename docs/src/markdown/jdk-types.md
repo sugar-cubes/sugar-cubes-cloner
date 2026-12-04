@@ -11,7 +11,17 @@ The clone references the same instances: strings, boxed primitives, `BigInteger`
 ## Shared: identities of the JVM
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
-objects (`Method`, `Field`, ...), method handles, `ThreadLocal` and `ClassValue` keys, process handles, `Runtime`.
+objects (`Method`, `Field`, ...), method handles, var handles, `ThreadLocal` and `ClassValue` keys, process handles,
+`Runtime`, `Unsafe`.
+
+Also shared, though they have state:
+
+- loggers of `java.util.logging`, `System.Logger`, SLF4J, Log4j, Commons Logging and JBoss Logging: a logger is a name
+  in the configuration of the logging, a copy would not be configured;
+- `SecureRandom`: a copy would repeat the numbers of the original, e.g. the same keys and nonces; it is thread safe;
+- the objects of the cloner itself: cloners, toolsets, copiers and policies, e.g. a cloner kept by a service of the
+  graph.
+
 Kotlin and Scala singletons (`object` declarations) are shared too, see [Kotlin](languages.md#kotlin-objects) and
 [Scala](languages.md#scala-objects), and so are [Groovy meta classes](languages.md#meta-classes).
 

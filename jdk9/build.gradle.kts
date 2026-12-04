@@ -19,6 +19,7 @@ dependencies {
 
     testImplementation(testFixtures(project(":jdk8")))
     testImplementation(libs.hamcrest)
+    testImplementation(libs.slf4j.api)
 
     jmh(libs.kryo)
     jmh(libs.cloning)

@@ -43,7 +43,7 @@ Order clone = Cloners.clone(order);                   // a new default cloner pe
 Cloner cloner = Cloners.builder()                     // Cloners.defaults() is the default cloner
     .typeAction(Predicates.subclass(Connection.class), CopyAction.ORIGINAL)  // a type and its subtypes
     .typeAction(Cache.class, CopyAction.CLEAR)        // exactly this class, not subclasses
-    .typeAction("org.slf4j.Logger", CopyAction.ORIGINAL)                     // by name, optional dependencies
+    .typeAction("com.zaxxer.hikari.HikariDataSource", CopyAction.ORIGINAL)   // by name, optional dependencies
     .fieldAction(Order.class, "cachedTotal", CopyAction.CLEAR)
     .fieldAction(Predicates.annotatedWith(Transient.class), CopyAction.CLEAR)
     .fieldValue(Order.class, "createdAt", Instant::now)   // a new value for every clone
@@ -70,7 +70,9 @@ Order clone = cloner.clone(order);
 ## Default behavior for JDK types
 
 - Shared, not copied: strings, boxed primitives, `BigDecimal`, `BigInteger`, `java.time`, `UUID`, `URI`, `Path`,
-  enums, `Class`, class loaders, reflection objects, method handles, Kotlin and Scala `object` singletons.
+  enums, `Class`, class loaders, reflection objects, method and var handles, `Unsafe`, Kotlin and Scala `object`
+  singletons; also loggers (`java.util.logging`, SLF4J, Log4j, Commons Logging, JBoss Logging), `SecureRandom` and the
+  objects of the cloner (cloners, toolsets, copiers, policies).
 - Rebuilt from copied elements: JDK lists, sets, maps, `List.of()` and similar. Records: by the canonical constructor.
 - Capturing lambdas are recreated with copied captured values; non-capturing ones are shared.
 - `readResolve()`, `readObject()` and `writeObject()` are not called: share canonical instances by

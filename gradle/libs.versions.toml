@@ -38,6 +38,8 @@ nmcp = "1.6.2"
 junit = "5.14.5"
 hamcrest = "3.0"
 easy-random = "5.0.0"
+# a logger of a library, which the cloner shares
+slf4j = "2.0.20"
 
 # Benchmarks: other cloners
 kryo = "5.7.1"
@@ -78,6 +80,7 @@ junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher
 hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
 easy-random = { module = "org.jeasy:easy-random", version.ref = "easy-random" }
 easy-random-core = { module = "org.jeasy:easy-random-core", version.ref = "easy-random" }
+slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 
 kryo = { module = "com.esotericsoftware:kryo", version.ref = "kryo" }
 cloning = { module = "io.github.kostaskougios:cloning", version.ref = "cloning" }

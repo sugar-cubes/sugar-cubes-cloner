@@ -66,6 +66,24 @@ public class ClassUtils {
     }
 
     /**
+     * Checks whether the class is the type, extends it or implements it, directly or by its superclasses and
+     * superinterfaces. The type is given by its name, so it does not have to be visible to the class loader of the
+     * cloner.
+     *
+     * @param type class
+     * @param superTypeName binary name of a class or an interface
+     * @return {@code true} if the class is a subtype of the type
+     */
+    public static boolean isSubtype(Class<?> type, String superTypeName) {
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            if (superTypeName.equals(current.getName())) {
+                return true;
+            }
+        }
+        return implementsInterface(type, superTypeName);
+    }
+
+    /**
      * Checks whether the class implements the interface, directly or by its superclasses and superinterfaces. The
      * interface is given by its name, so it does not have to be visible to the class loader of the cloner.
      *

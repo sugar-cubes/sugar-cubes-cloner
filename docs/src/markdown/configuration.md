@@ -24,7 +24,7 @@ Cloner cloner = Cloners.builder()
     // instances of exactly this class are replaced with null
     .typeAction(Cache.class, CopyAction.CLEAR)
     // by class name, e.g. for optional dependencies
-    .typeAction("org.slf4j.Logger", CopyAction.ORIGINAL)
+    .typeAction("com.zaxxer.hikari.HikariDataSource", CopyAction.ORIGINAL)
     .build();
 ```
 

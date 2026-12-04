@@ -252,8 +252,7 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (Copyable.class.isAssignableFrom(type)) {
             return ObjectCopier.COPYABLE;
         }
-        if (LanguageTypes.isShared(type)) {
-            // a Kotlin or Scala singleton, compared by identity, or a meta class of Groovy
+        if (isSharedLibraryType(type)) {
             return ObjectCopier.NOOP;
         }
         ObjectCopier<?> jdkCopier = findJdkCopier(type);
@@ -262,9 +261,9 @@ public class ReflectionCopierProvider implements CopierProvider {
 
     /**
      * Tells whether instances of the type are shared by default, without creating any copier: enums, types annotated
-     * with {@link NoopCopier}, Kotlin and Scala singletons, meta classes of Groovy, hidden classes without state,
-     * immutable objects and objects of the running JVM unless the type is copied in shallow mode. The same order as in
-     * {@link #findCopierForType(Class)}.
+     * with {@link NoopCopier}, Kotlin and Scala singletons, meta classes of Groovy, objects of the cloner, loggers,
+     * hidden classes without state, immutable objects and objects of the running JVM unless the type is copied in
+     * shallow mode. The same order as in {@link #findCopierForType(Class)}.
      *
      * @param type type
      * @return {@code true} if the copier of the type is {@link ObjectCopier#NOOP}
@@ -283,13 +282,21 @@ public class ReflectionCopierProvider implements CopierProvider {
         if (Copyable.class.isAssignableFrom(type)) {
             return false;
         }
-        if (LanguageTypes.isShared(type)) {
+        if (isSharedLibraryType(type)) {
             return true;
         }
         JdkPlatform platform = JdkPlatform.current();
         // instances of hidden classes without state (e.g. lambdas capturing nothing) are shared
         return platform.typeKinds().isHidden(type) && !LambdaValuesModel.hasState(type)
             || !shallows.contains(type) && (platform.typeKinds().isImmutable(type) || platform.typeKinds().isRuntime(type));
+    }
+
+    /**
+     * Tells whether instances of the type are shared as types of other JVM languages or of libraries: a Kotlin or
+     * Scala singleton, compared by identity, a meta class of Groovy, an object of the cloner or a logger.
+     */
+    private static boolean isSharedLibraryType(Class<?> type) {
+        return LanguageTypes.isShared(type) || LibraryTypes.isShared(type);
     }
 
     /**
