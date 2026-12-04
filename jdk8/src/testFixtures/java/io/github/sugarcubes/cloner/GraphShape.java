@@ -99,6 +99,12 @@ public final class GraphShape {
             }
             return;
         }
+        if (original.getClass().isArray() && Array.getLength(original) == 0) {
+            // a clone shares empty arrays, another graph has its own ones
+            Assertions.assertSame(original.getClass(), classOf(clone), message(path, "another empty array"));
+            Assertions.assertEquals(0, Array.getLength(clone), message(path, "another empty array"));
+            return;
+        }
         Assertions.assertNotNull(clone, message(path, "no clone"));
         Assertions.assertNotSame(original, clone, message(path, "the original instead of a clone"));
         Assertions.assertSame(original.getClass(), clone.getClass(), message(path, "a clone of another class"));
@@ -125,6 +131,10 @@ public final class GraphShape {
         else {
             compareFields(path, original, clone);
         }
+    }
+
+    private static Class<?> classOf(Object object) {
+        return object == null ? null : object.getClass();
     }
 
     private static boolean isValue(Object object) {

@@ -249,7 +249,7 @@ public class ReflectionCopierProvider implements CopierProvider {
             return ObjectCopier.NOOP;
         }
         if (type.isArray()) {
-            return findArrayCopier(type);
+            return new EmptyArraySharingCopier(findArrayCopier(type));
         }
         TypeCopier annotation = type.getDeclaredAnnotation(TypeCopier.class);
         if (annotation != null) {

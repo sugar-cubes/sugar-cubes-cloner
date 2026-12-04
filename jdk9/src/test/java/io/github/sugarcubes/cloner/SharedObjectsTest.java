@@ -154,4 +154,18 @@ class SharedObjectsTest {
         }
     }
 
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void emptyArraysAreShared(CloningMode mode) {
+        Object[] originals = {new int[0], new String[0], new Object[0][0], new int[] {1}, new String[] {"a"}};
+
+        Object[] clones = Cloners.builder().mode(mode).build().clone(originals);
+
+        for (int k = 0; k < 3; k++) {
+            Assertions.assertSame(originals[k], clones[k]);
+        }
+        Assertions.assertNotSame(originals[3], clones[3]);
+        Assertions.assertNotSame(originals[4], clones[4]);
+    }
+
 }
