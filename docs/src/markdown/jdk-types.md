@@ -8,11 +8,16 @@ The clone references the same instances: strings, boxed primitives, `BigInteger`
 `UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, the empty collections of
 `Collections`, enums and `Class` objects.
 
+Constants which the JDK compares by identity are shared as well, a copy would not equal them: `TextAttribute`,
+`Format.Field`, `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key` and its values, `StyleConstants`,
+`HTML.Tag`, `HTML.Attribute`, `CSS.Attribute`, the attributes of `javax.print` and logging `Level`s.
+
 ## Shared: identities of the JVM
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
-objects (`Method`, `Field`, ...), method handles, var handles, `ThreadLocal` and `ClassValue` keys, process handles,
-`Runtime`, `Unsafe`.
+objects (`Method`, `Field`, ...), method handles, call sites, var handles, `ThreadLocal`, `ScopedValue` and
+`ClassValue` keys, process handles, `Runtime`, `Unsafe`, packages, protection domains, file systems and their
+providers, security providers, `ThreadLocalRandom` and the managed beans of the platform (`MemoryMXBean`, ...).
 
 Also shared, though they have state:
 
@@ -20,6 +25,9 @@ Also shared, though they have state:
   in the configuration of the logging, a copy would not be configured;
 - `SecureRandom`: a copy would repeat the numbers of the original, e.g. the same keys and nonces; it is thread safe;
 - `ResourceBundle`: loaded once and cached by the JDK, e.g. the messages of a `CachedRowSet`;
+- arenas of native memory (`Arena`), the scopes of memory segments, linkers and symbol lookups: a copied arena would
+  free the same memory twice. A native `MemorySegment` is copied as a view of the same memory, a heap segment with its
+  array;
 - the objects of the cloner itself: cloners, toolsets, copiers and policies, e.g. a cloner kept by a service of the
   graph.
 
@@ -48,15 +56,9 @@ with `UncopyableObjectException`; `CopyAction.ORIGINAL` shares such a lambda.
 
 ## Not copied: live objects
 
-Threads, thread groups, references (`WeakReference` and others, so also `WeakHashMap`), reference queues, cleaners,
-processes, file descriptors, file streams, `RandomAccessFile`, sockets, channels, selectors, file locks, timers,
-executor services and futures (`Future`, `CompletableFuture` and other `CompletionStage`s: a copy of a pending one
-would never complete). Also JDBC connections, statements and result sets (`Connection`, `Statement`, `ResultSet`,
-`PooledConnection`): a copy would work in the session of the original, or free the same native database twice
-(SQLite), or copy a whole database in memory (HSQLDB). A `RowSet` is not one of them, but a `CachedRowSet` filled
-by `populate()` keeps the result set it was filled from; clear it:
-`.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`. A clone cannot get its own live object, and sharing
-the original may be wrong, so cloning fails with `UncopyableObjectException` unless the configuration decides:
+Threads, references, open files, sockets, processes, executors and futures, JDBC connections, statements and result
+sets: a copy would not work, or would share the resource of the original. Cloning fails with
+`UncopyableObjectException` unless the configuration decides:
 
 ```java
 Cloner cloner = Cloners.builder()
@@ -65,11 +67,11 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
-The exception tells the classes of the objects holding the uncopyable one.
+A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
+`.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.
 
-The cloner recognizes these by their types. An object which keeps a native resource as a number, e.g. a pointer in a
-`long` field of a native library, looks like plain data and is copied: the copy and the original share the resource,
-and closing both may crash the JVM. Share such types with `CopyAction.ORIGINAL` or give them a copier.
+The full list, the objects which fail because they hold one of these, and what the cloner cannot detect are in
+[Limitations](limitations.md).
 
 ## Copied by their own `clone()`
 
@@ -80,8 +82,9 @@ and closing both may crash the JVM. Share such types with `CopyAction.ORIGINAL` 
 `ArrayList`, `LinkedList`, `ArrayDeque`, `Vector`, `Stack`, `HashSet`, `LinkedHashSet`, `HashMap`, `LinkedHashMap`,
 `Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`, `EnumMap` and the immutable collections of `List.of()`,
 `Set.of()`, `Map.of()` are rebuilt from the copied elements. Hash-based collections are rebuilt after their elements
-are copied, when the hash codes of the copied elements are known. Other collections, e.g.
-`TreeMap`, are copied by their fields.
+are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
+of the original, so its views and iterators copied with it keep working. Other collections, e.g. `TreeMap`, are copied
+by their fields.
 
 ## Records
 
@@ -91,7 +94,9 @@ for the clone too. A record in a reference cycle which needs itself ready is rep
 
 ## Arrays
 
-Arrays of primitives and enums are copied by `clone()`, other arrays element by element.
+Arrays of primitives and enums are copied by `clone()`, other arrays element by element. Arrays of no elements are
+shared: nothing in them can change, and an empty array is often a marker compared by identity, e.g. the stack trace of
+a `Throwable` which is not built yet.
 
 ## Classes with serialization hooks
 

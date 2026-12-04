@@ -70,10 +70,15 @@ Order clone = cloner.clone(order);
 ## Default behavior for JDK types
 
 - Shared, not copied: strings, boxed primitives, `BigDecimal`, `BigInteger`, `java.time`, `UUID`, `URI`, `Path`,
-  enums, `Class`, class loaders, reflection objects, method and var handles, `Unsafe`, Kotlin and Scala `object`
-  singletons; also loggers (`java.util.logging`, SLF4J, Log4j, Commons Logging, JBoss Logging), `SecureRandom`,
+  enums, `Class`, class loaders, reflection objects, method and var handles, call sites, `ThreadLocal` and
+  `ScopedValue` keys, file systems, packages, protection domains, security providers, platform MXBeans, `Unsafe`,
+  Kotlin and Scala `object` singletons; constants compared by identity (`TextAttribute`, `Format.Field`,
+  `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key`, Swing `StyleConstants`, `HTML.Tag`, logging `Level`);
+  arenas of native memory, segment scopes, linkers (a native `MemorySegment` is copied as a view of the same memory);
+  empty arrays; also loggers (`java.util.logging`, SLF4J, Log4j, Commons Logging, JBoss Logging), `SecureRandom`,
   `ResourceBundle` and the objects of the cloner (cloners, toolsets, copiers, policies).
-- Rebuilt from copied elements: JDK lists, sets, maps, `List.of()` and similar. Records: by the canonical constructor.
+- Rebuilt from copied elements: JDK lists, sets, maps, `List.of()` and similar, with the modification counter of the
+  original. Records: by the canonical constructor.
 - Capturing lambdas are recreated with copied captured values; non-capturing ones are shared.
 - `readResolve()`, `readObject()` and `writeObject()` are not called: share canonical instances by
   `CopyAction.ORIGINAL`.
@@ -82,7 +87,9 @@ Order clone = cloner.clone(order);
   and result sets (a `CachedRowSet` filled by `populate()` keeps its source in the field `resultSet`: clear it),
   Kotlin coroutine jobs, Scala futures.
 - Not detected: native resources kept as numbers (a pointer of a native library in a `long` field); share them with
-  `CopyAction.ORIGINAL`.
+  `CopyAction.ORIGINAL`. Canonical instances of user classes, identity, static and thread-local state, monitors.
+  Framework objects (Spring and CDI proxies, managed Hibernate entities) reach their containers: share them by type,
+  clear `SharedSessionContractImplementor`.
 
 ## JVM options by JDK
 
@@ -125,6 +132,8 @@ warnings or allow what other toolsets and future defaults restrict.
   annotations, custom copiers
 - [Modes](https://sugar-cubes.github.io/sugar-cubes-cloner/modes/): sequential, recursive, parallel, cycles
 - [JDK types](https://sugar-cubes.github.io/sugar-cubes-cloner/jdk-types/): what happens to each kind of JDK object
+- [Limitations](https://sugar-cubes.github.io/sugar-cubes-cloner/limitations/): what cannot be copied, what is
+  shared, what the cloner cannot detect, objects of frameworks
 - [Toolsets](https://sugar-cubes.github.io/sugar-cubes-cloner/toolsets/): allocation, field access, module opening
 - [Java versions](https://sugar-cubes.github.io/sugar-cubes-cloner/java-versions/): restrictions and options of every
   JDK

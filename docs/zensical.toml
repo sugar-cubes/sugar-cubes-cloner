@@ -18,6 +18,7 @@ nav = [
   { "Configuration" = "configuration.md" },
   { "Modes" = "modes.md" },
   { "JDK types" = "jdk-types.md" },
+  { "Limitations" = "limitations.md" },
   { "Toolsets" = "toolsets.md" },
   { "Java versions" = "java-versions.md" },
   { "Performance" = "performance.md" },
