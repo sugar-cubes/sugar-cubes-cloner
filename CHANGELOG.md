@@ -2,12 +2,14 @@
 
 ## [2.2.2] - 2026-12-04
 
-_Immutable collections of different sizes and type predicates which agree no longer fail._
+_JDBC connections are not copied, resource bundles are shared, immutable collections of different sizes and type predicates which agree no longer fail._
 
 ### Fixed
 
 - Copy immutable collections (`List.of()`, `Set.of()`, `Map.of()`) of one class and different sizes in one graph: a collection longer than the first one copied failed with `ArrayIndexOutOfBoundsException`, e.g. in the metadata of Hibernate and of the CDI container of Quarkus ([`3827311`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/3827311)) (Maxim Butov)
 - Accept type predicates which match the same type with the same action, e.g. a proxy shared both as a proxy and as an `EntityManager`; only different actions fail with `Multiple actions found` ([`c7967ab`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c7967ab)) (Maxim Butov)
+- Fail with `UncopyableObjectException` on JDBC connections, statements and result sets (`Connection`, `Statement`, `ResultSet`, `PooledConnection`, not `RowSet`): a copy worked in the session of the original, a copy of a SQLite connection freed the same native database again and crashed the JVM, a copy of an HSQLDB connection in memory copied the whole database ([`baad769`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/baad769)) (Maxim Butov)
+- Share `ResourceBundle`, cached by the JDK, instead of failing on the reference in its cache key, e.g. in a `CachedRowSet` ([`40500ee`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/40500ee)) (Maxim Butov)
 
 ## [2.2.1] - 2026-12-04
 
