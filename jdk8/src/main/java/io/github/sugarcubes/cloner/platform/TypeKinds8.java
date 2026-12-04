@@ -123,6 +123,18 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
+     * Objects of the running JVM with all their subtypes, given by name: they appeared in later JDKs or in modules the
+     * cloner does not require. Arenas and scopes of memory segments own native memory: a copy would free it again
+     * (double free) and a segment of a copied scope would outlive the memory; with the scope shared, a copied native
+     * segment is one more view of the same memory, as the original. Linkers and symbol lookups are singletons of the
+     * JVM with caches.
+     */
+    private static final List<String> RUNTIME_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "java.lang.foreign.Arena", "java.lang.foreign.MemorySegment$Scope", "java.lang.foreign.Linker",
+        "java.lang.foreign.SymbolLookup"
+    ));
+
+    /**
      * Live objects of the JVM and the operating system with all their subtypes: threads, references, open files,
      * sockets, processes, executors, futures. A clone cannot get its own one, and sharing the original must be chosen
      * explicitly.
@@ -178,7 +190,8 @@ class TypeKinds8 implements TypeKinds {
         if (CLONEABLE_TYPES.contains(type)) {
             return Kind.CLONEABLE;
         }
-        if (isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())) {
+        if (isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())
+            || isSubtypeByName(type, RUNTIME_SUPER_TYPE_NAMES)) {
             return Kind.RUNTIME;
         }
         if (isSubtype(type, UNCOPYABLE_SUPER_TYPES) || isDatabaseResource(type)) {
@@ -188,8 +201,18 @@ class TypeKinds8 implements TypeKinds {
     }
 
     private static boolean isDatabaseResource(Class<?> type) {
-        return UNCOPYABLE_SUPER_TYPE_NAMES.stream().anyMatch(name -> ClassUtils.isSubtype(type, name))
-            && !ClassUtils.isSubtype(type, ROW_SET);
+        return isSubtypeByName(type, UNCOPYABLE_SUPER_TYPE_NAMES) && !ClassUtils.isSubtype(type, ROW_SET);
+    }
+
+    /**
+     * Tells whether the class is a subtype of one of the types given by name.
+     *
+     * @param type class
+     * @param superTypeNames names of the types
+     * @return {@code true} if the class is a subtype of one of the types
+     */
+    private static boolean isSubtypeByName(Class<?> type, List<String> superTypeNames) {
+        return superTypeNames.stream().anyMatch(name -> ClassUtils.isSubtype(type, name));
     }
 
     /**
