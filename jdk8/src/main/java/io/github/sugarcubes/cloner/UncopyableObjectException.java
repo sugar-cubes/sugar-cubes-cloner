@@ -59,7 +59,8 @@ public class UncopyableObjectException extends ClonerException {
      * @param type type of the uncopyable object
      */
     public UncopyableObjectException(Class<?> type) {
-        this(type, "threads, references, open files, sockets, processes, executors and futures are not copied", null);
+        this(type, "threads, references, open files, sockets, processes, database connections, executors and futures "
+            + "are not copied", null);
     }
 
     /**

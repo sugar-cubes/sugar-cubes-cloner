@@ -140,6 +140,21 @@ class TypeKinds8 implements TypeKinds {
     );
 
     /**
+     * Connections of databases and what runs on them, with all their subtypes, given by name: the cloner does not
+     * require the module {@code java.sql}. A copy would work in the session of the original, free the same native
+     * database twice (SQLite) or copy the whole database (HSQLDB in memory).
+     */
+    private static final List<String> UNCOPYABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet", "javax.sql.PooledConnection"
+    ));
+
+    /**
+     * A row set is a result set; a disconnected one ({@code CachedRowSet}) holds data, a connected one fails on its
+     * connection.
+     */
+    private static final String ROW_SET = "javax.sql.RowSet";
+
+    /**
      * Kinds of classes, computed once by {@link #kindOf(Class)}.
      */
     private final ClassValue<Kind> kinds = new ClassValue<Kind>() {
@@ -166,10 +181,15 @@ class TypeKinds8 implements TypeKinds {
         if (isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())) {
             return Kind.RUNTIME;
         }
-        if (isSubtype(type, UNCOPYABLE_SUPER_TYPES)) {
+        if (isSubtype(type, UNCOPYABLE_SUPER_TYPES) || isDatabaseResource(type)) {
             return Kind.UNCOPYABLE;
         }
         return Kind.OTHER;
+    }
+
+    private static boolean isDatabaseResource(Class<?> type) {
+        return UNCOPYABLE_SUPER_TYPE_NAMES.stream().anyMatch(name -> ClassUtils.isSubtype(type, name))
+            && !ClassUtils.isSubtype(type, ROW_SET);
     }
 
     /**

@@ -51,8 +51,12 @@ with `UncopyableObjectException`; `CopyAction.ORIGINAL` shares such a lambda.
 Threads, thread groups, references (`WeakReference` and others, so also `WeakHashMap`), reference queues, cleaners,
 processes, file descriptors, file streams, `RandomAccessFile`, sockets, channels, selectors, file locks, timers,
 executor services and futures (`Future`, `CompletableFuture` and other `CompletionStage`s: a copy of a pending one
-would never complete). A clone cannot get its own one, and sharing the original may be wrong, so cloning fails with
-`UncopyableObjectException` unless the configuration decides:
+would never complete). Also JDBC connections, statements and result sets (`Connection`, `Statement`, `ResultSet`,
+`PooledConnection`): a copy would work in the session of the original, or free the same native database twice
+(SQLite), or copy a whole database in memory (HSQLDB). A `RowSet` is not one of them, but a `CachedRowSet` filled
+by `populate()` keeps the result set it was filled from; clear it:
+`.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`. A clone cannot get its own live object, and sharing
+the original may be wrong, so cloning fails with `UncopyableObjectException` unless the configuration decides:
 
 ```java
 Cloner cloner = Cloners.builder()
@@ -62,6 +66,10 @@ Cloner cloner = Cloners.builder()
 ```
 
 The exception tells the classes of the objects holding the uncopyable one.
+
+The cloner recognizes these by their types. An object which keeps a native resource as a number, e.g. a pointer in a
+`long` field of a native library, looks like plain data and is copied: the copy and the original share the resource,
+and closing both may crash the JVM. Share such types with `CopyAction.ORIGINAL` or give them a copier.
 
 ## Copied by their own `clone()`
 

@@ -78,8 +78,11 @@ Order clone = cloner.clone(order);
 - `readResolve()`, `readObject()` and `writeObject()` are not called: share canonical instances by
   `CopyAction.ORIGINAL`.
 - Fails with `UncopyableObjectException` until configured: threads, executors, futures (`CompletableFuture`),
-  references (so `WeakHashMap`), files, streams, sockets, channels, processes, timers, Kotlin coroutine jobs, Scala
-  futures.
+  references (so `WeakHashMap`), files, streams, sockets, channels, processes, timers, JDBC connections, statements
+  and result sets (a `CachedRowSet` filled by `populate()` keeps its source in the field `resultSet`: clear it),
+  Kotlin coroutine jobs, Scala futures.
+- Not detected: native resources kept as numbers (a pointer of a native library in a `long` field); share them with
+  `CopyAction.ORIGINAL`.
 
 ## JVM options by JDK
 

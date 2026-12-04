@@ -18,6 +18,11 @@ package io.github.sugarcubes.cloner;
 import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Proxy;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -27,6 +32,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
+
+import javax.sql.PooledConnection;
+import javax.sql.rowset.CachedRowSet;
+import javax.sql.rowset.RowSetProvider;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -103,6 +112,38 @@ class UncopyableObjectTest {
         Object[] shared = Cloners.builder().mode(mode).typeAction(Predicates.subclass(Future.class), CopyAction.ORIGINAL)
             .build().clone(new Object[] {pending});
         Assertions.assertSame(pending, shared[0]);
+    }
+
+    private static <T> T jdbcObject(Class<T> type) {
+        return type.cast(Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
+            throw new UnsupportedOperationException(method.getName());
+        }));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void databaseConnectionsFailByDefault(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        List<Object> objects = Arrays.asList(jdbcObject(Connection.class), jdbcObject(PreparedStatement.class),
+            jdbcObject(ResultSet.class), jdbcObject(PooledConnection.class));
+
+        for (Object object : objects) {
+            UncopyableObjectException error = Assertions.assertThrows(UncopyableObjectException.class,
+                () -> cloner.clone(new Object[] {object}), object.getClass().getName());
+            Assertions.assertSame(object.getClass(), error.getType());
+            Assertions.assertTrue(error.getMessage().contains("database connections"), error.getMessage());
+        }
+    }
+
+    @Test
+    void disconnectedRowSetIsCopied() throws SQLException {
+        CachedRowSet original = RowSetProvider.newFactory().createCachedRowSet();
+        original.setCommand("select 1");
+
+        CachedRowSet clone = Cloners.builder().build().clone(original);
+
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertEquals("select 1", clone.getCommand());
     }
 
     @Test
