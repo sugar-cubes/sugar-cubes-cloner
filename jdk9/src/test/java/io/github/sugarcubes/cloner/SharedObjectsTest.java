@@ -16,12 +16,18 @@
 package io.github.sugarcubes.cloner;
 
 import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.invoke.MutableCallSite;
 import java.lang.invoke.VarHandle;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.Field;
+import java.nio.file.FileSystems;
 import java.security.SecureRandom;
+import java.security.Security;
 import java.util.ListResourceBundle;
 import java.util.Random;
 import java.util.ResourceBundle;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 import org.junit.jupiter.api.Assertions;
@@ -131,6 +137,21 @@ class SharedObjectsTest {
         Object[] clone = Cloners.builder().mode(mode).build().clone(new Object[] {bundle});
 
         Assertions.assertSame(bundle, clone[0]);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void singletonsOfJvmAreShared(CloningMode mode) {
+        Object[] originals = {FileSystems.getDefault(), FileSystems.getDefault().provider(), String.class.getPackage(),
+            new MutableCallSite(MethodType.methodType(String.class)), ThreadLocalRandom.current(),
+            Security.getProvider("SUN"), SharedObjectsTest.class.getProtectionDomain(),
+            ManagementFactory.getMemoryMXBean()};
+
+        Object[] clones = Cloners.builder().mode(mode).build().clone(originals);
+
+        for (int k = 0; k < originals.length; k++) {
+            Assertions.assertSame(originals[k], clones[k], originals[k].getClass().getName());
+        }
     }
 
 }

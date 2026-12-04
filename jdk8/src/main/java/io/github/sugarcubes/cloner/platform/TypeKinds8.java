@@ -110,7 +110,12 @@ class TypeKinds8 implements TypeKinds {
         // thread safe; a copy would repeat the numbers of the original, e.g. the same keys and nonces of DRBG
         java.security.SecureRandom.class,
         // loaded once and cached by the JDK, the cache key holds a reference
-        java.util.ResourceBundle.class
+        java.util.ResourceBundle.class,
+        // singletons and registered objects of the JVM: a copy would be another file system, package, linked call
+        // site, provider or protection domain
+        java.nio.file.FileSystem.class, java.nio.file.spi.FileSystemProvider.class, Package.class,
+        java.lang.invoke.CallSite.class, java.util.concurrent.ThreadLocalRandom.class, java.security.Provider.class,
+        java.security.ProtectionDomain.class
     );
 
     /**
@@ -131,7 +136,11 @@ class TypeKinds8 implements TypeKinds {
      */
     private static final List<String> RUNTIME_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
         "java.lang.foreign.Arena", "java.lang.foreign.MemorySegment$Scope", "java.lang.foreign.Linker",
-        "java.lang.foreign.SymbolLookup"
+        "java.lang.foreign.SymbolLookup",
+        // a key, as a thread local: a copy would be another key, not bound where the original is
+        "java.lang.ScopedValue",
+        // the managed beans of the platform (MemoryMXBean, ...)
+        "java.lang.management.PlatformManagedObject"
     ));
 
     /**

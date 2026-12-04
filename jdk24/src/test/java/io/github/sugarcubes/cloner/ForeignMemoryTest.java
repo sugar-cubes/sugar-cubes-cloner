@@ -22,8 +22,11 @@ import java.lang.foreign.SymbolLookup;
 import java.lang.foreign.ValueLayout;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
 
 /**
  * Tests of the objects of the foreign function and memory API: native memory is owned by arenas, which are shared.
@@ -84,6 +87,12 @@ class ForeignMemoryTest {
 
         Assertions.assertSame(linker, clone[0]);
         Assertions.assertSame(lookup, clone[1]);
+    }
+
+    @Test
+    void scopedValuesAreShared() throws ClassNotFoundException {
+        // a preview API on JDK 24
+        Assertions.assertTrue(JdkPlatform.current().typeKinds().isRuntime(Class.forName("java.lang.ScopedValue")));
     }
 
 }
