@@ -19,7 +19,9 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.security.SecureRandom;
+import java.util.ListResourceBundle;
 import java.util.Random;
+import java.util.ResourceBundle;
 import java.util.logging.Logger;
 
 import org.junit.jupiter.api.Assertions;
@@ -107,6 +109,28 @@ class SharedObjectsTest {
         Object[] clone = cloner.clone(new Object[] {original});
 
         Assertions.assertNull(clone[0]);
+    }
+
+    /**
+     * A bundle loaded by {@link ResourceBundle#getBundle(String)}.
+     */
+    public static class Messages extends ListResourceBundle {
+
+        @Override
+        protected Object[][] getContents() {
+            return new Object[][] {{"greeting", "hello"}};
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void resourceBundlesAreShared(CloningMode mode) {
+        ResourceBundle bundle = ResourceBundle.getBundle(Messages.class.getName());
+
+        Object[] clone = Cloners.builder().mode(mode).build().clone(new Object[] {bundle});
+
+        Assertions.assertSame(bundle, clone[0]);
     }
 
 }

@@ -99,7 +99,7 @@ class TypeKinds8 implements TypeKinds {
     /**
      * Objects of the running JVM with all their subtypes, shared: class loaders, reflection objects, keys of
      * thread-local and class values. Their identity is what matters, a copy would be another object. Also generators
-     * of secure random numbers.
+     * of secure random numbers and resource bundles.
      */
     private static final List<Class<?>> RUNTIME_SUPER_TYPES = unmodifiableList(
         ClassLoader.class, Runtime.class,
@@ -108,7 +108,9 @@ class TypeKinds8 implements TypeKinds {
         java.lang.invoke.MethodHandles.Lookup.class,
         ThreadLocal.class, ClassValue.class,
         // thread safe; a copy would repeat the numbers of the original, e.g. the same keys and nonces of DRBG
-        java.security.SecureRandom.class
+        java.security.SecureRandom.class,
+        // loaded once and cached by the JDK, the cache key holds a reference
+        java.util.ResourceBundle.class
     );
 
     /**

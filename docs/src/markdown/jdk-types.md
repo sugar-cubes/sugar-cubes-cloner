@@ -19,6 +19,7 @@ Also shared, though they have state:
 - loggers of `java.util.logging`, `System.Logger`, SLF4J, Log4j, Commons Logging and JBoss Logging: a logger is a name
   in the configuration of the logging, a copy would not be configured;
 - `SecureRandom`: a copy would repeat the numbers of the original, e.g. the same keys and nonces; it is thread safe;
+- `ResourceBundle`: loaded once and cached by the JDK, e.g. the messages of a `CachedRowSet`;
 - the objects of the cloner itself: cloners, toolsets, copiers and policies, e.g. a cloner kept by a service of the
   graph.
 
