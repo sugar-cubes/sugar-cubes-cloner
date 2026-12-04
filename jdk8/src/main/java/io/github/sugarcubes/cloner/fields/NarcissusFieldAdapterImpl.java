@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.fields;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
@@ -30,9 +31,11 @@ import io.github.toolfactory.narcissus.Narcissus;
 public class NarcissusFieldAdapterImpl implements FieldAdapter {
 
     /**
-     * Factory of Narcissus adapters, supports every field.
+     * Factory of Narcissus adapters, supports every instance field. Static fields are not supported: Narcissus reads a
+     * field of the given object by JNI, it needs other calls for static fields.
      */
-    public static final FieldAdapterFactory FACTORY = field -> Optional.of(new NarcissusFieldAdapterImpl(field));
+    public static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
+        ? Optional.empty() : Optional.of(new NarcissusFieldAdapterImpl(field));
 
     private final Field field;
 

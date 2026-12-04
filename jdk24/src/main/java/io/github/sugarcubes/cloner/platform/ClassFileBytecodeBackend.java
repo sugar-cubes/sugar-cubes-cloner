@@ -258,8 +258,28 @@ public final class ClassFileBytecodeBackend implements BytecodeBackend {
         }
 
         @Override
+        public void dup() {
+            code.dup();
+        }
+
+        @Override
+        public void newArray(String componentType) {
+            code.anewarray(type(componentType));
+        }
+
+        @Override
+        public void storeArrayElement() {
+            code.aastore();
+        }
+
+        @Override
         public void returnVoid() {
             code.return_();
+        }
+
+        @Override
+        public void returnReference() {
+            code.areturn();
         }
 
         @Override

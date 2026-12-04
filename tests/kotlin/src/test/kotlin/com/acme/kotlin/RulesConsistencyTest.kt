@@ -76,12 +76,15 @@ class RulesConsistencyTest {
         assertTrue(constants.keys.containsAll(listOf(Settings::class.java, Empty::class.java,
             Config.Companion::class.java, Registry.Shared::class.java, Config::class.java)), constants.keys.toString())
 
+        // the tools decide by types: the instances of a type are shared, not the constants of an ordinary class
+        val byTypes = Cloners.builder().sharedConstants(false).build()
         for ((type, instance) in constants) {
-            val sharedAtRuntime = Cloners.clone(instance) === instance
+            val sharedAtRuntime = byTypes.clone(instance) === instance
             val skippedByTools = neverCopied(type).map { it.contains("singleton") }.orElse(false)
             assertEquals(sharedAtRuntime, skippedByTools, type.name)
         }
-        assertEquals(false, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
+        assertEquals(false, byTypes.clone(Config.DEFAULT) === Config.DEFAULT)
+        assertEquals(true, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
     }
 
     @Test

@@ -48,6 +48,9 @@ class Jdk8GenerationTest {
 
         Assertions.assertTrue(copier instanceof GeneratedFieldsCopier, copier.getClass().getName());
         Assertions.assertTrue(copier.getClass().getName().startsWith(Account.class.getName() + "$$Copier"));
+        // the generated class reads the private constant of its host
+        Assertions.assertArrayEquals(new Object[] {Account.defaultMemo()},
+            ((GeneratedFieldsCopier<Account>) copier).staticValues());
     }
 
     @ParameterizedTest
@@ -73,6 +76,7 @@ class Jdk8GenerationTest {
         Assertions.assertEquals(7, clone.getRank());
         Assertions.assertSame(clone.getParent(), clone.getLinked());
         Assertions.assertSame(clone, clone.getParent().getLinked());
+        Assertions.assertSame(Account.defaultMemo(), clone.getMemo());
         Assertions.assertEquals("owner1", clone.getParent().getName());
     }
 

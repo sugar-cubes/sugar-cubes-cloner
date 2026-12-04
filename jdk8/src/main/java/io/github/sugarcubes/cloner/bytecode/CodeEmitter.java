@@ -148,9 +148,31 @@ public interface CodeEmitter {
     void ifNull(CodeLabel label);
 
     /**
+     * Duplicates the value on the top of the stack.
+     */
+    void dup();
+
+    /**
+     * Creates an array of references of the length on the stack.
+     *
+     * @param componentType internal name of the type of the elements
+     */
+    void newArray(String componentType);
+
+    /**
+     * Stores a reference into an array: the stack holds the array, the index and the reference.
+     */
+    void storeArrayElement();
+
+    /**
      * Returns from a {@code void} method.
      */
     void returnVoid();
+
+    /**
+     * Returns the reference on the stack.
+     */
+    void returnReference();
 
     /**
      * Creates a label to be bound later.

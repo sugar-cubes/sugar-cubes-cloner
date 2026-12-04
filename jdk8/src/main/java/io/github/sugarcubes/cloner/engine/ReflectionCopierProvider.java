@@ -18,11 +18,13 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -43,6 +45,7 @@ import io.github.sugarcubes.cloner.TypeCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
+import io.github.sugarcubes.cloner.generation.GeneratedFieldsCopier;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.platform.TypeKinds;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
@@ -123,6 +126,21 @@ public class ReflectionCopierProvider implements CopierProvider {
     private final ModCounts modCounts;
 
     /**
+     * Types of the predefined copiers.
+     */
+    private final Set<Class<?>> customCopierTypes;
+
+    /**
+     * Constants of classes.
+     */
+    private final ClassConstants classConstants;
+
+    /**
+     * Whether clones share the constants of the classes of the copied objects.
+     */
+    private final boolean sharedConstants;
+
+    /**
      * Constructor.
      *
      * @param toolset reflection tool set
@@ -176,6 +194,29 @@ public class ReflectionCopierProvider implements CopierProvider {
     public ReflectionCopierProvider(Toolset toolset, CopyPolicy<Object> objectPolicy, CopyPolicy<Class<?>> typePolicy,
         CopyPolicy<Field> fieldPolicy, FieldValues fieldValues, Map<Class<?>, ObjectCopier<?>> copiers,
         Set<Class<?>> shallows, boolean generatedCopiers, boolean copyConstructors) {
+        this(toolset, objectPolicy, typePolicy, fieldPolicy, fieldValues, copiers, shallows, generatedCopiers,
+            copyConstructors, true);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param toolset low-level tools
+     * @param objectPolicy object policy
+     * @param typePolicy type policy
+     * @param fieldPolicy field policy
+     * @param fieldValues values of fields, which have priority over the field policy
+     * @param copiers predefined copiers
+     * @param shallows shallow-mode types
+     * @param generatedCopiers whether copiers by fields are generated
+     * @param copyConstructors whether copy constructors added by the build tools are used
+     * @param sharedConstants whether clones share the constants of the classes of the copied objects, see
+     *     {@link #constantsOf(Class)}
+     */
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public ReflectionCopierProvider(Toolset toolset, CopyPolicy<Object> objectPolicy, CopyPolicy<Class<?>> typePolicy,
+        CopyPolicy<Field> fieldPolicy, FieldValues fieldValues, Map<Class<?>, ObjectCopier<?>> copiers,
+        Set<Class<?>> shallows, boolean generatedCopiers, boolean copyConstructors, boolean sharedConstants) {
         this.fieldValues = fieldValues;
         this.copyConstructors = copyConstructors;
         this.toolset = toolset;
@@ -183,9 +224,83 @@ public class ReflectionCopierProvider implements CopierProvider {
         this.typePolicy = typePolicy;
         this.fieldPolicy = fieldPolicy;
         this.copiers.putAll(copiers);
+        this.customCopierTypes = new HashSet<>(copiers.keySet());
+        this.sharedConstants = sharedConstants;
         this.shallows = shallows;
         this.generator = generatedCopiers ? CopierGenerator.instance() : Optional.empty();
         this.modCounts = new ModCounts(toolset.getFieldAdapterFactory());
+        this.classConstants = new ClassConstants(toolset.getFieldAdapterFactory(), this::generatedStaticValues,
+            value -> !isConstant(value));
+    }
+
+    /**
+     * Returns the constants of the type which clones share, if enabled: the values of the {@code static final}
+     * reference fields of the class and its superclasses (not of the JDK), except values shared anyway (immutable
+     * values, enums, empty arrays, ...), values copied as the configuration says (an action of the type or of the
+     * object, a copier of the type) and collections which may change, see {@link ClassConstants}.
+     *
+     * @param type type of an object being copied
+     * @return constants
+     */
+    @Override
+    public Object[] constantsOf(Class<?> type) {
+        return sharedConstants ? classConstants.of(type) : ClassConstants.NONE;
+    }
+
+    /**
+     * Returns the constants of a class named by the configuration, also of a class of the JDK, whether or not the
+     * constants of the copied classes are shared.
+     *
+     * @param type class
+     * @return constants
+     */
+    public Object[] constantsOfNamed(Class<?> type) {
+        return classConstants.ofNamed(type);
+    }
+
+    /**
+     * Reads a static field by the field adapters of the toolset.
+     *
+     * @param field static field
+     * @return value, may be {@code null}
+     * @throws ClonerException if the toolset cannot read the field
+     */
+    public Object staticValue(Field field) {
+        String message = "Cannot read field %s: open its package to the cloner with --add-opens JVM option or use a "
+            + "toolset with Unsafe field access, which reads static fields.";
+        FieldAdapter adapter = toolset.getFieldAdapterFactory().newAdapter(field)
+            .orElseThrow(() -> new ClonerException(String.format(message, field)));
+        return ClonerExceptionUtils.replaceException(() -> adapter.getObject(null));
+    }
+
+    /**
+     * Tells whether a value of a static final field is a constant: it is not shared anyway and its copying is not
+     * configured.
+     */
+    private boolean isConstant(Object value) {
+        Class<?> type = value.getClass();
+        if (type.isArray() ? Array.getLength(value) == 0 : sharesInstances(type)) {
+            return false;
+        }
+        return typePolicy.getAction(type) == CopyAction.DEFAULT && !customCopierTypes.contains(type)
+            && (objectPolicy == null || objectPolicy.getAction(value) == CopyAction.DEFAULT);
+    }
+
+    /**
+     * Values of the static fields of the class read by its generated copier, if the class has one.
+     */
+    private Optional<Object[]> generatedStaticValues(Class<?> type) {
+        TwoPhaseObjectCopier<?> copier = fieldsCopiers.get(key(type, false));
+        if (copier == null) {
+            copier = fieldsCopiers.get(key(type, true));
+        }
+        return copier instanceof GeneratedFieldsCopier
+            ? Optional.of(((GeneratedFieldsCopier<?>) copier).staticValues()) : Optional.empty();
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Map.Entry<Class<?>, Boolean> key(Class<?> type, boolean shallow) {
+        return (Map.Entry) Collections.singletonMap(type, shallow).entrySet().iterator().next();
     }
 
     @Override
@@ -493,7 +608,7 @@ public class ReflectionCopierProvider implements CopierProvider {
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private TwoPhaseObjectCopier<?> findFieldsCopier(Class<?> type, boolean shallow) {
-        Map.Entry<Class<?>, Boolean> key = (Map.Entry) Collections.singletonMap(type, shallow).entrySet().iterator().next();
+        Map.Entry<Class<?>, Boolean> key = key(type, shallow);
         TwoPhaseObjectCopier<?> copier = fieldsCopiers.get(key);
         if (copier == null) {
             Class<?> superType = type.getSuperclass();

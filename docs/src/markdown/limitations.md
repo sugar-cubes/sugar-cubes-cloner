@@ -49,8 +49,10 @@ The cloner decides by types. Objects which look like plain data are copied field
 - **Native resources kept as numbers.** An object of a native library which keeps a pointer or a handle in a `long`
   field is copied with the number: the copy and the original share the resource, and closing both may free it twice
   and crash the JVM. Share such a type with `CopyAction.ORIGINAL` or give it a [copier](configuration.md#custom-copiers).
-- **Canonical instances of your classes.** A singleton kept by `readResolve()` or a constant compared by `==` gets a
-  second instance in the clone. Share it with `typeAction(..., CopyAction.ORIGINAL)` or `objectAction()`.
+- **Canonical instances of your classes.** A singleton kept by `readResolve()` gets a second instance in the clone.
+  [Constants of classes](configuration.md#constants-of-classes) are shared from the first object of their class on;
+  a constant met before it, or of a class whose objects are not copied, is copied unless the class is named by
+  `constants()`. Share others with `singleton()` or `typeAction(..., CopyAction.ORIGINAL)`.
 - **Identity.** Every copy is a new object: `System.identityHashCode()` differs, keys of an `IdentityHashMap` are
   copies, and the clone is not registered where the original is (listeners added to a global registry, caches keyed by
   the original object).

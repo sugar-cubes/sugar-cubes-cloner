@@ -1,0 +1,284 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.sugarcubes.cloner;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/**
+ * Tests of the constants of classes, which clones share.
+ *
+ * @author Maxim Butov
+ */
+public class SharedConstantsTest {
+
+    static class Options {
+
+        int retries;
+
+    }
+
+    static class Base {
+
+        static final Options BASE_DEFAULTS = new Options();
+
+        Options base = BASE_DEFAULTS;
+
+    }
+
+    static class Settings extends Base {
+
+        static final Options DEFAULTS = new Options();
+
+        static final Settings EMPTY = new Settings();
+
+        static final Object[] TABLE = {new Options(), List.of(new Options())};
+
+        static final List<Options> PRESETS = List.of(new Options(), new Options());
+
+        static final Map<String, Options> CACHE = new HashMap<>(Collections.singletonMap("a", new Options()));
+
+        static final List<Options> VIEW = Collections.unmodifiableList(new ArrayList<>(List.of(new Options())));
+
+        Options options = DEFAULTS;
+
+        Object any;
+
+        Settings() {
+        }
+
+        Settings(Object any) {
+            this.any = any;
+        }
+
+    }
+
+    static final class Holder {
+
+        static final Options SHARED = new Options();
+
+        private static final Options HIDDEN = new Options();
+
+        static Options mutable = new Options();
+
+        Options field;
+
+        static Options hidden() {
+            return HIDDEN;
+        }
+
+    }
+
+    private static Cloner cloner(CloningMode mode) {
+        return Cloners.builder().mode(mode).build();
+    }
+
+    private static Object cloneAny(Cloner cloner, Object any) {
+        return cloner.clone(new Settings(any)).any;
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantsOfTheClassAndSuperclassesAreShared(CloningMode mode) {
+        Settings clone = cloner(mode).clone(new Settings());
+
+        Assertions.assertSame(Settings.DEFAULTS, clone.options);
+        Assertions.assertSame(Base.BASE_DEFAULTS, clone.base);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void otherValuesAreCopied(CloningMode mode) {
+        Settings original = new Settings(new Options());
+        original.options = new Options();
+
+        Settings clone = cloner(mode).clone(original);
+
+        Assertions.assertNotSame(original.options, clone.options);
+        Assertions.assertNotSame(original.any, clone.any);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantOfTheClassItselfIsShared(CloningMode mode) {
+        Assertions.assertSame(Settings.EMPTY, cloner(mode).clone(Settings.EMPTY));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void tablesOfConstantsAreShared(CloningMode mode) {
+        Cloner cloner = cloner(mode);
+
+        Assertions.assertSame(Settings.TABLE, cloneAny(cloner, Settings.TABLE));
+        Assertions.assertSame(Settings.TABLE[0], cloneAny(cloner, Settings.TABLE[0]));
+        Assertions.assertSame(Settings.TABLE[1], cloneAny(cloner, Settings.TABLE[1]));
+        Assertions.assertSame(((List<?>) Settings.TABLE[1]).get(0), cloneAny(cloner, ((List<?>) Settings.TABLE[1]).get(0)));
+        Assertions.assertSame(Settings.PRESETS, cloneAny(cloner, Settings.PRESETS));
+        Assertions.assertSame(Settings.PRESETS.get(1), cloneAny(cloner, Settings.PRESETS.get(1)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void collectionsWhichMayChangeAreCopied(CloningMode mode) {
+        Cloner cloner = cloner(mode);
+
+        Assertions.assertNotSame(Settings.CACHE, cloneAny(cloner, Settings.CACHE));
+        Assertions.assertNotSame(Settings.CACHE.get("a"), cloneAny(cloner, Settings.CACHE.get("a")));
+        // a view is a constant, the elements of the list behind it are not
+        Assertions.assertSame(Settings.VIEW, cloneAny(cloner, Settings.VIEW));
+        Assertions.assertNotSame(Settings.VIEW.get(0), cloneAny(cloner, Settings.VIEW.get(0)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantsAreSharedEverywhereAfterTheirClass(CloningMode mode) {
+        Holder holder = new Holder();
+        holder.field = Settings.DEFAULTS;
+
+        Object[] clones = cloner(mode).clone(new Object[] {new Settings(), Settings.DEFAULTS, holder});
+
+        Assertions.assertSame(Settings.DEFAULTS, clones[1]);
+        Assertions.assertSame(Settings.DEFAULTS, ((Holder) clones[2]).field);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void constantMetBeforeItsClassIsCopied(CloningMode mode) {
+        Object[] clones = cloner(mode).clone(new Object[] {Settings.DEFAULTS, new Settings()});
+
+        Assertions.assertNotSame(Settings.DEFAULTS, clones[0]);
+        // one original, one clone
+        Assertions.assertSame(clones[0], ((Settings) clones[1]).options);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void sharingIsDisabled(CloningMode mode) {
+        Settings clone = Cloners.builder().mode(mode).sharedConstants(false).build().clone(new Settings());
+
+        Assertions.assertNotSame(Settings.DEFAULTS, clone.options);
+        Assertions.assertNotSame(Base.BASE_DEFAULTS, clone.base);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void configurationOfTheTypeWins(CloningMode mode) {
+        Settings clone = Cloners.builder().mode(mode).typeAction(Options.class, CopyAction.CLEAR).build()
+            .clone(new Settings());
+
+        Assertions.assertNull(clone.options);
+        Assertions.assertNull(clone.base);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void configurationOfTheObjectWins(CloningMode mode) {
+        Settings clone = Cloners.builder().mode(mode).objectAction(Settings.DEFAULTS, CopyAction.CLEAR).build()
+            .clone(new Settings());
+
+        Assertions.assertNull(clone.options);
+        Assertions.assertSame(Base.BASE_DEFAULTS, clone.base);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void predefinedCloneWins(CloningMode mode) {
+        Options prepared = new Options();
+
+        Settings clone = Cloners.builder().mode(mode).clone(Settings.DEFAULTS, prepared).build().clone(new Settings());
+
+        Assertions.assertSame(prepared, clone.options);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void copierOfTheTypeWins(CloningMode mode) {
+        Options replacement = new Options();
+        Cloner cloner = Cloners.builder().mode(mode)
+            .copier(Options.class, (original, context) -> context.register(replacement))
+            .build();
+
+        Assertions.assertSame(replacement, cloner.clone(new Settings()).options);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantsOfNamedClassesAreShared(CloningMode mode) {
+        Holder holder = new Holder();
+        holder.field = Holder.hidden();
+        Cloner cloner = Cloners.builder().mode(mode).constants(Holder.class).build();
+
+        Holder clone = cloner.clone(holder);
+
+        Assertions.assertSame(Holder.hidden(), clone.field);
+        Assertions.assertSame(Holder.SHARED, cloneAny(cloner, Holder.SHARED));
+        // a static field which is not final is no constant
+        Assertions.assertNotSame(Holder.mutable, cloneAny(cloner, Holder.mutable));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void valuesOfNamedStaticFieldsAreShared(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode)
+            .singleton(Holder.class, "HIDDEN")
+            .singleton(Holder.class, "mutable")
+            .build();
+
+        Assertions.assertSame(Holder.hidden(), cloneAny(cloner, Holder.hidden()));
+        Assertions.assertSame(Holder.mutable, cloneAny(cloner, Holder.mutable));
+        Assertions.assertNotSame(Holder.SHARED, cloneAny(cloner, Holder.SHARED));
+    }
+
+    @Test
+    void namedStaticFieldMustExistAndBeStatic() {
+        Assertions.assertThrows(ClonerException.class, () -> Cloners.builder().singleton(Holder.class, "missing"));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Cloners.builder().singleton(Holder.class, "field"));
+    }
+
+    @Test
+    void namedStaticFieldMustNotBeNull() {
+        Options saved = Holder.mutable;
+        Holder.mutable = null;
+        try {
+            ReflectionClonerBuilder builder = Cloners.builder().singleton(Holder.class, "mutable");
+            Assertions.assertThrows(IllegalArgumentException.class, builder::build);
+        }
+        finally {
+            Holder.mutable = saved;
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = FieldAccess.class, names = {"UNSAFE", "REFLECTION"})
+    void toolsetsReadStaticFields(FieldAccess access) throws Exception {
+        Field field = Holder.class.getDeclaredField("HIDDEN");
+        Toolset toolset = Toolsets.builder().fieldAccess(access).build();
+
+        Object value = toolset.getFieldAdapterFactory().newAdapter(field).orElseThrow(AssertionError::new).getObject(null);
+
+        Assertions.assertSame(Holder.hidden(), value);
+    }
+
+}

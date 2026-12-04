@@ -27,7 +27,8 @@ import java.util.Optional;
 public interface FieldAdapterFactory {
 
     /**
-     * Creates an adapter which reads and writes the field.
+     * Creates an adapter which reads and writes the field. An adapter of a static field ignores the target; a factory
+     * which does not support static fields returns empty for them.
      *
      * @param field field
      * @return adapter, or empty if this factory cannot access the field (e.g. its package is not opened)

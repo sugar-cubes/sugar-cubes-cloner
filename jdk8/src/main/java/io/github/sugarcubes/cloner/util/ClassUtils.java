@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.util;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 
@@ -26,6 +27,11 @@ import static io.github.sugarcubes.cloner.util.ClonerExceptionUtils.replaceExcep
  * @author Maxim Butov
  */
 public class ClassUtils {
+
+    /**
+     * The platform class loader (JDK 9+) or the extension class loader (JDK 8).
+     */
+    private static final ClassLoader PLATFORM_LOADER = ClassLoader.getSystemClassLoader().getParent();
 
     /**
      * Checks the availability of the class in current class loader.
@@ -53,6 +59,31 @@ public class ClassUtils {
      */
     public static boolean isAllocatable(Class<?> type) {
         return !type.isArray() && !type.isPrimitive() && !Modifier.isAbstract(type.getModifiers());
+    }
+
+    /**
+     * Checks whether the field is a {@code static final} reference field and not synthetic: a field whose value may
+     * be a constant of its class.
+     *
+     * @param field field
+     * @return {@code true} if the field is a static final reference field
+     */
+    public static boolean isStaticReference(Field field) {
+        int modifiers = field.getModifiers();
+        return Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers) && !field.isSynthetic()
+            && !field.getType().isPrimitive();
+    }
+
+    /**
+     * Checks whether the class belongs to the JDK: it is loaded by the bootstrap class loader or by the platform
+     * (JDK 9+) or extension (JDK 8) class loader.
+     *
+     * @param type class
+     * @return {@code true} for a class of the JDK
+     */
+    public static boolean isJdkClass(Class<?> type) {
+        ClassLoader loader = type.getClassLoader();
+        return loader == null || loader == PLATFORM_LOADER;
     }
 
     /**

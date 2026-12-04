@@ -115,6 +115,9 @@ class ClassFileBackendTest {
             Assertions.assertEquals(3.5, clone.getPrice(), backend.toString());
             Assertions.assertEquals(List.of("tag3"), clone.getTags(), backend.toString());
             Assertions.assertNotSame(original.getTags(), clone.getTags(), backend.toString());
+            // static final reference fields, the primitive one is not read
+            Assertions.assertArrayEquals(new Object[] {Item.KIND, Item.notes()},
+                ((GeneratedFieldsCopier<Item>) copier).staticValues(), backend.toString());
         }
     }
 

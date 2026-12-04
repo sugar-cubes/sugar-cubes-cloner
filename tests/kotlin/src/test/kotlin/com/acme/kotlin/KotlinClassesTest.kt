@@ -149,12 +149,20 @@ class KotlinClassesTest {
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("cloners")
-    fun constantsOfOrdinaryClassesAreCopied(name: String, cloner: Cloner) {
+    fun constantsOfOrdinaryClassesAreShared(name: String, cloner: Cloner) {
         val original = Usage()
 
         val clone = cloner.clone(original)
 
-        // Config is an ordinary class with a default instance in its companion, not a singleton
+        // Config is an ordinary class with a default instance in its companion, kept in a static final field of
+        // Config: a constant of the class
+        assertSame(Config.DEFAULT, clone.config)
+    }
+
+    @org.junit.jupiter.api.Test
+    fun constantsOfOrdinaryClassesAreCopiedIfNotShared() {
+        val clone = Cloners.builder().sharedConstants(false).build().clone(Usage())
+
         assertNotSame(Config.DEFAULT, clone.config)
         assertEquals("default", clone.config.name)
     }

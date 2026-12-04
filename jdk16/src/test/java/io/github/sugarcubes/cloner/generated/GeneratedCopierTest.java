@@ -36,6 +36,7 @@ import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.FieldsCopier;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
 import io.github.sugarcubes.cloner.generated.model.Chain;
+import io.github.sugarcubes.cloner.generated.model.Defaults;
 import io.github.sugarcubes.cloner.generated.model.Node;
 import io.github.sugarcubes.cloner.generated.model.Sample;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
@@ -72,6 +73,26 @@ class GeneratedCopierTest {
             .filter(field -> field.getName().startsWith("$setter"))
             .count());
         Assertions.assertInstanceOf(FieldsCopier.class, copierOf(new Sample(1, null), false));
+    }
+
+    @Test
+    void generatedCopiersReadStaticValues() {
+        GeneratedFieldsCopier<?> copier = (GeneratedFieldsCopier<?>) copierOf(new Defaults(), true);
+
+        // static final reference fields, also private ones; the field which is not final is not read
+        Assertions.assertArrayEquals(new Object[] {Defaults.NAME, Defaults.defaultText()}, copier.staticValues());
+        Assertions.assertEquals(0, ((GeneratedFieldsCopier<?>) copierOf(new Sample(1, null), true)).staticValues().length);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void generatedCopiersShareConstants(CloningMode mode) {
+        Defaults original = new Defaults();
+
+        Defaults clone = generating().mode(mode).build().clone(original);
+
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertSame(Defaults.defaultText(), clone.getText());
     }
 
     @Test

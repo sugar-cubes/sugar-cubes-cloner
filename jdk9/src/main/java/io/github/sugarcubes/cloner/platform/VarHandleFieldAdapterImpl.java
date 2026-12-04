@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.platform;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
@@ -33,9 +34,10 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 class VarHandleFieldAdapterImpl implements FieldAdapter {
 
     /**
-     * Factory of the adapters.
+     * Factory of the adapters of instance fields: the var handle of a static field takes no target.
      */
-    public static final FieldAdapterFactory FACTORY = field -> Optional.of(new VarHandleFieldAdapterImpl(field));
+    public static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
+        ? Optional.empty() : Optional.of(new VarHandleFieldAdapterImpl(field));
 
     private static final MethodHandles.Lookup LOOKUP = TrustedLookup.byReflection();
 

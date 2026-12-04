@@ -34,6 +34,11 @@ import io.github.sugarcubes.cloner.spi.InstanceAllocator;
  */
 public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
 
+    /**
+     * Values of a class without static final reference fields.
+     */
+    private static final Object[] NO_STATIC_VALUES = new Object[0];
+
     private final InstanceAllocator<T> allocator;
 
     private final TwoPhaseObjectCopier<? super T> parent;
@@ -66,6 +71,16 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      */
     void keep(Object constructor) {
         this.constructor = constructor;
+    }
+
+    /**
+     * Returns the values of the {@code static final} reference fields declared by the type (not by its super types),
+     * except synthetic ones: generated for a type which has such fields, read directly, without reflection.
+     *
+     * @return new array of the values in the order of the declared fields
+     */
+    public Object[] staticValues() {
+        return NO_STATIC_VALUES;
     }
 
     @Override

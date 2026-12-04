@@ -36,6 +36,17 @@ public interface CopierProvider {
     <T> ObjectCopier<T> getCopier(T original);
 
     /**
+     * Returns the constants of the type which clones share: a copy context registers them as singletons before it
+     * copies the first object of the type.
+     *
+     * @param type type of an object being copied
+     * @return constants, empty array if none
+     */
+    default Object[] constantsOf(Class<?> type) {
+        return ClassConstants.NONE;
+    }
+
+    /**
      * Returns the adapter of a field, for the holes left by copy constructors.
      *
      * @param declaringClass class declaring the field

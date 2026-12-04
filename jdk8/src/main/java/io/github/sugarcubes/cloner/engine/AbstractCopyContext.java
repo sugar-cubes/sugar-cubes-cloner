@@ -18,7 +18,9 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -64,9 +66,19 @@ public abstract class AbstractCopyContext implements CopyContext {
     private final Function<Object, CloneSlot> slotFactory = this::newSlot;
 
     /**
+     * Creates the completed slot of a singleton.
+     */
+    private static final Function<Object, CloneSlot> SINGLETON = original -> new SingleThreadCloneSlot(original, original);
+
+    /**
      * Tasks invoked when the whole graph is copied, created on the first task.
      */
     private List<Callable<?>> afterCopy;
+
+    /**
+     * Types whose constants are registered as singletons.
+     */
+    private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
 
     /**
      * Creates context with specified copier provider, clones map and predefined cloned objects.
@@ -158,6 +170,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (copier == ObjectCopier.NULL) {
             return null;
         }
+        registerConstants(original.getClass());
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
@@ -243,6 +256,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      */
     @SuppressWarnings("unchecked")
     protected <T> T doClone(T original, ObjectCopier<T> copier) throws Exception {
+        registerConstants(original.getClass());
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
@@ -260,6 +274,23 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Creates the clone in the current thread, which has started the slot.
      */
+    /**
+     * Registers the constants of the type as singletons before the first object of the type is copied, unless they
+     * are copied already: a constant met before is a copy, and stays the clone of the original. Registered once per
+     * type and context; concurrent registrations of the same type register the same singletons.
+     *
+     * @param type type of an object being copied
+     */
+    private void registerConstants(Class<?> type) {
+        Object[] constants = copierProvider.constantsOf(type);
+        if (constants.length != 0 && !typesWithConstants.contains(type)) {
+            for (Object constant : constants) {
+                clones.getOrCreate(constant, SINGLETON);
+            }
+            typesWithConstants.add(type);
+        }
+    }
+
     private <T> T create(T original, ObjectCopier<T> copier, CloneSlot slot) throws Exception {
         try {
             if (copier instanceof ConstructorCopier) {

@@ -38,6 +38,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClassUtils;
 
 /**
  * Copier class of a type, a subclass of {@link GeneratedFieldsCopier}: the same copying as
@@ -95,6 +96,11 @@ final class CopierTemplate {
     private final List<FieldPlan> holes = new ArrayList<>();
 
     /**
+     * Static final reference fields declared by the type, read by {@code staticValues}.
+     */
+    private final List<Field> staticFields = new ArrayList<>();
+
+    /**
      * Setters of final fields: method handles in static final fields, read from the class data.
      */
     private final List<Setter> setters = new ArrayList<>();
@@ -139,6 +145,11 @@ final class CopierTemplate {
                 holes.add(plan);
             }
             fields.add(plan);
+        }
+        for (Field field : type.getDeclaredFields()) {
+            if (ClassUtils.isStaticReference(field)) {
+                staticFields.add(field);
+            }
         }
     }
 
@@ -275,15 +286,35 @@ final class CopierTemplate {
             new MethodSpec(Modifier.PROTECTED, "copyFields", copyFields, this::copyFields),
             new MethodSpec(Modifier.PROTECTED, "setField", setField, this::setField)
         ));
-        List<FieldSpec> staticFields = new ArrayList<>();
+        if (!staticFields.isEmpty()) {
+            methods.add(new MethodSpec(Modifier.PUBLIC, "staticValues", Descriptors.method(Object[].class),
+                this::staticValues));
+        }
+        List<FieldSpec> setterFields = new ArrayList<>();
         for (int i = 0; i < setters.size(); i++) {
-            staticFields.add(new FieldSpec(Modifier.PRIVATE | Modifier.STATIC | Modifier.FINAL | SYNTHETIC, SETTER + i,
+            setterFields.add(new FieldSpec(Modifier.PRIVATE | Modifier.STATIC | Modifier.FINAL | SYNTHETIC, SETTER + i,
                 METHOD_HANDLE_DESCRIPTOR));
         }
         if (!setters.isEmpty()) {
             methods.add(new MethodSpec(Modifier.STATIC, "<clinit>", "()V", this::staticInitializer));
         }
-        return backend.write(version, className(), SUPER, staticFields, methods);
+        return backend.write(version, className(), SUPER, setterFields, methods);
+    }
+
+    /**
+     * {@code return new Object[] {Type.FIELD0, Type.FIELD1, ...}}.
+     */
+    private void staticValues(CodeEmitter code) {
+        code.pushInt(staticFields.size());
+        code.newArray("java/lang/Object");
+        for (int i = 0; i < staticFields.size(); i++) {
+            Field field = staticFields.get(i);
+            code.dup();
+            code.pushInt(i);
+            code.getStatic(owner, field.getName(), Descriptors.descriptor(field.getType()));
+            code.storeArrayElement();
+        }
+        code.returnReference();
     }
 
     /**

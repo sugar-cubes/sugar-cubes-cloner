@@ -311,8 +311,28 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
         }
 
         @Override
+        public void dup() {
+            visitor.visitInsn(Opcodes.DUP);
+        }
+
+        @Override
+        public void newArray(String componentType) {
+            visitor.visitTypeInsn(Opcodes.ANEWARRAY, componentType);
+        }
+
+        @Override
+        public void storeArrayElement() {
+            visitor.visitInsn(Opcodes.AASTORE);
+        }
+
+        @Override
         public void returnVoid() {
             visitor.visitInsn(Opcodes.RETURN);
+        }
+
+        @Override
+        public void returnReference() {
+            visitor.visitInsn(Opcodes.ARETURN);
         }
 
         @Override

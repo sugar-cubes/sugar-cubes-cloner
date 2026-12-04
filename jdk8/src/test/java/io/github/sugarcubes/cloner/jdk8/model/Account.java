@@ -20,6 +20,10 @@ import java.util.List;
 
 public class Account extends Party {
 
+    private static final StringBuilder DEFAULT_MEMO = new StringBuilder("memo");
+
+    private StringBuilder memo = DEFAULT_MEMO;
+
     private final long number;
 
     private double balance;
@@ -62,6 +66,14 @@ public class Account extends Party {
 
     public List<String> getHistory() {
         return history;
+    }
+
+    public static StringBuilder defaultMemo() {
+        return DEFAULT_MEMO;
+    }
+
+    public StringBuilder getMemo() {
+        return memo;
     }
 
     public Account getLinked() {

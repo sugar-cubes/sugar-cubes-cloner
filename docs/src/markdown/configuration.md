@@ -80,6 +80,54 @@ Cloner cloner = Cloners.builder()
 Object actions and object policies are asked for every copied object, which slows cloning down; prefer type and field
 actions. `singleton()` and `clone()` cost nothing per object.
 
+## Constants of classes
+
+A class often keeps the default value of a field in a constant and compares the field with it by identity:
+
+```java
+class Report {
+    static final Format DEFAULT_FORMAT = new Format();
+    Format format = DEFAULT_FORMAT;
+
+    boolean customized() {
+        return format != DEFAULT_FORMAT;
+    }
+}
+```
+
+A copy of the constant would make the clone `customized()`. So the constants of a class are shared: before the first
+`Report` is copied, the values of the `static final` reference fields of `Report` and its superclasses become
+singletons, and every reference to them in the graph, not only from `Report`, references the original. Arrays and the
+immutable collections of the JDK (`List.of()`, `Set.of()`, `Map.of()`) are constants together with their elements, a
+table of constants:
+
+```java
+private static final Object[] PRESETS = {List.of(1), Set.of(1, 2)};   // obj == PRESETS[0] holds in the clone
+```
+
+Not constants: values shared anyway (immutable values, enums, empty arrays, loggers, ...), values whose copying is
+configured (an action of the type or of the object, a copier of the type, `clone()`), collections and maps which may
+change (caches, registries; an unmodifiable view is a constant, its elements are not), classes of the JDK, static
+fields which are not final.
+
+A constant met before the first object of its class is copied, and so are the references to it later in the same
+call: the graph keeps one clone per original. Name the class to share its constants from the start, also of a class
+whose objects are never copied, e.g. a holder of constants:
+
+```java
+Cloner cloner = Cloners.builder()
+    // the constants of the classes, read when the cloner is built
+    .constants(Defaults.class, Presets.class)
+    // the value of one static field, e.g. a private constant of a library class
+    .singleton(LibraryType.class, "DEFAULT")
+    // constants are copied as other values
+    .sharedConstants(false)
+    .build();
+```
+
+A generated copier reads the constants of its class directly; otherwise the toolset reads them (`Unsafe`, or the
+reflection if the package is open to the cloner), a field it cannot read is skipped.
+
 ## Policies
 
 Actions are shortcuts for policies: functions from a type, a field or an object to an action. A policy decides

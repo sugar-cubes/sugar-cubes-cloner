@@ -20,6 +20,12 @@ import java.util.List;
 
 public class Item {
 
+    public static final String KIND = "item";
+
+    private static final StringBuilder NOTES = new StringBuilder("notes");
+
+    private static final int LIMIT = 10;
+
     private final long id;
 
     private String name;
@@ -38,6 +44,10 @@ public class Item {
         this.price = price;
         this.owner = owner;
         tags.add("tag" + id);
+    }
+
+    public static StringBuilder notes() {
+        return NOTES;
     }
 
     public long getId() {

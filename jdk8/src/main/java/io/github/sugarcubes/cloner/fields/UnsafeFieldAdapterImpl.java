@@ -19,6 +19,7 @@ import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
@@ -43,7 +44,9 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter {
     public static FieldAdapterFactory factory(UnsafeBridge unsafe) {
         return field -> {
             try {
-                return Optional.of(new UnsafeFieldAdapterImpl(unsafe, field));
+                return Optional.of(Modifier.isStatic(field.getModifiers())
+                    ? new UnsafeStaticFieldAdapterImpl(unsafe, field)
+                    : new UnsafeFieldAdapterImpl(unsafe, field));
             }
             catch (UnsupportedOperationException e) {
                 // sun.misc.Unsafe refuses fields of records and hidden classes

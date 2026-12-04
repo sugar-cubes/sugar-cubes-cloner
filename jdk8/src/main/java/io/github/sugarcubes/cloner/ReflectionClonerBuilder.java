@@ -147,6 +147,21 @@ public final class ReflectionClonerBuilder {
     private boolean copyConstructors = true;
 
     /**
+     * Whether clones share the constants of the classes of the copied objects.
+     */
+    private boolean sharedConstants = true;
+
+    /**
+     * Classes whose constants clones share.
+     */
+    private final List<Class<?>> constantClasses = new ArrayList<>();
+
+    /**
+     * Static fields whose values clones share.
+     */
+    private final List<Field> singletonFields = new ArrayList<>();
+
+    /**
      * Creates a builder.
      */
     public ReflectionClonerBuilder() {
@@ -448,6 +463,63 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
+     * Registers the value of a static field as a singleton, e.g. a private constant of a library class: clones
+     * reference the value, not a copy. The field is read by the toolset when the cloner is built, so a field which
+     * is not final gives its value at that moment.
+     *
+     * @param type class declaring the field
+     * @param staticField name of the static field
+     * @return same builder instance
+     * @throws ClonerException if the class has no such field
+     */
+    public ReflectionClonerBuilder singleton(Class<?> type, String staticField) {
+        Checks.argNotNull(type, "Type");
+        Checks.argNotNull(staticField, "Field name");
+        Field field = ClonerExceptionUtils.replaceException(() -> type.getDeclaredField(staticField));
+        Checks.illegalArg(!Modifier.isStatic(field.getModifiers()), "Field %s is not static.", field);
+        singletonFields.add(field);
+        return this;
+    }
+
+    /**
+     * Registers the constants of the classes as singletons, e.g. of a class which only holds constants, whose
+     * instances are never copied. The constants of a class are the values of its {@code static final} reference
+     * fields and of its superclasses, chosen as in {@link #sharedConstants(boolean)}; for a class of the JDK, of the
+     * class itself. They are read when the cloner is built.
+     *
+     * @param types classes
+     * @return same builder instance
+     */
+    public ReflectionClonerBuilder constants(Class<?>... types) {
+        for (Class<?> type : types) {
+            Checks.argNotNull(type, "Type");
+            constantClasses.add(type);
+        }
+        return this;
+    }
+
+    /**
+     * Enables or disables sharing the constants of classes (enabled by default). A class often keeps the default value
+     * of a field in a {@code static final} field and compares the field with it by identity. Before the first object
+     * of a class is copied in a call of the cloner, the constants of the class and its superclasses become
+     * singletons: every reference to them in the graph references the original. A constant met before the first
+     * object of its class is copied as usual, and so are references to it later.
+     *
+     * <p>The constants are the values of the {@code static final} reference fields, except values shared anyway
+     * (immutable values, enums, empty arrays, loggers, ...), values whose copying is configured (an action of the type
+     * or of the object, a copier of the type, a predefined clone) and collections which may change; the elements of
+     * arrays and of the immutable collections of the JDK ({@code List.of()}, ...) are constants too. Classes of the JDK
+     * are skipped, see {@link #constants(Class[])}.</p>
+     *
+     * @param enabled whether clones share the constants of classes
+     * @return same builder instance
+     */
+    public ReflectionClonerBuilder sharedConstants(boolean enabled) {
+        this.sharedConstants = enabled;
+        return this;
+    }
+
+    /**
      * Enables or disables generated copiers. A class copied by its fields gets a generated copier when it is copied
      * for the first time: a class with the private access of the copied class, which reads all fields and writes
      * non-final ones directly, bypassing the field access of the toolset; final fields are written by the toolset.
@@ -473,6 +545,26 @@ public final class ReflectionClonerBuilder {
     public ReflectionClonerBuilder copyConstructors(boolean enabled) {
         this.copyConstructors = enabled;
         return this;
+    }
+
+    /**
+     * Predefined clones with the singletons read from static fields and the constants of the named classes; a
+     * predefined clone has priority over a constant.
+     */
+    private Map<Object, Object> predefinedClones(ReflectionCopierProvider provider) {
+        Map<Object, Object> result = new IdentityHashMap<>(this.clones);
+        for (Field field : singletonFields) {
+            Object value = provider.staticValue(field);
+            Checks.illegalArg(value == null, "Field %s is null.", field);
+            Object clone = result.putIfAbsent(value, value);
+            Checks.illegalArg(clone != null && clone != value, "Clone for %s already set.", value);
+        }
+        for (Class<?> type : constantClasses) {
+            for (Object constant : provider.constantsOfNamed(type)) {
+                result.putIfAbsent(constant, constant);
+            }
+        }
+        return result;
     }
 
     /**
@@ -592,7 +684,8 @@ public final class ReflectionClonerBuilder {
         Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
 
         ReflectionCopierProvider provider = new ReflectionCopierProvider(toolset, objectPolicy, typePolicy,
-            fieldPolicy, fieldValues(), copiers, shallows, generatedCopiers, copyConstructors);
+            fieldPolicy, fieldValues(), copiers, shallows, generatedCopiers, copyConstructors, sharedConstants);
+        Map<Object, Object> clones = predefinedClones(provider);
 
         Supplier<? extends AbstractCopyContext> contextSupplier;
         // an executor without a mode means the parallel mode
