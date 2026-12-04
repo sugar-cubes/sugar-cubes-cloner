@@ -2,7 +2,11 @@
 
 ## [2.2.2] - 2026-12-04
 
-_JDBC connections are not copied, resource bundles are shared, immutable collections of different sizes and type predicates which agree no longer fail._
+_JDBC connections are not copied; resource bundles, arenas of native memory, canonical constants and empty arrays are shared; clones of throwables keep their stack traces, collections rebuilt by the cloner keep their iterators working, immutable collections of different sizes and type predicates which agree no longer fail._
+
+### Added
+
+- Document the [limitations](https://sugar-cubes.github.io/sugar-cubes-cloner/limitations/) of the cloner: what is not copied, what is shared, what the cloner cannot detect, objects of frameworks ([`97bc040`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/97bc040)) (Maxim Butov)
 
 ### Fixed
 
@@ -10,6 +14,12 @@ _JDBC connections are not copied, resource bundles are shared, immutable collect
 - Accept type predicates which match the same type with the same action, e.g. a proxy shared both as a proxy and as an `EntityManager`; only different actions fail with `Multiple actions found` ([`c7967ab`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c7967ab)) (Maxim Butov)
 - Fail with `UncopyableObjectException` on JDBC connections, statements and result sets (`Connection`, `Statement`, `ResultSet`, `PooledConnection`, not `RowSet`): a copy worked in the session of the original, a copy of a SQLite connection freed the same native database again and crashed the JVM, a copy of an HSQLDB connection in memory copied the whole database ([`baad769`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/baad769)) (Maxim Butov)
 - Share `ResourceBundle`, cached by the JDK, instead of failing on the reference in its cache key, e.g. in a `CachedRowSet` ([`40500ee`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/40500ee)) (Maxim Butov)
+- Share arenas of native memory, the scopes of memory segments, linkers and symbol lookups: a copy of an arena freed the memory of the original again and crashed the JVM with a double free; a copied native segment is a view of the same memory, a heap segment is copied with its array ([`feb695a`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/feb695a)) (Maxim Butov)
+- Share `ScopedValue` keys, file systems and their providers, packages, call sites, `ThreadLocalRandom`, security providers, protection domains and the managed beans of the platform instead of copying them ([`72d6a3f`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/72d6a3f)) (Maxim Butov)
+- Share constants compared by identity: `TextAttribute`, `Format.Field`, `Character.UnicodeBlock`, `ByteOrder`, keys and values of `RenderingHints`, `StyleConstants`, HTML and CSS attributes of Swing, print attributes, logging `Level`s; a clone did not find its rendering hints or the attributes of an `AttributedString` ([`b07d795`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/b07d795)) (Maxim Butov)
+- Copy `CompactNumberFormat`, which failed with `ClonerException` on its `DigitList` ([`92bd9d2`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/92bd9d2)) (Maxim Butov)
+- Give a collection rebuilt by the cloner the modification counter of the original: a sub list or an iterator copied with it failed with `ConcurrentModificationException` ([`c0f8491`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c0f8491)) (Maxim Butov)
+- Share arrays of no elements: a clone of a throwable whose stack trace was not asked for yet had an empty stack trace, because the empty marker array of the JDK was copied ([`b529039`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/b529039)) (Maxim Butov)
 
 ## [2.2.1] - 2026-12-04
 
