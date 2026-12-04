@@ -118,6 +118,11 @@ public class ReflectionCopierProvider implements CopierProvider {
     private final Map<Map.Entry<Class<?>, Boolean>, TwoPhaseObjectCopier<?>> fieldsCopiers = new ConcurrentHashMap<>();
 
     /**
+     * Copier of the counters of modifications of rebuilt containers, by the field access of the toolset.
+     */
+    private final ModCounts modCounts;
+
+    /**
      * Constructor.
      *
      * @param toolset reflection tool set
@@ -180,6 +185,7 @@ public class ReflectionCopierProvider implements CopierProvider {
         this.copiers.putAll(copiers);
         this.shallows = shallows;
         this.generator = generatedCopiers ? CopierGenerator.instance() : Optional.empty();
+        this.modCounts = new ModCounts(toolset.getFieldAdapterFactory());
     }
 
     @Override
@@ -441,9 +447,9 @@ public class ReflectionCopierProvider implements CopierProvider {
     @SuppressWarnings("unchecked")
     private <T> ObjectCopier<T> containerCopier(ContainerModel<T> model, Class<?> type, boolean shallow) {
         if (!model.hashesKeys()) {
-            return new ContainerCopier<>(model, shallow);
+            return new ContainerCopier<>(model, shallow, modCounts);
         }
-        return new HashContainerCopier<>(lazyFieldsCopier(type, shallow), model, shallow);
+        return new HashContainerCopier<>(lazyFieldsCopier(type, shallow), model, shallow, modCounts);
     }
 
     /**

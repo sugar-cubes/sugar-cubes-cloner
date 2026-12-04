@@ -40,6 +40,8 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
 
     private final boolean shallow;
 
+    private final ModCounts modCounts;
+
     /**
      * Creates the copier.
      *
@@ -47,8 +49,20 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param shallow shallow mode: elements are put as is
      */
     public ContainerCopier(ContainerModel<T> model, boolean shallow) {
+        this(model, shallow, ModCounts.NONE);
+    }
+
+    /**
+     * Creates the copier which also copies the counters of modifications of the original into the rebuilt clone.
+     *
+     * @param model model of the containers
+     * @param shallow shallow mode, the clone gets the original elements
+     * @param modCounts copier of the counters of modifications
+     */
+    ContainerCopier(ContainerModel<T> model, boolean shallow, ModCounts modCounts) {
         this.model = model;
         this.shallow = shallow;
+        this.modCounts = modCounts;
     }
 
     @Override
@@ -60,7 +74,7 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
         Object[] elements = model.elements(original);
         if (shallow) {
-            model.fill(clone, elements);
+            fill(original, clone, elements);
             return;
         }
         int[] pending = null;
@@ -78,7 +92,7 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
             }
         }
         if (pendingCount == 0) {
-            model.fill(clone, elements);
+            fill(original, clone, elements);
             return;
         }
         AtomicInteger unknown = new AtomicInteger(pendingCount + 1);
@@ -88,16 +102,30 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
             elements[index] = null;
             context.subscribe(element, later -> {
                 elements[index] = later;
-                fillIfKnown(clone, elements, unknown);
+                fillIfKnown(original, clone, elements, unknown);
             });
         }
-        fillIfKnown(clone, elements, unknown);
+        fillIfKnown(original, clone, elements, unknown);
     }
 
-    private void fillIfKnown(T clone, Object[] elements, AtomicInteger unknown) {
+    private void fillIfKnown(T original, T clone, Object[] elements, AtomicInteger unknown) throws Exception {
         if (unknown.decrementAndGet() == 0) {
-            model.fill(clone, elements);
+            fill(original, clone, elements);
         }
+    }
+
+    /**
+     * Fills the clone and gives it the counter of modifications of the original, which views and iterators copied
+     * with the container check.
+     *
+     * @param original original container
+     * @param clone clone
+     * @param elements elements of the clone
+     * @throws Exception if the counter cannot be copied
+     */
+    void fill(T original, T clone, Object[] elements) throws Exception {
+        model.fill(clone, elements);
+        modCounts.copy(original, clone);
     }
 
 }

@@ -56,7 +56,20 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param shallow shallow mode: keys are the original ones
      */
     public HashContainerCopier(Supplier<TwoPhaseObjectCopier<T>> fields, ContainerModel<T> model, boolean shallow) {
-        this.rebuilding = new ContainerCopier<>(model, shallow);
+        this(fields, model, shallow, ModCounts.NONE);
+    }
+
+    /**
+     * Creates the copier which also copies the counters of modifications of the original into the rebuilt clone.
+     *
+     * @param fields copier by fields
+     * @param model model of the containers
+     * @param shallow shallow mode
+     * @param modCounts copier of the counters of modifications
+     */
+    HashContainerCopier(Supplier<TwoPhaseObjectCopier<T>> fields, ContainerModel<T> model, boolean shallow,
+        ModCounts modCounts) {
+        this.rebuilding = new ContainerCopier<>(model, shallow, modCounts);
         this.fields = fields;
         this.model = model;
         this.shallow = shallow;
@@ -75,7 +88,7 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         }
         fields.get().deepCopy(original, clone, context);
         context.afterCopy(() -> {
-            rebuildIfKeysNotFound(clone);
+            rebuildIfKeysNotFound(original, clone);
             return null;
         });
     }
@@ -87,13 +100,13 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         return HashKeys.knownAtOnce(model.elements(original), model.isMap());
     }
 
-    private void rebuildIfKeysNotFound(T clone) {
+    private void rebuildIfKeysNotFound(T original, T clone) throws Exception {
         Object[] elements = model.elements(clone);
         int step = model.isMap() ? 2 : 1;
         for (int k = 0; k < elements.length; k += step) {
             if (!model.containsKey(clone, elements[k])) {
                 model.clear(clone);
-                model.fill(clone, elements);
+                rebuilding.fill(original, clone, elements);
                 return;
             }
         }
