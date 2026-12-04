@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.2.1] - 2026-12-04
+
+_A cloner which a graph keeps, loggers and secure random generators are shared, futures are not copied._
+
+### Fixed
+
+- Share the objects of the cloner (cloners, toolsets, copiers, policies) instead of copying them: a cloner which copied a graph with itself, e.g. kept by a service of the graph, failed with `ArrayIndexOutOfBoundsException` ([`9dce423`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/9dce423), [`78c2b76`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/78c2b76)) (Maxim Butov)
+- Share loggers of `java.util.logging`, `System.Logger`, SLF4J, Log4j, Commons Logging and JBoss Logging: a copy of a logger was not configured, a logger of `java.util.logging` failed with `UncopyableObjectException` ([`9dce423`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/9dce423)) (Maxim Butov)
+- Share `SecureRandom`, whose copy repeated the numbers of the original, and `Unsafe` and var handles, which were copied as other instances ([`9dce423`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/9dce423)) (Maxim Butov)
+- Fail with `UncopyableObjectException` on `Future` and `CompletionStage` (`CompletableFuture`, `FutureTask`) as on the futures of Scala, instead of a copy which never completes ([`59617c8`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/59617c8)) (Maxim Butov)
+
 ## [2.2.0] - 2026-12-02
 
 _The agent adds copy constructors when classes are loaded, the cloner works on JDK 26 and 28 without warnings and with their restrictions._
@@ -85,6 +96,7 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 _Releases before 2.0.0 are described on [GitHub](https://github.com/sugar-cubes/sugar-cubes-cloner/releases)._
 
+[2.2.1]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.1
 [2.2.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.0
 [2.1.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.1.0
 [2.0.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.0.0
