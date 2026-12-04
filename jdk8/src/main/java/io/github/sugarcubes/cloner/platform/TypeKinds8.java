@@ -110,7 +110,6 @@ class TypeKinds8 implements TypeKinds {
         java.text.DateFormatSymbols.class,
         java.text.DecimalFormat.class,
         java.text.DecimalFormatSymbols.class,
-        ClassUtils.classForName("java.text.DigitList"),
         java.text.MessageFormat.class,
         java.text.SimpleDateFormat.class
     );
