@@ -122,7 +122,7 @@ class TypeKinds8 implements TypeKinds {
 
     /**
      * Live objects of the JVM and the operating system with all their subtypes: threads, references, open files,
-     * sockets, processes, executors. A clone cannot get its own one, and sharing the original must be chosen
+     * sockets, processes, executors, futures. A clone cannot get its own one, and sharing the original must be chosen
      * explicitly.
      */
     private static final List<Class<?>> UNCOPYABLE_SUPER_TYPES = unmodifiableList(
@@ -132,7 +132,9 @@ class TypeKinds8 implements TypeKinds {
         java.io.RandomAccessFile.class,
         java.net.Socket.class, java.net.ServerSocket.class, java.net.DatagramSocket.class,
         java.nio.channels.Channel.class, java.nio.channels.Selector.class, java.nio.channels.FileLock.class,
-        java.util.Timer.class, java.util.concurrent.ExecutorService.class
+        java.util.Timer.class, java.util.concurrent.ExecutorService.class,
+        // results of running computations: a copy of a pending one would never complete
+        java.util.concurrent.Future.class, java.util.concurrent.CompletionStage.class
     );
 
     /**

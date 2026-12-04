@@ -17,7 +17,7 @@ Notes for coding agents:
 - Keep the default toolset. Do not switch to `Toolsets.unsafe()` or `Toolsets.reflection()` to fix an error, read the
   message instead: it tells the remedy.
 - `ClonerException` (unchecked) is the only exception of cloning. `UncopyableObjectException` means a live object in
-  the graph (thread, executor, socket, open file, reference, Kotlin job, Scala future): decide what the clone gets by
+  the graph (thread, executor, future, socket, open file, reference, Kotlin job): decide what the clone gets by
   `CopyAction.ORIGINAL` (share) or `CopyAction.CLEAR` (null) for its type or the field holding it. Do not write a
   custom copier for that.
 
@@ -77,8 +77,9 @@ Order clone = cloner.clone(order);
 - Capturing lambdas are recreated with copied captured values; non-capturing ones are shared.
 - `readResolve()`, `readObject()` and `writeObject()` are not called: share canonical instances by
   `CopyAction.ORIGINAL`.
-- Fails with `UncopyableObjectException` until configured: threads, executors, references (so `WeakHashMap`), files,
-  streams, sockets, channels, processes, timers, Kotlin coroutine jobs, Scala futures.
+- Fails with `UncopyableObjectException` until configured: threads, executors, futures (`CompletableFuture`),
+  references (so `WeakHashMap`), files, streams, sockets, channels, processes, timers, Kotlin coroutine jobs, Scala
+  futures.
 
 ## JVM options by JDK
 

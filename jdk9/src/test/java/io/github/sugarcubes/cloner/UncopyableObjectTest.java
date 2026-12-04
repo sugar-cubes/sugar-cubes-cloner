@@ -19,10 +19,14 @@ import java.io.ByteArrayOutputStream;
 import java.io.FileDescriptor;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -80,6 +84,25 @@ class UncopyableObjectTest {
         Assertions.assertTrue(error.getMessage().startsWith("Cannot copy java.lang.Thread in " + Task.class.getName()),
             error.getMessage());
         Assertions.assertTrue(error.getMessage().contains("CopyAction.ORIGINAL"), error.getMessage());
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void futuresFailByDefault(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        CompletableFuture<String> pending = new CompletableFuture<>();
+        List<Object> futures = Arrays.asList(pending, pending.thenApply(String::length),
+            CompletableFuture.completedFuture("done"), new FutureTask<>(() -> "task"));
+
+        for (Object future : futures) {
+            UncopyableObjectException error = Assertions.assertThrows(UncopyableObjectException.class,
+                () -> cloner.clone(new Object[] {future}), future.getClass().getName());
+            Assertions.assertSame(future.getClass(), error.getType());
+            Assertions.assertTrue(error.getMessage().contains("futures are not copied"), error.getMessage());
+        }
+        Object[] shared = Cloners.builder().mode(mode).typeAction(Predicates.subclass(Future.class), CopyAction.ORIGINAL)
+            .build().clone(new Object[] {pending});
+        Assertions.assertSame(pending, shared[0]);
     }
 
     @Test

@@ -48,8 +48,9 @@ with `UncopyableObjectException`; `CopyAction.ORIGINAL` shares such a lambda.
 ## Not copied: live objects
 
 Threads, thread groups, references (`WeakReference` and others, so also `WeakHashMap`), reference queues, cleaners,
-processes, file descriptors, file streams, `RandomAccessFile`, sockets, channels, selectors, file locks, timers and
-executor services. A clone cannot get its own one, and sharing the original may be wrong, so cloning fails with
+processes, file descriptors, file streams, `RandomAccessFile`, sockets, channels, selectors, file locks, timers,
+executor services and futures (`Future`, `CompletableFuture` and other `CompletionStage`s: a copy of a pending one
+would never complete). A clone cannot get its own one, and sharing the original may be wrong, so cloning fails with
 `UncopyableObjectException` unless the configuration decides:
 
 ```java
