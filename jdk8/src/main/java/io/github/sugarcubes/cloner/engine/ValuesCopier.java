@@ -50,7 +50,9 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
     private final boolean shallow;
 
     /**
-     * Rules of the components, created on the first copy: the model does not tell the number of the components.
+     * Rules of the components, created on the first copy: the model does not tell the number of the components. The
+     * number may differ from instance to instance (elements of an immutable collection), then the rules grow to the
+     * largest instance; a rule depends only on the index.
      */
     private volatile Rule[] rules;
 
@@ -106,7 +108,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
 
     private Rule[] rules(int count) {
         Rule[] known = rules;
-        if (known == null) {
+        if (known == null || known.length < count) {
             known = new Rule[count];
             for (int k = 0; k < count; k++) {
                 known[k] = rule(model.fieldOf(k));

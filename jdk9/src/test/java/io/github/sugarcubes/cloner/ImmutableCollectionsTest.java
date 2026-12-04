@@ -56,4 +56,14 @@ public class ImmutableCollectionsTest {
         testImmutableCollectionClone(Map.of(1, 2));
     }
 
+    @Test
+    void copiesCollectionsOfDifferentSizesOfOneClass() {
+        List<Object> original = List.of(List.of(1, 2, 3), List.of(1, 2, 3, 4, 5), Set.of(1, 2, 3),
+            Set.of(1, 2, 3, 4, 5), Map.of(1, 1, 2, 2, 3, 3), Map.of(1, 1, 2, 2, 3, 3, 4, 4, 5, 5));
+        assertThat(Cloners.builder().build().clone(original), equalTo(original));
+        Cloner cloner = Cloners.builder().build();
+        assertThat(cloner.clone(List.of(1, 2, 3)), equalTo(List.of(1, 2, 3)));
+        assertThat(cloner.clone(List.of(1, 2, 3, 4, 5)), equalTo(List.of(1, 2, 3, 4, 5)));
+    }
+
 }
