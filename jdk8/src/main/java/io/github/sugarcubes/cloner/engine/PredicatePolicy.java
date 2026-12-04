@@ -101,7 +101,8 @@ public class PredicatePolicy<I> extends AbstractMappedPolicy<I, Predicate<I>> {
         CopyAction action = CopyAction.DEFAULT;
 
         void accumulate(CopyAction next) {
-            if (next != CopyAction.DEFAULT) {
+            // predicates which agree are not a conflict, e.g. a type and an interface of it shared
+            if (next != CopyAction.DEFAULT && next != action) {
                 if (action != CopyAction.DEFAULT) {
                     throw new MultipleActionException(action, next);
                 }
