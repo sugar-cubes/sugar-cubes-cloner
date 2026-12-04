@@ -64,7 +64,9 @@ class TypeKinds8 implements TypeKinds {
         Collections.emptyNavigableMap().getClass(), Collections.emptyNavigableSet().getClass(),
         Spliterators.emptySpliterator().getClass(), Spliterators.emptyIntSpliterator().getClass(),
         Spliterators.emptyLongSpliterator().getClass(), Spliterators.emptyDoubleSpliterator().getClass(),
-        String.CASE_INSENSITIVE_ORDER.getClass()
+        String.CASE_INSENSITIVE_ORDER.getClass(),
+        // two constants compared by identity
+        java.nio.ByteOrder.class
     );
 
     /**
@@ -74,8 +76,25 @@ class TypeKinds8 implements TypeKinds {
         java.nio.charset.Charset.class,
         java.nio.file.Path.class,
         java.time.ZoneId.class,
-        java.time.chrono.Chronology.class
+        java.time.chrono.Chronology.class,
+        // canonical constants compared by identity: attribute keys of text (TextAttribute, DateFormat.Field, ...),
+        // Unicode blocks
+        java.text.AttributedCharacterIterator.Attribute.class,
+        Character.Subset.class
     );
+
+    /**
+     * Immutable types with all their subtypes, given by name: canonical constants compared by identity in modules the
+     * cloner does not require. A copy would not be equal to the constant, maps keyed by the constants would not find
+     * them in the clone (rendering hints, attributes of styled text).
+     */
+    private static final List<String> IMMUTABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "java.awt.RenderingHints$Key", "sun.awt.SunHints$Value",
+        "javax.swing.text.StyleConstants", "javax.swing.text.html.HTML$Tag", "javax.swing.text.html.HTML$Attribute",
+        "javax.swing.text.html.CSS$Attribute",
+        "javax.print.attribute.EnumSyntax",
+        "java.util.logging.Level"
+    ));
 
     /**
      * Types copied with their public {@code clone()} method. Exact classes.
@@ -193,7 +212,8 @@ class TypeKinds8 implements TypeKinds {
      * @return kind of the class
      */
     Kind kindOf(Class<?> type) {
-        if (IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)) {
+        if (IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)
+            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES)) {
             return Kind.IMMUTABLE;
         }
         if (CLONEABLE_TYPES.contains(type)) {
