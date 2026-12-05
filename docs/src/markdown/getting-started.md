@@ -31,10 +31,11 @@ Order clone = cloner.clone(order);
 |---------------------------------|------------------------------------------------------------------------|
 | `Cloners.defaults()`            | the default cloner, the same as `Cloners.builder().build()`            |
 | `Cloners.builder()`             | a builder of a configured cloner, see [Configuration](configuration.md) |
-| `Cloners.clone(object)`         | clones with a new default cloner                                       |
+| `Cloners.clone(object)`         | clones with the default cloner                                         |
 
-Cloners are thread safe: every call of `clone()` has its own state. Building a cloner probes the JVM and prepares
-caches, so keep a configured cloner, for example in a static field or a bean, instead of building one per call.
+Cloners are thread safe: every call of `clone()` has its own state. A configured cloner prepares its own caches of
+copiers, so keep it, for example in a static field or a bean, instead of building one per call. Cloners without
+configuration share their copiers: the default cloner and `Cloners.clone(object)` cost nothing to build.
 
 ## Errors
 

@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner;
 
+import io.github.sugarcubes.cloner.util.Lazy;
+
 /**
  * Profiles of {@link Toolset}: ready combinations of the low-level mechanisms.
  *
@@ -23,7 +25,13 @@ package io.github.sugarcubes.cloner;
 public final class Toolsets {
 
     /**
-     * Default toolset: the fastest mechanisms which the running JVM allows, chosen once per JVM. Fields are accessed
+     * The default toolset, detected when first needed.
+     */
+    private static final Lazy<Toolset> DEFAULTS = new Lazy<>(() -> ToolsetDetection.builder().build());
+
+    /**
+     * Default toolset: the fastest mechanisms which the running JVM allows, chosen once per JVM, the same instance for
+     * all cloners, so they share its caches of allocators. Fields are accessed
      * by {@code Unsafe} unless its memory access is denied, by reflection otherwise; instances are created by
      * {@code Unsafe} or {@code sun.reflect.ReflectionFactory} without constructors, constructors are the last fallback;
      * packages are opened by the cloner agent, {@code Unsafe} or Narcissus, whichever is available. Since JDK 24 the JVM
@@ -34,7 +42,7 @@ public final class Toolsets {
      * @return default toolset
      */
     public static Toolset defaults() {
-        return ToolsetDetection.builder().build();
+        return DEFAULTS.get();
     }
 
     /**

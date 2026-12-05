@@ -60,7 +60,10 @@ class by default; `Cloners.builder().copyConstructors(false)` disables them.
 
 ## Tips
 
-- Build a cloner once and reuse it: its caches of copiers live as long as the cloner.
+- Build a configured cloner once and reuse it: its caches of copiers live as long as the cloner. Cloners which copy
+  by default (no actions, policies, copiers, values of fields or shallow types, the default toolset; any mode) share
+  their copiers, which the classes keep and which are unloaded with them: `Cloners.clone(object)` is as fast as a
+  reused cloner.
 - Prefer type and field actions to object actions and object policies, which are asked for every object.
 - Share what does not need copying: `CopyAction.ORIGINAL` for types of immutable values the cloner does not know,
   `singleton()` for well-known instances.

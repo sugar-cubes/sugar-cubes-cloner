@@ -45,6 +45,8 @@ import io.github.sugarcubes.cloner.engine.SequentialCopyContext;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.Lazy;
+import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Builder for reflection cloners.
@@ -55,6 +57,14 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 public final class ReflectionClonerBuilder {
 
     private Toolset toolset;
+
+    /**
+     * Provider of the cloners which copy by default: no policies, actions, copiers, values of fields or shallow types,
+     * the default toolset. Their copiers are the same, so they share this provider, which keeps the copiers in the
+     * classes: a cloner built for one call copies as fast as one reused, and no class loader is kept by the cache.
+     */
+    private static final Lazy<ReflectionCopierProvider> DEFAULT_PROVIDER =
+        new Lazy<>(ReflectionClonerBuilder::defaultProvider);
 
     /**
      * Cloning mode.
@@ -661,30 +671,57 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
+     * Tells whether the cloner copies by default, so it shares the copiers of {@link #DEFAULT_PROVIDER}: the mode,
+     * the executor and the predefined clones do not change the copiers.
+     */
+    private boolean copiesByDefault(Toolset toolset) {
+        return toolset == Toolsets.defaults() && generatedCopiers && copyConstructors && sharedConstants
+            && hasNoPolicies() && hasNoCopiers();
+    }
+
+    private boolean hasNoPolicies() {
+        return objectPolicy == null && objectActions.isEmpty() && typePolicy == null && typeActions.isEmpty()
+            && typePredicateActions.isEmpty() && fieldPolicy == null && fieldActions.isEmpty();
+    }
+
+    private boolean hasNoCopiers() {
+        return fieldPredicateActions.isEmpty() && fieldValues.isEmpty() && fieldPredicateValues.isEmpty()
+            && copiers.isEmpty() && shallows.isEmpty();
+    }
+
+    private static ReflectionCopierProvider defaultProvider() {
+        return new ReflectionCopierProvider(Toolsets.defaults(), null,
+            compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedTypeCopyPolicy()),
+            compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedFieldCopyPolicy()),
+            FieldValues.NONE, Collections.emptyMap(), Collections.emptySet(), true, true, true, TypeCache.Kind.CLASS);
+    }
+
+    /**
+     * Returns the provider of copiers: the shared one if the cloner copies by default.
+     */
+    private ReflectionCopierProvider provider() {
+        Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
+        if (copiesByDefault(toolset)) {
+            return DEFAULT_PROVIDER.get();
+        }
+        CopyPolicy<Object> objectPolicy = this.objectPolicy != null || !objectActions.isEmpty()
+            ? compound(this.objectPolicy, objectActions, Collections.emptyMap(), null)
+            : null;
+        CopyPolicy<Class<?>> typePolicy =
+            compound(this.typePolicy, typeActions, typePredicateActions, new AnnotatedTypeCopyPolicy());
+        CopyPolicy<Field> fieldPolicy =
+            compound(this.fieldPolicy, fieldActions, fieldPredicateActions, new AnnotatedFieldCopyPolicy());
+        return new ReflectionCopierProvider(toolset, objectPolicy, typePolicy, fieldPolicy, fieldValues(), copiers,
+            shallows, generatedCopiers, copyConstructors, sharedConstants);
+    }
+
+    /**
      * Creates an instance of the cloner on the basis of the configuration.
      *
      * @return cloner
      */
     public Cloner build() {
-        CopyPolicy<Object> objectPolicy;
-
-        if (this.objectPolicy != null || !objectActions.isEmpty()) {
-            objectPolicy = compound(this.objectPolicy, objectActions, Collections.emptyMap(), null);
-        }
-        else {
-            objectPolicy = null;
-        }
-
-        CopyPolicy<Class<?>> typePolicy =
-            compound(this.typePolicy, typeActions, typePredicateActions, new AnnotatedTypeCopyPolicy());
-
-        CopyPolicy<Field> fieldPolicy =
-            compound(this.fieldPolicy, fieldActions, fieldPredicateActions, new AnnotatedFieldCopyPolicy());
-
-        Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
-
-        ReflectionCopierProvider provider = new ReflectionCopierProvider(toolset, objectPolicy, typePolicy,
-            fieldPolicy, fieldValues(), copiers, shallows, generatedCopiers, copyConstructors, sharedConstants);
+        ReflectionCopierProvider provider = provider();
         Map<Object, Object> clones = predefinedClones(provider);
 
         Supplier<? extends AbstractCopyContext> contextSupplier;

@@ -29,6 +29,7 @@ import java.util.function.Predicate;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Constants of classes, which clones share: the values of the {@code static final} reference fields declared by a
@@ -71,22 +72,12 @@ final class ClassConstants {
     /**
      * Constants declared by classes.
      */
-    private final ClassValue<Object[]> declared = new ClassValue<Object[]>() {
-        @Override
-        protected Object[] computeValue(Class<?> type) {
-            return declaredBy(type);
-        }
-    };
+    private final TypeCache<Object[]> declared;
 
     /**
      * Constants of types: of the class and its superclasses.
      */
-    private final ClassValue<Object[]> constants = new ClassValue<Object[]>() {
-        @Override
-        protected Object[] computeValue(Class<?> type) {
-            return ClassUtils.isJdkClass(type) ? NONE : collect(type);
-        }
-    };
+    private final TypeCache<Object[]> constants;
 
     /**
      * Creates the constants.
@@ -94,12 +85,15 @@ final class ClassConstants {
      * @param adapters field adapters of the toolset
      * @param generated values of the static fields of a class read by its generated copier, if the class has one
      * @param excluded values which are not constants: shared anyway or copied as the configuration says
+     * @param caches where the constants are cached
      */
     ClassConstants(FieldAdapterFactory adapters, Function<Class<?>, Optional<Object[]>> generated,
-        Predicate<Object> excluded) {
+        Predicate<Object> excluded, TypeCache.Kind caches) {
         this.adapters = adapters;
         this.generated = generated;
         this.excluded = excluded;
+        this.declared = caches.create(this::declaredBy);
+        this.constants = caches.create(type -> ClassUtils.isJdkClass(type) ? NONE : collect(type));
     }
 
     /**

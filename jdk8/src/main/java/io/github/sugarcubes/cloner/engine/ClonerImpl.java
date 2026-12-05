@@ -49,6 +49,15 @@ public class ClonerImpl implements Cloner {
         this.contextSupplier = contextSupplier;
     }
 
+    /**
+     * Returns the copier provider.
+     *
+     * @return copier provider
+     */
+    CopierProvider copierProvider() {
+        return copierProvider;
+    }
+
     @Override
     public <T> T clone(T object) {
         // trivial cases need no context

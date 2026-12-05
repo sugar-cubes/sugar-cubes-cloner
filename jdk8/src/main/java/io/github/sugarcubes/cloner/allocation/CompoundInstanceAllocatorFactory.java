@@ -22,7 +22,7 @@ import java.util.Optional;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
 import io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory;
 import io.github.sugarcubes.cloner.util.Checks;
-import io.github.sugarcubes.cloner.util.ConcurrentLazyCache;
+import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Instance allocator factory which uses for every type the first factory supporting it.
@@ -33,7 +33,7 @@ public class CompoundInstanceAllocatorFactory implements InstanceAllocatorFactor
 
     private final List<InstanceAllocatorFactory> factories;
 
-    private final ConcurrentLazyCache<Class<?>, Optional<?>> cache = new ConcurrentLazyCache<>(this::findAllocator);
+    private final TypeCache<Optional<?>> cache = TypeCache.Kind.CLASS.create(this::findAllocator);
 
     /**
      * Constructor.

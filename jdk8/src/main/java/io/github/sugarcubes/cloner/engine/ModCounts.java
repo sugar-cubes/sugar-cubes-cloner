@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.TreeSet;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
+import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Copies the counters of structural modifications ({@code modCount}) of the JDK containers rebuilt by the cloner and
@@ -41,7 +42,7 @@ final class ModCounts {
     /**
      * Copies nothing.
      */
-    static final ModCounts NONE = new ModCounts(field -> Optional.empty());
+    static final ModCounts NONE = new ModCounts(field -> Optional.empty(), TypeCache.Kind.CLASS);
 
     private static final String MOD_COUNT = "modCount";
 
@@ -69,20 +70,17 @@ final class ModCounts {
 
     private final FieldAdapterFactory adapters;
 
-    private final ClassValue<List<Step>> steps = new ClassValue<List<Step>>() {
-        @Override
-        protected List<Step> computeValue(Class<?> type) {
-            return steps(type);
-        }
-    };
+    private final TypeCache<List<Step>> steps;
 
     /**
      * Creates the copier of the counters.
      *
      * @param adapters field adapters of the toolset
+     * @param caches where the steps are cached
      */
-    ModCounts(FieldAdapterFactory adapters) {
+    ModCounts(FieldAdapterFactory adapters, TypeCache.Kind caches) {
         this.adapters = adapters;
+        this.steps = caches.create(this::steps);
     }
 
     /**

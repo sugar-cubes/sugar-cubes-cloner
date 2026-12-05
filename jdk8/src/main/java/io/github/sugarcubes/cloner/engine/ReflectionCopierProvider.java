@@ -23,7 +23,6 @@ import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -56,8 +55,8 @@ import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
-import io.github.sugarcubes.cloner.util.ConcurrentLazyCache;
 import io.github.sugarcubes.cloner.util.Lazy;
+import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Copier provider implementation.
@@ -89,7 +88,7 @@ public class ReflectionCopierProvider implements CopierProvider {
     /**
      * Cache of copiers.
      */
-    private final ConcurrentLazyCache<Class<?>, ObjectCopier<?>> copiers = new ConcurrentLazyCache<>(this::findCopier);
+    private final TypeCache<ObjectCopier<?>> copiers;
 
     /**
      * Shallow mode types.
@@ -112,14 +111,19 @@ public class ReflectionCopierProvider implements CopierProvider {
     private final FieldValues fieldValues;
 
     /**
-     * Adapters of the fields written by holes of copy constructors.
+     * Adapters of the fields written by holes of copy constructors, by the declaring classes.
      */
-    private final Map<Field, FieldAdapter> holeAdapters = new ConcurrentHashMap<>();
+    private final TypeCache<Map<Field, FieldAdapter>> holeAdapters;
 
     /**
-     * Cache of reflection copiers.
+     * Copiers by fields.
      */
-    private final Map<Map.Entry<Class<?>, Boolean>, TwoPhaseObjectCopier<?>> fieldsCopiers = new ConcurrentHashMap<>();
+    private final TypeCache<TwoPhaseObjectCopier<?>> fieldsCopiers;
+
+    /**
+     * Copiers by fields in shallow mode.
+     */
+    private final TypeCache<TwoPhaseObjectCopier<?>> shallowFieldsCopiers;
 
     /**
      * Copier of the counters of modifications of rebuilt containers, by the field access of the toolset.
@@ -218,20 +222,50 @@ public class ReflectionCopierProvider implements CopierProvider {
     public ReflectionCopierProvider(Toolset toolset, CopyPolicy<Object> objectPolicy, CopyPolicy<Class<?>> typePolicy,
         CopyPolicy<Field> fieldPolicy, FieldValues fieldValues, Map<Class<?>, ObjectCopier<?>> copiers,
         Set<Class<?>> shallows, boolean generatedCopiers, boolean copyConstructors, boolean sharedConstants) {
+        this(toolset, objectPolicy, typePolicy, fieldPolicy, fieldValues, copiers, shallows, generatedCopiers,
+            copyConstructors, sharedConstants, TypeCache.Kind.INSTANCE);
+    }
+
+    /**
+     * Constructor.
+     *
+     * @param toolset low-level tools
+     * @param objectPolicy object policy
+     * @param typePolicy type policy
+     * @param fieldPolicy field policy
+     * @param fieldValues values of fields, which have priority over the field policy
+     * @param copiers predefined copiers
+     * @param shallows shallow-mode types
+     * @param generatedCopiers whether copiers by fields are generated
+     * @param copyConstructors whether copy constructors added by the build tools are used
+     * @param sharedConstants whether clones share the constants of the classes of the copied objects, see
+     *     {@link #constantsOf(Class)}
+     * @param caches where the caches of copiers keep them: {@link TypeCache.Kind#CLASS} for a provider which lives as
+     *     long as the JVM and is shared by cloners
+     */
+    @SuppressWarnings("checkstyle:ParameterNumber")
+    public ReflectionCopierProvider(Toolset toolset, CopyPolicy<Object> objectPolicy, CopyPolicy<Class<?>> typePolicy,
+        CopyPolicy<Field> fieldPolicy, FieldValues fieldValues, Map<Class<?>, ObjectCopier<?>> copiers,
+        Set<Class<?>> shallows, boolean generatedCopiers, boolean copyConstructors, boolean sharedConstants,
+        TypeCache.Kind caches) {
+        this.copiers = caches.create(this::findCopier);
+        this.holeAdapters = caches.create(type -> new ConcurrentHashMap<>());
+        this.fieldsCopiers = caches.create(type -> createFieldsCopier(type, false));
+        this.shallowFieldsCopiers = caches.create(type -> createFieldsCopier(type, true));
         this.fieldValues = fieldValues;
         this.copyConstructors = copyConstructors;
         this.toolset = toolset;
         this.objectPolicy = objectPolicy;
         this.typePolicy = typePolicy;
         this.fieldPolicy = fieldPolicy;
-        this.copiers.putAll(copiers);
+        copiers.forEach(this.copiers::putIfAbsent);
         this.customCopierTypes = new HashSet<>(copiers.keySet());
         this.sharedConstants = sharedConstants;
         this.shallows = shallows;
         this.generator = generatedCopiers ? CopierGenerator.instance() : Optional.empty();
-        this.modCounts = new ModCounts(toolset.getFieldAdapterFactory());
+        this.modCounts = new ModCounts(toolset.getFieldAdapterFactory(), caches);
         this.classConstants = new ClassConstants(toolset.getFieldAdapterFactory(), this::generatedStaticValues,
-            value -> !isConstant(value));
+            value -> !isConstant(value), caches);
     }
 
     /**
@@ -292,17 +326,12 @@ public class ReflectionCopierProvider implements CopierProvider {
      * Values of the static fields of the class read by its generated copier, if the class has one.
      */
     private Optional<Object[]> generatedStaticValues(Class<?> type) {
-        TwoPhaseObjectCopier<?> copier = fieldsCopiers.get(key(type, false));
+        TwoPhaseObjectCopier<?> copier = fieldsCopiers.getIfPresent(type);
         if (copier == null) {
-            copier = fieldsCopiers.get(key(type, true));
+            copier = shallowFieldsCopiers.getIfPresent(type);
         }
         return copier instanceof GeneratedFieldsCopier
             ? Optional.of(((GeneratedFieldsCopier<?>) copier).staticValues()) : Optional.empty();
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Map.Entry<Class<?>, Boolean> key(Class<?> type, boolean shallow) {
-        return (Map.Entry) Collections.singletonMap(type, shallow).entrySet().iterator().next();
     }
 
     @Override
@@ -608,31 +637,42 @@ public class ReflectionCopierProvider implements CopierProvider {
      * @param shallow shallow mode
      * @return copier instance
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
     private TwoPhaseObjectCopier<?> findFieldsCopier(Class<?> type, boolean shallow) {
-        Map.Entry<Class<?>, Boolean> key = key(type, shallow);
-        TwoPhaseObjectCopier<?> copier = fieldsCopiers.get(key);
-        if (copier == null) {
-            Class<?> superType = type.getSuperclass();
-            TwoPhaseObjectCopier<?> parent = superType != null ? findFieldsCopier(superType, shallow) : null;
-            FieldsModel<?> model = new FieldsModel<>(type, toolset.getReflection(), toolset.getAllocatorFactory(),
-                toolset.getFieldAdapterFactory());
-            CopyPolicy<Field> policy = shallow ? CopyPolicy.compound(Arrays.asList(fieldPolicy, CopyPolicy.original()))
-                : fieldPolicy;
-            // values of immutable final types are copied as is, without asking the context
-            CopyPolicy<Field> effective = field -> {
-                CopyAction action = policy.getAction(field);
-                return action == CopyAction.DEFAULT && sharesValues(field.getType()) ? CopyAction.ORIGINAL : action;
-            };
-            // values of fields and cleared primitive fields are written by the copier by fields
-            boolean generatable = Arrays.stream(model.getFields()).noneMatch(field -> fieldValues.valueOf(field) != null
-                || field.getType().isPrimitive() && effective.getAction(field) == CopyAction.CLEAR);
-            Optional<TwoPhaseObjectCopier<?>> generated = generatable ? generatedCopier(model, effective, parent)
-                : Optional.empty();
-            copier = generated.orElseGet(() -> new FieldsCopier<>(parent, model, effective, fieldValues, false));
-            fieldsCopiers.put(key, copier);
+        TypeCache<TwoPhaseObjectCopier<?>> cache = shallow ? shallowFieldsCopiers : fieldsCopiers;
+        TwoPhaseObjectCopier<?> copier = cache.getIfPresent(type);
+        if (copier != null) {
+            return copier;
         }
-        return copier;
+        // the copier of the super class first: the creation of the copier of the class only gets it
+        Class<?> superType = type.getSuperclass();
+        if (superType != null) {
+            findFieldsCopier(superType, shallow);
+        }
+        return cache.get(type);
+    }
+
+    /**
+     * Creates the copier by fields of the type with the copier of its super class, created before.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private TwoPhaseObjectCopier<?> createFieldsCopier(Class<?> type, boolean shallow) {
+        Class<?> superType = type.getSuperclass();
+        TwoPhaseObjectCopier<?> parent = superType != null ? findFieldsCopier(superType, shallow) : null;
+        FieldsModel<?> model = new FieldsModel<>(type, toolset.getReflection(), toolset.getAllocatorFactory(),
+            toolset.getFieldAdapterFactory());
+        CopyPolicy<Field> policy = shallow ? CopyPolicy.compound(Arrays.asList(fieldPolicy, CopyPolicy.original()))
+            : fieldPolicy;
+        // values of immutable final types are copied as is, without asking the context
+        CopyPolicy<Field> effective = field -> {
+            CopyAction action = policy.getAction(field);
+            return action == CopyAction.DEFAULT && sharesValues(field.getType()) ? CopyAction.ORIGINAL : action;
+        };
+        // values of fields and cleared primitive fields are written by the copier by fields
+        boolean generatable = Arrays.stream(model.getFields()).noneMatch(field -> fieldValues.valueOf(field) != null
+            || field.getType().isPrimitive() && effective.getAction(field) == CopyAction.CLEAR);
+        Optional<TwoPhaseObjectCopier<?>> generated = generatable ? generatedCopier(model, effective, parent)
+            : Optional.empty();
+        return generated.orElseGet(() -> new FieldsCopier<>(parent, model, effective, fieldValues, false));
     }
 
     /**
@@ -669,7 +709,7 @@ public class ReflectionCopierProvider implements CopierProvider {
     @Override
     public FieldAdapter fieldAdapter(Class<?> declaringClass, String field) {
         Field declared = ClonerExceptionUtils.replaceException(() -> declaringClass.getDeclaredField(field));
-        return holeAdapters.computeIfAbsent(declared, key -> toolset.getFieldAdapterFactory().newAdapter(key)
+        return holeAdapters.get(declaringClass).computeIfAbsent(declared, key -> toolset.getFieldAdapterFactory().newAdapter(key)
             .orElseThrow(() -> new ClonerException(String.format("Cannot write field %s of a reference cycle: use a "
                 + "toolset with Unsafe field access.", key))));
     }
