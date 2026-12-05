@@ -146,7 +146,8 @@ publishing {
             from(components["java"])
             pom {
                 name.set("Java deep cloning library")
-                description.set("Deep cloning of any objects")
+                description.set("Deep cloning of Java object graphs: shared references and cycles, records, JDK collections, your "
+                    + "classes without any code in them. Fast, thread safe, Java 8 to 28.")
             }
         }
     }
