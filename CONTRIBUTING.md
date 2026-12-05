@@ -118,10 +118,14 @@ artifact `coverage`.
 ## Benchmarks
 
 The [JMH](https://github.com/openjdk/jmh) benchmarks are in `jdk9/src/jmh`: `ClonersBenchmark` - the cloner against
-serialization, Kryo and Cloning, `MechanismsBenchmark` - generated copiers against copying by fields with every field
-access and allocation mechanism. `./gradlew :jdk9:jmh` runs them on JDK 25, `-PjmhJdk=21` on another JDK,
-`--jmhArgs="ClonersBenchmark -p sample=orders"` passes options to JMH; the results are in `jdk9/build/results/jmh`. Run
-them on an idle machine, the numbers of [Performance](docs/src/markdown/performance.md) are measured so.
+serialization, Kryo, Fory and Cloning on three graphs, `ShapesBenchmark` - the same libraries on graphs of one shape
+each (objects with primitive fields, a linked list, a tree, a hash map, arrays), `MechanismsBenchmark` - generated
+copiers against copying by fields with every field access and allocation mechanism. `./gradlew :jdk9:jmh` runs them on
+JDK 25, `-PjmhJdk=21` on another JDK, `--jmhArgs="ClonersBenchmark -p sample=orders"` passes options to JMH; the
+results are in `jdk9/build/results/jmh`. Run them on an idle machine, the numbers of
+[Performance](docs/src/markdown/performance.md) are measured so. Differences of a few percent are within the noise of
+one run: compare changes with more forks and iterations (`-f 3 -i 10`), `-prof gc` shows the bytes allocated per clone
+and `-prof jfr` records a profile.
 
 ## API compatibility
 

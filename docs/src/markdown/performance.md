@@ -49,17 +49,31 @@ boxed values, dates), a small one of them for the cost of a call. Time of a clon
 
 | Library        | Orders, JDK 17 | Orders, JDK 25 | JDK types, JDK 17 | JDK types, JDK 25 | Small, JDK 17 | Small, JDK 25 |
 |----------------|---------------:|---------------:|------------------:|------------------:|--------------:|--------------:|
-| the cloner     |        1.48 ms |        1.59 ms |           8.5 ms  |           8.8 ms  |        4.2 us |        4.4 us |
-| Fory           |        1.09 ms |        1.74 ms |          fails    |          fails    |        2.0 us |        2.2 us |
-| Kryo           |        2.11 ms |        1.83 ms |          12.4 ms  |          10.4 ms  |        3.9 us |        2.9 us |
-| Cloning        |        1.59 ms |        1.55 ms |          11.8 ms  |          13.8 ms  |        7.5 us |        8.1 us |
-| serialization  |        7.62 ms |        7.12 ms |          42.6 ms  |          40.1 ms  |       99 us   |       94 us   |
+| the cloner     |        1.26 ms |        1.28 ms |           7.0 ms  |           7.0 ms  |        3.4 us |        3.6 us |
+| Fory           |        1.07 ms |        1.75 ms |          fails    |          fails    |        2.0 us |        2.1 us |
+| Kryo           |        2.08 ms |        1.80 ms |          12.4 ms  |          10.3 ms  |        3.8 us |        2.7 us |
+| Cloning        |        1.55 ms |        1.54 ms |          11.7 ms  |          12.4 ms  |        7.5 us |        8.0 us |
+| serialization  |        7.71 ms |        7.26 ms |          42.0 ms  |          40.2 ms  |       99 us   |       94 us   |
 
-The cloner is the fastest on the graph of JDK types, where Fory fails on the entries of a `Hashtable`. On the orders
-Fory is the fastest on JDK 17, on JDK 25 the cloner, Cloning and Fory are within 13% of each other. On a small graph
-Fory and Kryo are ahead by one or two microseconds, the cost of the context of a clone. Serialization is 4-24 times
-slower than the cloner and needs `Serializable` classes. Fory and Kryo copy by their serializers: they need the
-configuration above, and Fory a class registration in its default mode, see [Alternatives](alternatives.md).
+The cloner is the fastest on the graph of JDK types, where Fory fails on the entries of a `Hashtable`, and on the
+orders on JDK 25; on JDK 17 Fory copies the orders faster. On a small graph Fory and Kryo on JDK 25 are ahead by one
+or two microseconds, the cost of the context of a clone. Serialization is 6-29 times slower than the cloner and needs
+`Serializable` classes. Fory and Kryo copy by their serializers: they need the configuration above, and Fory a class
+registration in its default mode, see [Alternatives](alternatives.md).
+
+`ShapesBenchmark` compares the same libraries on graphs of one shape each, JDK 25:
+
+| Shape                                         | the cloner | Fory     | Kryo     | Cloning  |
+|-----------------------------------------------|-----------:|---------:|---------:|---------:|
+| 20000 objects of 10 primitives and 2 strings  |    1.31 ms |  3.97 ms |  5.16 ms |  2.58 ms |
+| a linked list of 2000 nodes                   |    0.09 ms |  fails   |  fails   |  fails   |
+| a binary tree of 16383 nodes                  |    0.90 ms |  1.12 ms |  1.07 ms |  1.21 ms |
+| a hash map of 10000 entries                   |    0.86 ms |  0.76 ms |  2.47 ms |  0.97 ms |
+| 10 arrays of 100000 ints                      |    0.32 ms |  0.27 ms |  0.27 ms |  0.32 ms |
+| an array of 20000 small objects               |    1.19 ms |  1.10 ms |  2.71 ms |  2.69 ms |
+
+The recursive libraries overflow the stack on the linked list, the cloner copies a graph of any depth without
+recursion. Fory is faster on the hash map, on the arrays of primitives and, by a few percent, on the array of objects.
 How to run the benchmarks is told in
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#benchmarks).
 
