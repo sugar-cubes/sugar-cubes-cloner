@@ -86,10 +86,11 @@ class TypeKinds8 implements TypeKinds {
     /**
      * Immutable types with all their subtypes, given by name: canonical constants compared by identity in modules the
      * cloner does not require. A copy would not be equal to the constant, maps keyed by the constants would not find
-     * them in the clone (rendering hints, attributes of styled text).
+     * them in the clone (rendering hints, attributes of styled text). Also fonts: a font used for text refers to the
+     * font of the platform, which keeps its glyphs by soft references.
      */
     private static final List<String> IMMUTABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
-        "java.awt.RenderingHints$Key", "sun.awt.SunHints$Value",
+        "java.awt.RenderingHints$Key", "sun.awt.SunHints$Value", "java.awt.Font",
         "javax.swing.text.StyleConstants", "javax.swing.text.html.HTML$Tag", "javax.swing.text.html.HTML$Attribute",
         "javax.swing.text.html.CSS$Attribute",
         "javax.print.attribute.EnumSyntax",

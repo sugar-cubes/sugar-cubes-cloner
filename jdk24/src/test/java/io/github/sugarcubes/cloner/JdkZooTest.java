@@ -244,6 +244,7 @@ import javax.swing.JTree;
 import javax.swing.KeyStroke;
 import javax.swing.SwingWorker;
 import javax.swing.UIManager;
+import javax.swing.plaf.FontUIResource;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.text.SimpleAttributeSet;
 import javax.swing.text.StyleConstants;
@@ -895,10 +896,16 @@ class JdkZooTest {
         zoo.section("AWT, headless");
         zoo.copied("Color", () -> new Color(10, 20, 30, 40));
         zoo.copied("Color.RED", () -> Color.RED);
-        zoo.copied("Font", () -> new Font("Dialog", Font.BOLD, 12),
-            (c, o) -> Assertions.assertEquals(12f, c.getSize2D()));
-        zoo.copied("Font with attributes", () -> new Font(Map.of(TextAttribute.WEIGHT, TextAttribute.WEIGHT_BOLD,
-            TextAttribute.SIZE, 14f)), (c, o) -> Assertions.assertTrue(c.isBold()));
+        zoo.shared("Font", () -> new Font("Dialog", Font.BOLD, 12));
+        zoo.shared("Font with attributes", () -> new Font(Map.of(TextAttribute.WEIGHT, TextAttribute.WEIGHT_BOLD,
+            TextAttribute.SIZE, 14f)));
+        // refers to the font of the platform, which keeps its glyphs by soft references
+        zoo.shared("Font used for text", () -> {
+            Font font = new Font("Dialog", Font.PLAIN, 12);
+            new TextLayout("text", font, new FontRenderContext(null, true, true));
+            return font;
+        });
+        zoo.shared("FontUIResource", () -> new FontUIResource("Dialog", Font.PLAIN, 12));
         zoo.copied("Point", () -> new Point(1, 2));
         zoo.copied("Dimension", () -> new Dimension(3, 4));
         zoo.copied("Rectangle", () -> new Rectangle(1, 2, 3, 4));

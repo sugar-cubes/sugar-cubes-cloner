@@ -5,8 +5,9 @@ The cloner knows how to treat the types of the JDK; your [configuration](configu
 ## Shared: immutable values
 
 The clone references the same instances: strings, boxed primitives, `BigInteger`, `BigDecimal`, `java.time` values,
-`UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, the empty collections of
-`Collections`, enums and `Class` objects.
+`UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, AWT fonts (`Font`), the
+empty collections of `Collections`, enums and `Class` objects. A font used for text refers to the font of the platform,
+which keeps its glyphs by soft references: a copy would fail.
 
 Constants which the JDK compares by identity are shared as well, a copy would not equal them: `TextAttribute`,
 `Format.Field`, `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key` and its values, `StyleConstants`,
