@@ -7,7 +7,7 @@
   "excludeFolders": [
     ".github",
     "buildSrc",
-    "checkstyle",
+    "config",
     "gradle",
     "docs/src/overrides",
     "jdk8",

@@ -5,7 +5,7 @@ plugins {
 
 checkstyle {
     toolVersion = catalogVersion("checkstyle")
-    configFile = rootProject.file("checkstyle/checkstyle.xml")
+    configFile = rootProject.file("config/checkstyle/checkstyle.xml")
     sourceSets = listOf(project.java.sourceSets["main"])
     // JavadocPackage in the config; the modules of the newer JDK versions set ignore
     configProperties["javadocPackageSeverity"] = "error"
