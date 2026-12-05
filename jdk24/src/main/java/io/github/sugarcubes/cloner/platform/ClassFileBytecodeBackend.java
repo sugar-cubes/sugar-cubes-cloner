@@ -67,7 +67,7 @@ public final class ClassFileBytecodeBackend implements BytecodeBackend {
     private static final ClassFile CLASS_FILE = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
         ClassHierarchyResolver.defaultResolver().orElse(ClassFileBytecodeBackend::objectSubclass)));
 
-    private static ClassHierarchyResolver.ClassHierarchyInfo objectSubclass(ClassDesc type) {
+    private static ClassHierarchyResolver.ClassHierarchyInfo objectSubclass(@SuppressWarnings("unused") ClassDesc type) {
         return ClassHierarchyResolver.ClassHierarchyInfo.ofClass(ConstantDescs.CD_Object);
     }
 

@@ -127,6 +127,23 @@ results are in `jdk9/build/results/jmh`. Run them on an idle machine, the number
 one run: compare changes with more forks and iterations (`-f 3 -i 10`), `-prof gc` shows the bytes allocated per clone
 and `-prof jfr` records a profile.
 
+## Code checks
+
+`check` runs the analyzers of the code on the main sources of the modules `jdk*` and `sugar-cubes-cloner-tools`; the
+reports are in `build/reports` of the modules:
+
+- [Checkstyle](https://checkstyle.org) (`checkstyleMain`): the code style and the Javadoc,
+  [checkstyle.xml](config/checkstyle/checkstyle.xml);
+- [PMD](https://pmd.github.io) (`pmdMain`): bugs, bad practices and problems of the design,
+  [ruleset.xml](config/pmd/ruleset.xml).
+
+The rule set of PMD takes the categories bestpractices, design, errorprone, multithreading, performance and security
+without the rules which contradict what the cloner does (Unsafe, reflection, the identity of objects, the types of the
+JDK it copies), each excluded rule with the reason. A single exception to a rule is suppressed where it is, by
+`@SuppressWarnings` with a comment. The metrics of the design of PMD (`GodClass`, `CouplingBetweenObjects`,
+`CyclomaticComplexity` and others) list the classes which exceed them now: these are the known debt, a class leaves its
+list when it is split or simplified, a new class which exceeds a metric fails the build.
+
 ## API compatibility
 
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and

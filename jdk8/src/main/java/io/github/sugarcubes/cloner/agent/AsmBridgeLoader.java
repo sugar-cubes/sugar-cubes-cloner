@@ -60,7 +60,7 @@ final class AsmBridgeLoader extends ClassLoader {
         if (name.startsWith(ASM)) {
             return asm.loadClass(name);
         }
-        if (!name.equals(BACKEND) && !name.startsWith(BACKEND + "$")) {
+        if (!BACKEND.equals(name) && !name.startsWith(BACKEND + "$")) {
             return super.loadClass(name, resolve);
         }
         synchronized (getClassLoadingLock(name)) {

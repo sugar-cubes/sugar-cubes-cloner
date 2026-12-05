@@ -174,6 +174,8 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
      * Creates the clone from values some of which are not complete yet because of a reference cycle, and checks that
      * the constructor keeps them as is.
      */
+    // the failure of the constructor is the cause, ClonerException only wraps it
+    @SuppressWarnings("PMD.PreserveStackTrace")
     private T createWithIncomplete(T original, Object[] copies, boolean[] incomplete) {
         T clone;
         try {

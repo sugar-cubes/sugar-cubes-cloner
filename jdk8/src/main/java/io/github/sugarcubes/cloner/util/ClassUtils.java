@@ -26,7 +26,7 @@ import static io.github.sugarcubes.cloner.util.ClonerExceptionUtils.replaceExcep
  *
  * @author Maxim Butov
  */
-public class ClassUtils {
+public final class ClassUtils {
 
     /**
      * The platform class loader (JDK 9+) or the extension class loader (JDK 8).

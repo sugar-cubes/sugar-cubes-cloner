@@ -48,6 +48,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
     /**
      * Constructor of the generated class: while a copier lives, the shared cache keeps the class.
      */
+    @SuppressWarnings("unused")
     private Object constructor;
 
     /**

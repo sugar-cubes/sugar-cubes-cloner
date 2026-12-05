@@ -243,7 +243,7 @@ public final class BuildBytecode implements Closeable {
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!name.equals(CLASS_FILE_BACKEND) && !name.startsWith(CLASS_FILE_BACKEND + "$")) {
+            if (!CLASS_FILE_BACKEND.equals(name) && !name.startsWith(CLASS_FILE_BACKEND + "$")) {
                 return super.loadClass(name, resolve);
             }
             synchronized (getClassLoadingLock(name)) {

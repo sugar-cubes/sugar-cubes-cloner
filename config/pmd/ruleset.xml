@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ruleset name="sugar-cubes-cloner"
+         xmlns="http://pmd.sourceforge.net/ruleset/2.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://pmd.sourceforge.net/ruleset/2.0.0 https://pmd.sourceforge.io/ruleset_2_0_0.xsd">
+
+    <description>
+        The rules of PMD for the main sources. The code style and the Javadoc are checked by Checkstyle, so the
+        categories codestyle and documentation are not used. The excluded rules contradict what the library does: it
+        copies objects of any class, compares them by identity, uses Unsafe and reflection, runs code of the users and
+        has hot paths measured by the benchmarks.
+    </description>
+
+    <rule ref="category/java/bestpractices.xml">
+        <!-- the loggers of the agent and the build tools, not hot -->
+        <exclude name="GuardLogStatement"/>
+        <!-- arrays are data of the copiers, not argument lists -->
+        <exclude name="UseVarargs"/>
+        <!-- the sources target Java 8, which does not check switches for exhaustiveness -->
+        <exclude name="ExhaustiveSwitchHasDefault"/>
+        <!-- whether an interface of the API is declared functional is a decision of the API -->
+        <exclude name="ImplicitFunctionalInterface"/>
+        <!-- for (T next; (next = queue.poll()) != null; ) and walks up the class hierarchy -->
+        <exclude name="AvoidReassigningLoopVariables"/>
+        <!-- the cloner copies these types, the copiers name them -->
+        <exclude name="ReplaceJavaUtilVector"/>
+        <exclude name="ReplaceHashtableWithMap"/>
+        <exclude name="LooseCoupling"/>
+        <!-- the internal classes share arrays for speed, the API has no arrays -->
+        <exclude name="MethodReturnsInternalArray"/>
+        <exclude name="ArrayIsStoredDirectly"/>
+        <!-- the signature of a type, built while its copier is planned -->
+        <exclude name="AvoidStringBufferField"/>
+    </rule>
+    <rule ref="category/java/bestpractices.xml/ForLoopVariableCount">
+        <properties>
+            <!-- for (int k = 0, n = length; k < n; k++) -->
+            <property name="maximumVariables" value="2"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/design.xml">
+        <!-- a chain of calls is not a design problem of a library -->
+        <exclude name="LawOfDemeter"/>
+        <!-- ObjectCopier.copy() and the copy context of the API throw any exception of the copied code -->
+        <exclude name="SignatureDeclareThrowsException"/>
+        <exclude name="AvoidUncheckedExceptionsInSignatures"/>
+        <!-- descriptions of classes and fields for the bytecode -->
+        <exclude name="DataClass"/>
+        <!-- the classes of the platforms are created by reflection -->
+        <exclude name="PublicMemberInNonPublicType"/>
+        <!-- the known debt, see the rules below: new classes are checked, the listed ones are to be split -->
+        <exclude name="GodClass"/>
+        <exclude name="CouplingBetweenObjects"/>
+        <exclude name="CyclomaticComplexity"/>
+        <exclude name="CognitiveComplexity"/>
+        <exclude name="TooManyMethods"/>
+        <exclude name="ExcessiveImports"/>
+        <exclude name="ExcessiveParameterList"/>
+    </rule>
+
+    <!--
+        The known debt: classes which the metrics of the design report. Each list is to become shorter; a class is
+        removed from a list when it is split or simplified, a new class is not added.
+    -->
+    <rule ref="category/java/design.xml/GodClass">
+        <properties>
+            <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
+                'AbstractCopyContext', 'ClassHierarchy', 'CloneSlot', 'CopierTemplate', 'ReflectionClonerBuilder',
+                'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/CouplingBetweenObjects">
+        <properties>
+            <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
+                'AbstractCopyContext', 'ClassFileBytecodeBackend', 'CopierGenerator', 'ReflectionClonerBuilder',
+                'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/CyclomaticComplexity">
+        <properties>
+            <property name="violationSuppressXPath" value="ancestor-or-self::ClassDeclaration[@SimpleName = (
+                'AbstractCopyContext', 'FieldValues', 'FieldsCopier', 'ReflectionCopierProvider', 'TypeKinds8')]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/CognitiveComplexity">
+        <properties>
+            <property name="violationSuppressXPath" value="ancestor::ClassDeclaration[@SimpleName = (
+                'CopierGenerator')]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/TooManyMethods">
+        <properties>
+            <!-- the bridges of Unsafe and the emitter of the bytecode mirror wide APIs -->
+            <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
+                'UnsafeBridge', 'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter',
+                'Emitter', 'AbstractCopyContext', 'CloneSlot', 'ConcurrentCloneSlot', 'CopierTemplate',
+                'RegistrationContext', 'ReflectionClonerBuilder', 'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/ExcessiveImports">
+        <properties>
+            <property name="violationSuppressXPath" value="self::CompilationUnit[ClassDeclaration[@SimpleName = (
+                'ClassFileBytecodeBackend', 'CopyConstructorProcessor', 'ReflectionClonerBuilder',
+                'ReflectionCopierProvider')]]"/>
+        </properties>
+    </rule>
+    <rule ref="category/java/design.xml/ExcessiveParameterList">
+        <properties>
+            <property name="violationSuppressXPath" value="ancestor::ClassDeclaration[@SimpleName = (
+                'ReflectionCopierProvider')]"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/errorprone.xml">
+        <!-- Unsafe and the internals of the JDK are mechanisms of the toolset -->
+        <exclude name="UnsupportedJdkApiUsage"/>
+        <exclude name="AvoidAccessibilityAlteration"/>
+        <!-- accessors without get, as records have them -->
+        <exclude name="AvoidFieldNameMatchingMethodName"/>
+        <!-- the copies of a graph are identified by the identity of the originals -->
+        <exclude name="CompareObjectsWithEquals"/>
+        <!-- for (T next; (next = queue.poll()) != null; ), pending[count++] = k -->
+        <exclude name="AssignmentInOperand"/>
+        <!-- the names of the arguments in the messages of the checks -->
+        <exclude name="AvoidDuplicateLiterals"/>
+        <exclude name="AvoidLiteralsInIfCondition"/>
+        <!-- CopyAction.CLEAR and the released references of the copy contexts -->
+        <exclude name="NullAssignment"/>
+        <!-- the engine reports any failure of the code of the users as ClonerException -->
+        <exclude name="AvoidCatchingGenericException"/>
+        <!-- the class loaders of the copied classes, not the context class loader of J2EE -->
+        <exclude name="UseProperClassLoader"/>
+    </rule>
+    <rule ref="category/java/errorprone.xml/EmptyCatchBlock">
+        <properties>
+            <!-- a comment tells why the exception is expected -->
+            <property name="allowCommentedBlocks" value="true"/>
+        </properties>
+    </rule>
+
+    <rule ref="category/java/multithreading.xml">
+        <!-- the parallel mode runs on threads and locks of its own, measured by the stress tests -->
+        <exclude name="DoNotUseThreads"/>
+        <exclude name="AvoidSynchronizedAtMethodLevel"/>
+        <exclude name="AvoidSynchronizedStatement"/>
+        <exclude name="AvoidUsingVolatile"/>
+        <!-- maps confined to a thread or a clone -->
+        <exclude name="UseConcurrentHashMap"/>
+    </rule>
+
+    <rule ref="category/java/performance.xml">
+        <!-- the hot paths are measured by the benchmarks, not guessed -->
+        <exclude name="AvoidInstantiatingObjectsInLoops"/>
+        <exclude name="InsufficientStringBufferDeclaration"/>
+        <exclude name="AvoidArrayLoops"/>
+        <exclude name="UseArraysAsList"/>
+    </rule>
+
+    <rule ref="category/java/security.xml"/>
+
+</ruleset>

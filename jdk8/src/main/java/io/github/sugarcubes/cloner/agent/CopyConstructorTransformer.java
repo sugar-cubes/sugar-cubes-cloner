@@ -85,6 +85,8 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
     }
 
     @Override
+    // null leaves the class as it is, see ClassFileTransformer
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
         ProtectionDomain protectionDomain, byte[] classfileBuffer) {
         Set<String> loaded = loadedBefore;
@@ -109,6 +111,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
      *
      * @return new class file, or {@code null} if the class stays as it is
      */
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     private byte[] enhance(ClassLoader loader, String className, byte[] bytes, Set<String> loaded) {
         if (!seesCloner(loader)) {
             reportOnce(loader, "Copy constructors: the class loader %s does not see the cloner, its classes get no "

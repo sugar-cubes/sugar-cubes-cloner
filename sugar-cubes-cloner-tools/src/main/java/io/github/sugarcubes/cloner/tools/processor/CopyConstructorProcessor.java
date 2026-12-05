@@ -93,8 +93,6 @@ public class CopyConstructorProcessor extends AbstractProcessor {
      */
     private BuildBytecode bytecode = BuildBytecode.asm();
 
-    private boolean enhance;
-
     @Override
     public Set<String> getSupportedAnnotationTypes() {
         return Collections.singleton("*");
@@ -117,7 +115,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (masks.isEmpty()) {
             return;
         }
-        enhance = !"false".equals(environment.getOptions().get(ENHANCE));
+        boolean enhance = !"false".equals(environment.getOptions().get(ENHANCE));
         Optional<JavacTask> task = enhance ? JavacTasks.of(environment) : Optional.empty();
         if (task.isPresent()) {
             bytecode = clonerBytecode();
@@ -150,7 +148,6 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         else {
             warning(null, String.format("cannot add copy constructors: the compiler is not javac or its environment "
                 + "%s is not supported; use the Maven or Gradle plugin", environment.getClass().getName()));
-            enhance = false;
         }
     }
 

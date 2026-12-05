@@ -22,7 +22,7 @@ import io.github.sugarcubes.cloner.ClonerException;
  *
  * @author Maxim Butov
  */
-public class ClonerExceptionUtils {
+public final class ClonerExceptionUtils {
 
     /**
      * A variant of Callable.

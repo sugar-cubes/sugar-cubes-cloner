@@ -143,6 +143,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     @Override
+    // the failure of a copier is thrown as it is, not wrapped into ExecutionException
+    @SuppressWarnings("PMD.PreserveStackTrace")
     public void complete() throws Throwable {
         Queue<Future<?>> futures = this.futures;
         for (Future<?> future; (future = futures.poll()) != null; ) {

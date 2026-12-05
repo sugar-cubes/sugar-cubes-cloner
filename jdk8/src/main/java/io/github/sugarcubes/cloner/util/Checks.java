@@ -20,7 +20,7 @@ package io.github.sugarcubes.cloner.util;
  *
  * @author Maxim Butov
  */
-public class Checks {
+public final class Checks {
 
     /**
      * Error for code blocks which normally must never be executed.
@@ -28,7 +28,18 @@ public class Checks {
      * @return nothing, throws {@link IllegalStateException}
      */
     public static IllegalStateException mustNotHappen() {
-        throw new IllegalStateException("Must not happen.");
+        throw mustNotHappen(null);
+    }
+
+    /**
+     * Throws {@link IllegalStateException} with the cause.
+     *
+     * @param cause the exception which must not happen
+     * @return never returns
+     * @throws IllegalStateException always
+     */
+    public static IllegalStateException mustNotHappen(Throwable cause) {
+        throw new IllegalStateException("Must not happen.", cause);
     }
 
     /**

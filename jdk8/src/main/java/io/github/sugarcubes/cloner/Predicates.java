@@ -30,7 +30,7 @@ import io.github.sugarcubes.cloner.util.Checks;
  * @author Maxim Butov
  */
 @SuppressWarnings("checkstyle:MultipleStringLiterals")
-public class Predicates {
+public final class Predicates {
 
     /**
      * Always true predicate.

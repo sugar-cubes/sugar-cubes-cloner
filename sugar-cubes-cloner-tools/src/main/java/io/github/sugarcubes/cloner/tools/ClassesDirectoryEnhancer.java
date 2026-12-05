@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,7 +62,7 @@ public final class ClassesDirectoryEnhancer {
      */
     public static final class Report {
 
-        private final Map<CopyConstructorEnhancer.Status, Integer> counts = new HashMap<>();
+        private final Map<CopyConstructorEnhancer.Status, Integer> counts = new EnumMap<>(CopyConstructorEnhancer.Status.class);
 
         private String engine;
 

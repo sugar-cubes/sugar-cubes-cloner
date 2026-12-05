@@ -147,12 +147,13 @@ final class IdentitySlotMap implements SlotMap {
     private void insert(int index, int hash, CloneSlot slot) {
         int newSize = size + 1;
         // keeps the load factor at most 2/3; the empty tables are always replaced
+        int at = index;
         if (newSize + (newSize << 1) > hashes.length << 1) {
             resize();
-            index = indexOf(slot.original, hash);
+            at = indexOf(slot.original, hash);
         }
-        hashes[index] = hash;
-        slots[index] = slot;
+        hashes[at] = hash;
+        slots[at] = slot;
         size = newSize;
     }
 

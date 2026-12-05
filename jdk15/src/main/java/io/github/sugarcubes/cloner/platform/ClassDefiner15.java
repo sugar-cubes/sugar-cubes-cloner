@@ -94,8 +94,8 @@ class ClassDefiner15 implements ClassDefiner {
             return TrustedLookup.byReflection().in(host);
         }
         catch (LinkageError e) {
-            throw new IllegalAccessException(String.format("No full access to %s: open java.base/java.lang.invoke to "
-                + "the cloner.", host.getName()));
+            throw (IllegalAccessException) new IllegalAccessException(String.format("No full access to %s: open "
+                + "java.base/java.lang.invoke to the cloner.", host.getName())).initCause(e);
         }
     }
 

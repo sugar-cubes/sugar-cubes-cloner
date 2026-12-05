@@ -245,6 +245,7 @@ abstract class CloneSlot {
      * @param clone clone
      * @return subscriptions to notify, or {@code null} if the clone is already registered
      */
+    @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     List<Subscription> register(Object clone) {
         if (this.clone != null) {
             return null;

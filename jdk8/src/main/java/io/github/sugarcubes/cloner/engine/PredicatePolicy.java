@@ -74,6 +74,8 @@ public class PredicatePolicy<I> extends AbstractMappedPolicy<I, Predicate<I>> {
     }
 
     @Override
+    // the internal exception only carries the actions to the message
+    @SuppressWarnings("PMD.PreserveStackTrace")
     public CopyAction getAction(I input) {
         Stream<CopyAction> actions = entrySet().stream()
             .filter(e -> e.getKey().test(input))
@@ -87,6 +89,8 @@ public class PredicatePolicy<I> extends AbstractMappedPolicy<I, Predicate<I>> {
     }
 
     static class MultipleActionException extends IllegalStateException {
+
+        private static final long serialVersionUID = 1L;
 
         final List<CopyAction> actions;
 

@@ -25,6 +25,11 @@ import java.util.function.Supplier;
 public class ClonerException extends RuntimeException {
 
     /**
+     * The value computed for the class of 2.3.0 and the earlier versions, so they read the serialized exceptions.
+     */
+    private static final long serialVersionUID = -4274934368812992713L;
+
+    /**
      * Constructor with message and cause.
      *
      * @param message message

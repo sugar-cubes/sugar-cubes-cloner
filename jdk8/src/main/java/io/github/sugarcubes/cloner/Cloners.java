@@ -35,7 +35,7 @@ package io.github.sugarcubes.cloner;
  *
  * @author Maxim Butov
  */
-public class Cloners {
+public final class Cloners {
 
     /**
      * Returns a new instance of {@link ReflectionClonerBuilder}.

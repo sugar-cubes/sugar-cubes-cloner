@@ -26,9 +26,9 @@ import java.lang.instrument.Instrumentation;
  *
  * @author Maxim Butov
  */
-public class ClonerAgent {
+public final class ClonerAgent {
 
-    private static Instrumentation instrumentation;
+    private static volatile Instrumentation instrumentation;
 
     /**
      * Agent entry point when the JVM starts with {@code -javaagent}.
@@ -52,7 +52,7 @@ public class ClonerAgent {
         initialize(instrumentation);
     }
 
-    private static void initialize(Instrumentation instrumentation) {
+    private static synchronized void initialize(Instrumentation instrumentation) {
         if (ClonerAgent.instrumentation == null) {
             ClonerAgent.instrumentation = instrumentation;
         }
@@ -60,6 +60,9 @@ public class ClonerAgent {
 
     public static Instrumentation getInstrumentation() {
         return instrumentation;
+    }
+
+    private ClonerAgent() {
     }
 
 }

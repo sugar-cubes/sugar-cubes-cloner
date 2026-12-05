@@ -30,10 +30,7 @@ public final class NarcissusUtils {
      * @return {@code true} if Narcissus can be used
      */
     public static boolean isNarcissusAvailable() {
-        if (!ClassUtils.isClassAvailable(NARCISSUS_CLASS)) {
-            return false;
-        }
-        return ClonerExceptionUtils.replaceException(
+        return ClassUtils.isClassAvailable(NARCISSUS_CLASS) && ClonerExceptionUtils.replaceException(
             () -> Class.forName(NARCISSUS_CLASS).getField("libraryLoaded").getBoolean(null));
     }
 

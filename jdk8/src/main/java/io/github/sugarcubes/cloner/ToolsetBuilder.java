@@ -397,7 +397,7 @@ public final class ToolsetBuilder {
             unsafe.objectFieldOffset(MemoryAccessProbe.class.getDeclaredField("value"));
         }
         catch (NoSuchFieldException e) {
-            throw Checks.mustNotHappen();
+            throw Checks.mustNotHappen(e);
         }
         catch (UnsupportedOperationException e) {
             throw new ClonerException("The JVM denies the memory access of Unsafe (--sun-misc-unsafe-memory-access): "
