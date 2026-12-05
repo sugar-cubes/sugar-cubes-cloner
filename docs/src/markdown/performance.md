@@ -39,21 +39,27 @@ generated copiers.
 
 ## Other libraries
 
-`ClonersBenchmark` compares the default cloner with [Kryo](https://github.com/EsotericSoftware/kryo) (`copy()`, with
-reference tracking, so shared objects and cycles are kept as the cloner keeps them),
-[Cloning](https://github.com/kostaskougios/cloning) and Java serialization to a byte array and back. Three graphs: 1000
-orders of own classes with 10 lines each, a large random graph of JDK types (collections, maps, arrays, boxed values,
-dates), a small one of them for the cost of a call. Time of a clone, JMH, Intel Core i7-7700:
+`ClonersBenchmark` compares the default cloner with [Kryo](https://github.com/EsotericSoftware/kryo) 5.7.1 (`copy()`,
+with reference tracking, so shared objects and cycles are kept as the cloner keeps them),
+[Apache Fory](https://fory.apache.org) 1.7.8 (`copy()` in the Java mode with reference tracking, the same reason),
+[Cloning](https://github.com/kostaskougios/cloning) 1.13.0 and Java serialization to a byte array and back. Three
+graphs: 1000 orders of own classes with 10 lines each, a large random graph of JDK types (collections, maps, arrays,
+boxed values, dates), a small one of them for the cost of a call. Time of a clone, JMH, Intel Core i7-9700F, JDK
+17.0.15 and 25.0.5:
 
 | Library        | Orders, JDK 17 | Orders, JDK 25 | JDK types, JDK 17 | JDK types, JDK 25 | Small, JDK 17 | Small, JDK 25 |
 |----------------|---------------:|---------------:|------------------:|------------------:|--------------:|--------------:|
-| the cloner     |        1.34 ms |        1.40 ms |           8.5 ms  |           8.9 ms  |        4.0 us |        4.0 us |
-| Kryo           |        2.33 ms |        1.90 ms |          14.4 ms  |          15.1 ms  |        5.0 us |        3.4 us |
-| Cloning        |        1.80 ms |        1.78 ms |          13.0 ms  |          18.2 ms  |        8.4 us |        8.8 us |
-| serialization  |        9.39 ms |        8.04 ms |          46.4 ms  |          45.8 ms  |      107 us   |      101 us   |
+| the cloner     |        1.48 ms |        1.59 ms |           8.5 ms  |           8.8 ms  |        4.2 us |        4.4 us |
+| Fory           |        1.09 ms |        1.74 ms |          fails    |          fails    |        2.0 us |        2.2 us |
+| Kryo           |        2.11 ms |        1.83 ms |          12.4 ms  |          10.4 ms  |        3.9 us |        2.9 us |
+| Cloning        |        1.59 ms |        1.55 ms |          11.8 ms  |          13.8 ms  |        7.5 us |        8.1 us |
+| serialization  |        7.62 ms |        7.12 ms |          42.6 ms  |          40.1 ms  |       99 us   |       94 us   |
 
-The cloner is the fastest on graphs; on a small graph Kryo on JDK 25 is ahead by a fraction of a microsecond, the
-cost of the context of a clone. Serialization is 5-27 times slower than the cloner and needs `Serializable` classes.
+The cloner is the fastest on the graph of JDK types, where Fory fails on the entries of a `Hashtable`. On the orders
+Fory is the fastest on JDK 17, on JDK 25 the cloner, Cloning and Fory are within 13% of each other. On a small graph
+Fory and Kryo are ahead by one or two microseconds, the cost of the context of a clone. Serialization is 4-24 times
+slower than the cloner and needs `Serializable` classes. Fory and Kryo copy by their serializers: they need the
+configuration above, and Fory a class registration in its default mode, see [Alternatives](alternatives.md).
 How to run the benchmarks is told in
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#benchmarks).
 

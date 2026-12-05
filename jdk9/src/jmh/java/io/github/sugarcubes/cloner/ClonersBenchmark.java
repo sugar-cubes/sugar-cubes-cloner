@@ -40,6 +40,8 @@ import org.openjdk.jmh.annotations.Warmup;
 import com.esotericsoftware.kryo.Kryo;
 import com.esotericsoftware.kryo.util.DefaultInstantiatorStrategy;
 
+import org.apache.fory.Fory;
+
 import io.github.sugarcubes.cloner.model.Orders;
 
 /**
@@ -69,6 +71,7 @@ public class ClonersBenchmark {
     private Cloner cloner;
     private Kryo kryo;
     private com.rits.cloning.Cloner cloning;
+    private Fory fory;
 
     private Object graph;
 
@@ -81,6 +84,9 @@ public class ClonersBenchmark {
         kryo.setReferences(true);
         kryo.setInstantiatorStrategy(new DefaultInstantiatorStrategy(new StdInstantiatorStrategy()));
         cloning = new com.rits.cloning.Cloner();
+        // the Java mode (the default cross-language one needs every class registered), shared objects and cycles as the
+        // cloner keeps them (without it shared objects are copied twice and cycles overflow the stack)
+        fory = Fory.builder().withXlang(false).requireClassRegistration(false).withRefCopy(true).build();
 
         // the same graph in every fork and run
         TestObjectFactory.seed(42);
@@ -124,6 +130,11 @@ public class ClonersBenchmark {
     @Benchmark
     public Object cloning() {
         return cloning.deepClone(graph);
+    }
+
+    @Benchmark
+    public Object fory() {
+        return fory.copy(graph);
     }
 
 }

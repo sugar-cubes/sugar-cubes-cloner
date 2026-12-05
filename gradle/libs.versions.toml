@@ -47,6 +47,8 @@ kryo = "5.7.1"
 cloning = "1.13.0-jdk8"
 # the same library built for Java 11, which its users on JDK 11+ take: the tests of the migration from it
 cloning-java11 = "1.13.0"
+# Apache Fory (formerly Fury), a serialization framework with an in-memory copy
+fory = "1.7.8"
 
 # Tests with the classes of other JVM languages, one module of tests/ per version
 kotlin1 = "1.9.25"
@@ -87,6 +89,7 @@ slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 kryo = { module = "com.esotericsoftware:kryo", version.ref = "kryo" }
 cloning = { module = "io.github.kostaskougios:cloning", version.ref = "cloning" }
 cloning-java11 = { module = "io.github.kostaskougios:cloning", version.ref = "cloning-java11" }
+fory = { module = "org.apache.fory:fory-core", version.ref = "fory" }
 
 kotlinx-coroutines1 = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines1" }
 kotlinx-coroutines2 = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines2" }

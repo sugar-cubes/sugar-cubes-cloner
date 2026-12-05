@@ -23,6 +23,7 @@ dependencies {
 
     jmh(libs.kryo)
     jmh(libs.cloning)
+    jmh(libs.fory)
     jmh(libs.asm)
     jmh(libs.narcissus)
     // the multi-release jar: benchmarks run the platform of the running JDK, not the one of this module
