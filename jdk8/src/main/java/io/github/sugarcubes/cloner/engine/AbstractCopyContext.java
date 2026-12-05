@@ -336,6 +336,10 @@ public abstract class AbstractCopyContext implements CopyContext {
                 ? createTwoPhase(original, (TwoPhaseObjectCopier<T>) copier, slot)
                 : createSinglePhase(original, copier, slot);
         }
+        catch (Throwable e) {
+            failure(e);
+            throw e;
+        }
         finally {
             failSubscriptions(slot.release(false));
         }
@@ -475,6 +479,11 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
         catch (UncopyableObjectException e) {
             e.addHolder(original.getClass());
+            failure(e);
+            throw e;
+        }
+        catch (Throwable e) {
+            failure(e);
             throw e;
         }
         finally {
@@ -482,6 +491,15 @@ public abstract class AbstractCopyContext implements CopyContext {
             slot.release(false);
         }
         return true;
+    }
+
+    /**
+     * Learns of a failure of a copy, before the slot of the object is marked failed and the objects waiting for it
+     * fail with {@link #failed(Object)}.
+     *
+     * @param e failure
+     */
+    void failure(Throwable e) {
     }
 
     /**
@@ -502,7 +520,20 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return exception
      */
     static ClonerException failed(Object original) {
-        return new ClonerException(String.format("Copying of %s failed.", describe(original)));
+        return new DependencyFailedException(String.format("Copying of %s failed.", describe(original)));
+    }
+
+    /**
+     * Failure of a copy because an object it needs has failed in another place: not the cause.
+     */
+    static final class DependencyFailedException extends ClonerException {
+
+        private static final long serialVersionUID = 1L;
+
+        DependencyFailedException(String message) {
+            super(message);
+        }
+
     }
 
     private static ClonerException cycle(Object original) {

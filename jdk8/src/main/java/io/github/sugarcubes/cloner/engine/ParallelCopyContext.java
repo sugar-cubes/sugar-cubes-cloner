@@ -28,6 +28,7 @@ import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
@@ -58,6 +59,12 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private final ThreadLocal<CloneSlot> owner = new ThreadLocal<>();
 
     /**
+     * The first failure which is a cause, not a failure because of another one: the futures report failures in their
+     * order, a copy waiting for a failed object may come first.
+     */
+    private final AtomicReference<Throwable> firstFailure = new AtomicReference<>();
+
+    /**
      * Types whose constants are registered as singletons.
      */
     private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
@@ -82,6 +89,13 @@ public class ParallelCopyContext extends AbstractCopyContext {
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
         this.executor = executor;
+    }
+
+    @Override
+    void failure(Throwable e) {
+        if (!(e instanceof DependencyFailedException)) {
+            firstFailure.compareAndSet(null, e);
+        }
     }
 
     @Override
@@ -142,7 +156,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
             }
             catch (ExecutionException e) {
                 cancel();
-                throw e.getCause();
+                Throwable cause = firstFailure.get();
+                throw cause != null ? cause : e.getCause();
             }
         }
     }
