@@ -7,9 +7,10 @@
 
 Notes for coding agents:
 
-- This is not the library `uk.com.robust-it:cloning` (`com.rits.cloning.Cloner`, `deepClone()`), not Kryo and not
-  `SerializationUtils.clone()` of Apache Commons Lang. Do not use their API with this library: there is no
-  `deepClone()`, no `new Cloner()`, no `Cloner.standard()`.
+- This is not the library cloning (`io.github.kostaskougios:cloning`, formerly `uk.com.robust-it:cloning`,
+  `com.rits.cloning.Cloner`, `deepClone()`), not Kryo and not `SerializationUtils.clone()` of Apache Commons Lang. Do
+  not use their API with this library: there is no `deepClone()`, no `new Cloner()`, no `Cloner.standard()`. The
+  equivalents of the methods of cloning: [Migrating from cloning](https://sugar-cubes.github.io/sugar-cubes-cloner/migration/).
 - Classes need no `Serializable`, no `Cloneable`, no constructors, no annotations. Constructors of the copied classes
   are not called (records are created by their canonical constructors), so field initializers and `init` blocks do
   not run for clones.
@@ -38,7 +39,7 @@ Notes for coding agents:
 ```java
 import io.github.sugarcubes.cloner.*;
 
-Order clone = Cloners.clone(order);                   // a new default cloner per call: fine for rare calls
+Order clone = Cloners.clone(order);                   // the default cloner, its copiers are shared by all calls
 
 Cloner cloner = Cloners.builder()                     // Cloners.defaults() is the default cloner
     .typeAction(Predicates.subclass(Connection.class), CopyAction.ORIGINAL)  // a type and its subtypes
@@ -126,12 +127,16 @@ warnings or allow what other toolsets and future defaults restrict.
 
 ## Docs
 
+- [All pages in one file](https://sugar-cubes.github.io/sugar-cubes-cloner/llms-full.txt): the whole documentation
+  for reading at once
 - [Getting started](https://sugar-cubes.github.io/sugar-cubes-cloner/getting-started/): the first clone, cloners,
   errors, Java modules
 - [Dependencies](https://sugar-cubes.github.io/sugar-cubes-cloner/dependencies/): optional libraries, JDK modules,
   jlink and the module path
 - [Alternatives](https://sugar-cubes.github.io/sugar-cubes-cloner/alternatives/): other ways to copy objects, when
   no cloner is needed
+- [Migrating from cloning](https://sugar-cubes.github.io/sugar-cubes-cloner/migration/): every method of
+  `com.rits.cloning.Cloner` and its equivalent
 - [Configuration](https://sugar-cubes.github.io/sugar-cubes-cloner/configuration/): actions, values, policies,
   annotations, custom copiers
 - [Modes](https://sugar-cubes.github.io/sugar-cubes-cloner/modes/): sequential, recursive, parallel, cycles

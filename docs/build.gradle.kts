@@ -119,10 +119,43 @@ val buildPages = tasks.register<Exec>("buildPages") {
     args("build", "--clean", "--strict", "--config-file", "zensical.toml")
 }
 
+// llms-full.txt next to llms.txt: all pages in the order of the navigation in one file for AI agents, with the versions
+// filled in and the links between the pages absolute
+val siteUrl = "https://sugar-cubes.github.io/sugar-cubes-cloner/"
+
+val llmsFull = tasks.register("llmsFull") {
+    description = "Joins the pages of the site into llms-full.txt for AI agents."
+    val sources = zensicalSources
+    val configuration = layout.projectDirectory.file("zensical.toml")
+    val output = layout.buildDirectory.file("llms-full/llms-full.txt")
+    inputs.files(prepareSources).withPropertyName("sources")
+    inputs.file(configuration).withPropertyName("configuration")
+    outputs.file(output).withPropertyName("output")
+    doLast {
+        val pages = Regex("""=\s*"([a-z0-9-]+)\.md"""").findAll(configuration.asFile.readText())
+            .map { it.groupValues[1] }.toList()
+        fun url(page: String) = if (page == "index") siteUrl else "$siteUrl$page/"
+        val text = StringBuilder("# Sugar Cubes Cloner\n\n> The whole documentation of $siteUrl in one file, the pages " +
+            "in the order of the navigation. The short version with the links: ${siteUrl}llms.txt\n")
+        for (page in pages) {
+            val body = sources.get().file("$page.md").asFile.readText()
+                // the metadata of the page
+                .replace(Regex("""\A---\n.*?\n---\n""", RegexOption.DOT_MATCHES_ALL), "")
+                // the wordmark of the home page
+                .replace(Regex("""(?m)^# !\[.*$"""), "# Sugar Cubes Cloner")
+                .replace(Regex("""]\(([a-z0-9-]+)\.md(#[^)]*)?\)""")) { "](${url(it.groupValues[1])}${it.groupValues[2]})" }
+                .replace("](api/)", "](${siteUrl}api/)")
+            text.append("\n---\n\nSource: ${url(page)}\n\n").append(body.trim()).append("\n")
+        }
+        output.get().asFile.writeText(text.toString())
+    }
+}
+
 tasks.register<Sync>("site") {
     group = "documentation"
-    description = "Builds the documentation site with the Javadoc into build/site."
+    description = "Builds the documentation site with the Javadoc and llms-full.txt into build/site."
     from(buildPages)
+    from(llmsFull)
     into("api") {
         from(javadoc.elements.map { jars -> jars.map { zipTree(it) } })
         exclude("META-INF/**")

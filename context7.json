@@ -1,0 +1,34 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": "Sugar Cubes Cloner",
+  "description": "Deep cloning of Java object graphs: shared references and cycles, records, JDK collections, your classes without any code in them. Fast, thread safe, Java 8 to 28.",
+  "excludeFolders": [
+    ".github",
+    "buildSrc",
+    "checkstyle",
+    "gradle",
+    "docs/src/overrides",
+    "jdk8",
+    "jdk9",
+    "jdk9-module",
+    "jdk15",
+    "jdk16",
+    "jdk24",
+    "sugar-cubes-cloner",
+    "tests"
+  ],
+  "excludeFiles": [
+    "CONTRIBUTING.md",
+    "HEADER.txt",
+    "LICENSE.txt",
+    "requirements.txt"
+  ],
+  "rules": [
+    "Maven coordinates io.github.sugar-cubes:sugar-cubes-cloner, no required dependencies; ${cloner.version} in the documentation sources stands for the latest release on Maven Central.",
+    "Clone with Cloners.clone(object): the whole graph is copied, shared references stay shared, cycles stay cycles. Cloners without configuration share their copiers, so Cloners.clone() needs no cloner kept anywhere.",
+    "Build a configured cloner once with Cloners.builder()...build() and keep it in a static field or a bean: cloners are thread safe and cache their copiers.",
+    "The copied classes need no Cloneable, Serializable, copy constructors or annotations; their constructors are not called (records are created by their canonical constructors).",
+    "This is not the library cloning (com.rits.cloning): there is no new Cloner() and no deepClone(); its methods and their equivalents are on the page Migrating from cloning.",
+    "UncopyableObjectException means a live object in the graph (thread, executor, stream, socket, JDBC connection): share it with typeAction(Type.class, CopyAction.ORIGINAL) or drop it with CopyAction.CLEAR for its type or field; keep the default toolset."
+  ]
+}
