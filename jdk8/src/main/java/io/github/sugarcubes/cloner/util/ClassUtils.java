@@ -75,6 +75,21 @@ public class ClassUtils {
     }
 
     /**
+     * Initializes the class, so its static fields have their values: field adapters read them without initializing
+     * it. A class not found by its name (a hidden class) is left as it is.
+     *
+     * @param type class
+     */
+    public static void initialize(Class<?> type) {
+        try {
+            Class.forName(type.getName(), true, type.getClassLoader());
+        }
+        catch (ClassNotFoundException e) {
+            // a hidden class, initialized with its first instance
+        }
+    }
+
+    /**
      * Checks whether the class belongs to the JDK: it is loaded by the bootstrap class loader or by the platform
      * (JDK 9+) or extension (JDK 8) class loader.
      *

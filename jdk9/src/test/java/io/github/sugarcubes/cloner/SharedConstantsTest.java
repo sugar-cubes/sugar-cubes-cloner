@@ -91,6 +91,22 @@ public class SharedConstantsTest {
 
     }
 
+    static final class Uninitialized {
+
+        static final Options CONSTANT = new Options();
+
+    }
+
+    static final class UninitializedSingleton {
+
+        private static final Options VALUE = new Options();
+
+        static Options value() {
+            return VALUE;
+        }
+
+    }
+
     private static Cloner cloner(CloningMode mode) {
         return Cloners.builder().mode(mode).build();
     }
@@ -249,6 +265,18 @@ public class SharedConstantsTest {
         Assertions.assertSame(Holder.hidden(), cloneAny(cloner, Holder.hidden()));
         Assertions.assertSame(Holder.mutable, cloneAny(cloner, Holder.mutable));
         Assertions.assertNotSame(Holder.SHARED, cloneAny(cloner, Holder.SHARED));
+    }
+
+    @Test
+    void namedClassesAreInitialized() {
+        // not initialized yet: field adapters read static fields without initializing the class
+        Cloner cloner = Cloners.builder()
+            .constants(Uninitialized.class)
+            .singleton(UninitializedSingleton.class, "VALUE")
+            .build();
+
+        Assertions.assertSame(Uninitialized.CONSTANT, cloneAny(cloner, Uninitialized.CONSTANT));
+        Assertions.assertSame(UninitializedSingleton.value(), cloneAny(cloner, UninitializedSingleton.value()));
     }
 
     @Test

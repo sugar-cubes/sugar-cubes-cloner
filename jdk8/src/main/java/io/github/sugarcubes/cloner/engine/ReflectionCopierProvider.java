@@ -54,6 +54,7 @@ import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.ConcurrentLazyCache;
 import io.github.sugarcubes.cloner.util.Lazy;
@@ -270,6 +271,7 @@ public class ReflectionCopierProvider implements CopierProvider {
             + "toolset with Unsafe field access, which reads static fields.";
         FieldAdapter adapter = toolset.getFieldAdapterFactory().newAdapter(field)
             .orElseThrow(() -> new ClonerException(String.format(message, field)));
+        ClassUtils.initialize(field.getDeclaringClass());
         return ClonerExceptionUtils.replaceException(() -> adapter.getObject(null));
     }
 

@@ -153,6 +153,7 @@ final class ClassConstants {
     }
 
     private Object[] readDeclared(Class<?> type) {
+        ClassUtils.initialize(type);
         return Arrays.stream(type.getDeclaredFields())
             .filter(ClassUtils::isStaticReference)
             .map(this::read)
