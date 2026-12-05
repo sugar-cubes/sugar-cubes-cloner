@@ -49,6 +49,8 @@ final class ConcurrentCloneSlot extends CloneSlot {
     }
 
     @Override
+    // the callers wait in a loop, checking the state and the time left
+    @SuppressWarnings("WaitNotInLoop")
     synchronized void awaitChange(Predicate<CloneSlot> ready, long timeoutMillis) throws InterruptedException {
         if (mustWait(ready)) {
             wait(timeoutMillis);

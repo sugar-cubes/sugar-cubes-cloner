@@ -77,7 +77,7 @@ final class SerialVersionUid {
             byte[] hash = MessageDigest.getInstance("SHA").digest(bytes.toByteArray());
             long version = 0;
             for (int i = Math.min(hash.length, HASH_BYTES) - 1; i >= 0; i--) {
-                version = version << Byte.SIZE | hash[i] & BYTE;
+                version = version << Byte.SIZE | (hash[i] & BYTE);
             }
             return version;
         }

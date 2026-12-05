@@ -143,7 +143,7 @@ final class LanguageTypes {
     private static boolean isKotlinObject(Class<?> type) {
         OptionalInt kind = kotlinKindOf(type);
         return kind.isPresent() && (holdsItself(type, KOTLIN_INSTANCE)
-            || kind.getAsInt() == KOTLIN_CLASS_KIND && isKotlinCompanion(type));
+            || (kind.getAsInt() == KOTLIN_CLASS_KIND && isKotlinCompanion(type)));
     }
 
     /**

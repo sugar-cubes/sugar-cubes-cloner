@@ -5,6 +5,7 @@ plugins {
     id("java-library")
     id("checkstyle-conventions")
     id("pmd-conventions")
+    id("errorprone-conventions")
     id("publishing-conventions")
 }
 

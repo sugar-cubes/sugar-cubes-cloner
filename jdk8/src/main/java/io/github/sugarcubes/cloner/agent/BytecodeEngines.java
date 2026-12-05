@@ -79,8 +79,8 @@ final class BytecodeEngines {
 
     private static BytecodeBackend newBackend(ClassLoader loader) {
         try {
-            return (BytecodeBackend) Class.forName(AsmBridgeLoader.BACKEND, true, loader).getConstructor()
-                .newInstance();
+            return Class.forName(AsmBridgeLoader.BACKEND, true, loader).asSubclass(BytecodeBackend.class)
+                .getConstructor().newInstance();
         }
         catch (ReflectiveOperationException e) {
             throw new IllegalStateException(String.format("Cannot create %s.", AsmBridgeLoader.BACKEND), e);

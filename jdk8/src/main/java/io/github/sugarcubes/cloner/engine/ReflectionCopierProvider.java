@@ -301,10 +301,10 @@ public class ReflectionCopierProvider implements CopierProvider {
      * @throws ClonerException if the toolset cannot read the field
      */
     public Object staticValue(Field field) {
-        String message = "Cannot read field %s: open its package to the cloner with --add-opens JVM option or use a "
-            + "toolset with Unsafe field access, which reads static fields.";
         FieldAdapter adapter = toolset.getFieldAdapterFactory().newAdapter(field)
-            .orElseThrow(() -> new ClonerException(String.format(message, field)));
+            .orElseThrow(() -> new ClonerException(String.format("Cannot read field %s: open its package to the cloner "
+            + "with --add-opens JVM option or use a toolset with Unsafe field access, which reads static fields.",
+            field)));
         ClassUtils.initialize(field.getDeclaringClass());
         return ClonerExceptionUtils.replaceException(() -> adapter.getObject(null));
     }
@@ -450,8 +450,9 @@ public class ReflectionCopierProvider implements CopierProvider {
         }
         JdkPlatform platform = JdkPlatform.current();
         // instances of hidden classes without state (e.g. lambdas capturing nothing) are shared
-        return platform.typeKinds().isHidden(type) && !LambdaValuesModel.hasState(type)
-            || !shallows.contains(type) && (platform.typeKinds().isImmutable(type) || platform.typeKinds().isRuntime(type));
+        return (platform.typeKinds().isHidden(type) && !LambdaValuesModel.hasState(type))
+            || (!shallows.contains(type)
+                && (platform.typeKinds().isImmutable(type) || platform.typeKinds().isRuntime(type)));
     }
 
     /**
@@ -680,7 +681,7 @@ public class ReflectionCopierProvider implements CopierProvider {
         };
         // values of fields and cleared primitive fields are written by the copier by fields
         boolean generatable = Arrays.stream(model.getFields()).noneMatch(field -> fieldValues.valueOf(field) != null
-            || field.getType().isPrimitive() && effective.getAction(field) == CopyAction.CLEAR);
+            || (field.getType().isPrimitive() && effective.getAction(field) == CopyAction.CLEAR));
         Optional<TwoPhaseObjectCopier<?>> generated = generatable ? generatedCopier(model, effective, parent)
             : Optional.empty();
         return generated.orElseGet(() -> new FieldsCopier<>(parent, model, effective, fieldValues, false));

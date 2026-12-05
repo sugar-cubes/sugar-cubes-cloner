@@ -135,7 +135,7 @@ public abstract class ClassHierarchy {
      */
     private Optional<String> shared(String name, LanguageInfo language) {
         if (language.isKotlin() && (language.holdsItself()
-            || language.getKind() == LanguageInfo.CLASS_KIND && isCompanion(name, language))) {
+            || (language.getKind() == LanguageInfo.CLASS_KIND && isCompanion(name, language)))) {
             return Optional.of("a Kotlin singleton, shared by the cloner");
         }
         if (language.isScalaObject() || implementsInterface(name, SCALA_ENUM_VALUE)) {

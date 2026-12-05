@@ -94,7 +94,7 @@ final class IdentitySlotMap implements SlotMap {
         int i = hash & mask;
         while (true) {
             int h = hashes[i];
-            if (h == 0 || h == hash && slots[i].original == original) {
+            if (h == 0 || (h == hash && slots[i].original == original)) {
                 return i;
             }
             i = (i + 1) & mask;

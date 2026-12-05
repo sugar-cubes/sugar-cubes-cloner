@@ -3,6 +3,7 @@ plugins {
     id("optional-dependencies")
     id("checkstyle-conventions")
     id("pmd-conventions")
+    id("errorprone-conventions")
     id("coverage")
     id("build-utils")
 }

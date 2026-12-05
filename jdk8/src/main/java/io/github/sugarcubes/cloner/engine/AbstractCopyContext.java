@@ -66,6 +66,7 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Creates the completed slot of a singleton.
      */
+    @SuppressWarnings("UnnecessaryLambda")
     private static final Function<Object, CloneSlot> SINGLETON = original -> new SingleThreadCloneSlot(original, original);
 
     /**
@@ -283,9 +284,6 @@ public abstract class AbstractCopyContext implements CopyContext {
         return (T) slot.getClone();
     }
 
-    /**
-     * Creates the clone in the current thread, which has started the slot.
-     */
     /**
      * Registers the constants of the type as singletons before the first object of the type is copied, unless they
      * are copied already: a constant met before is a copy, and stays the clone of the original. Registered once per

@@ -136,16 +136,20 @@ reports are in `build/reports` of the modules:
   [checkstyle.xml](config/checkstyle/checkstyle.xml);
 - [PMD](https://pmd.github.io) (`pmdMain`): bugs, bad practices and problems of the design,
   [ruleset.xml](config/pmd/ruleset.xml);
+- [Error Prone](https://errorprone.info) (`errorproneMain`): bug patterns found by the compiler. Error Prone runs in
+  javac of JDK 21+, so the task compiles the sources once more by javac of JDK 25 against the API and the language of
+  the JDK of the module, only to analyze them; a warning fails the build;
 - the copy-paste detector of PMD (`cpdCheck` of the root project): duplicated code of 100 tokens and more, also
   between the modules, the report is `build/reports/cpd/cpd.txt`.
 
 The rule set of PMD takes the categories bestpractices, design, errorprone, multithreading, performance and security
 without the rules which contradict what the cloner does (Unsafe, reflection, the identity of objects, the types of the
-JDK it copies), each excluded rule with the reason. A single exception to a rule is suppressed where it is, by
-`@SuppressWarnings` with a comment, a duplication by the comments `CPD-OFF` and `CPD-ON`. The metrics of the design of
-PMD (`GodClass`, `CouplingBetweenObjects`, `CyclomaticComplexity` and others) list the classes which exceed them now:
-these are the known debt, a class leaves its list when it is split or simplified, a new class which exceeds a metric
-fails the build.
+JDK it copies), each excluded rule with the reason; the checks of Error Prone are turned off for the same reasons in
+[errorprone-conventions.gradle.kts](buildSrc/src/main/kotlin/errorprone-conventions.gradle.kts). A single exception to
+a rule is suppressed where it is, by `@SuppressWarnings` with a comment, a duplication by the comments `CPD-OFF` and
+`CPD-ON`. The metrics of the design of PMD (`GodClass`, `CouplingBetweenObjects`, `CyclomaticComplexity` and others)
+list the classes which exceed them now: these are the known debt, a class leaves its list when it is split or
+simplified, a new class which exceeds a metric fails the build.
 
 The dependencies of the packages are tests of [ArchUnit](https://www.archunit.org):
 [ArchitectureTest](jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java) checks the classes of all

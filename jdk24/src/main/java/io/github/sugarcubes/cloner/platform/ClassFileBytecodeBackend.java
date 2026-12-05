@@ -90,7 +90,7 @@ public final class ClassFileBytecodeBackend implements BytecodeBackend {
     @Override
     public boolean canRead(byte[] bytes) {
         return bytes.length > MAJOR_VERSION_OFFSET + 1
-            && ((bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | bytes[MAJOR_VERSION_OFFSET + 1] & BYTE)
+            && ((bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | (bytes[MAJOR_VERSION_OFFSET + 1] & BYTE))
                 <= ClassFile.latestMajorVersion();
     }
 

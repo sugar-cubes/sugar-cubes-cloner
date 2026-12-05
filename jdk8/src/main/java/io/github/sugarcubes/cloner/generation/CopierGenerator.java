@@ -168,7 +168,7 @@ public final class CopierGenerator {
             // a constructor defined now is held here until a copier holds it
             MethodHandle[] defined = new MethodHandle[1];
             Object cached = constructors.compute(template.signature(), (signature, current) -> {
-                if (current == FAILED || current != null && ((WeakReference<?>) current).get() != null) {
+                if (current == FAILED || (current != null && ((WeakReference<?>) current).get() != null)) {
                     return current;
                 }
                 defined[0] = define(type, template).orElse(null);

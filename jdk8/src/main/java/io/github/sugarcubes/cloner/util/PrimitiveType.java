@@ -83,6 +83,8 @@ public enum PrimitiveType {
 
     private final Class<?> type;
 
+    // a primitive wrapper, immutable
+    @SuppressWarnings("ImmutableEnumChecker")
     private final Object defaultValue;
 
     private final Class<?> wrapper;

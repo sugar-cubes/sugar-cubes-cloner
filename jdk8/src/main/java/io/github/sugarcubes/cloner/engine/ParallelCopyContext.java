@@ -54,8 +54,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private volatile boolean running = true;
 
     /**
-     * Slot whose second phase the thread is running.
+     * Slot whose second phase the thread is running: a thread local of the context, it lives while the clone does.
      */
+    @SuppressWarnings("ThreadLocalUsage")
     private final ThreadLocal<CloneSlot> owner = new ThreadLocal<>();
 
     /**

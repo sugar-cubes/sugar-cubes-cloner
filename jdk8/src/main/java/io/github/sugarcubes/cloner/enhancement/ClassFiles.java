@@ -42,7 +42,7 @@ public final class ClassFiles {
      * @return major version, e.g. {@code 52} for Java 8
      */
     public static int majorVersion(byte[] bytes) {
-        return (bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | bytes[MAJOR_VERSION_OFFSET + 1] & BYTE;
+        return (bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | (bytes[MAJOR_VERSION_OFFSET + 1] & BYTE);
     }
 
     /**

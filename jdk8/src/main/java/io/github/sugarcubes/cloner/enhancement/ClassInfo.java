@@ -57,7 +57,7 @@ public final class ClassInfo {
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
      * @param copyConstructor whether the class has a copy constructor
-     * @param serialVersionUid whether the class declares {@code serialVersionUID}
+     * @param serialVersionUid whether the class declares its serial version UID
      */
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
         boolean serialVersionUid) {
@@ -72,7 +72,7 @@ public final class ClassInfo {
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
      * @param copyConstructor whether the class has a copy constructor
-     * @param serialVersionUid whether the class declares {@code serialVersionUID}
+     * @param serialVersionUid whether the class declares its serial version UID
      * @param language what the class file tells about Kotlin and Scala
      */
     @SuppressWarnings("checkstyle:ParameterNumber")

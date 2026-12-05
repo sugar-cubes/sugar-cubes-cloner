@@ -374,10 +374,6 @@ public final class ToolsetBuilder {
     }
 
     /**
-     * Unsafe allocator created when first needed; if Unsafe is not available, the types are left to the constructor
-     * fallback.
-     */
-    /**
      * Field read by the probe of {@code Unsafe} memory access.
      */
     private static final class MemoryAccessProbe {

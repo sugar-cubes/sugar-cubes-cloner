@@ -104,7 +104,7 @@ public final class ReflectionClonerBuilder {
     /**
      * Custom actions for objects.
      */
-    private final Map<Object, CopyAction> objectActions = new IdentityHashMap<>();
+    private final IdentityHashMap<Object, CopyAction> objectActions = new IdentityHashMap<>();
 
     /**
      * Custom type copy policy.
@@ -154,7 +154,7 @@ public final class ReflectionClonerBuilder {
     /**
      * Predefined clones.
      */
-    private final Map<Object, Object> clones = new IdentityHashMap<>();
+    private final IdentityHashMap<Object, Object> clones = new IdentityHashMap<>();
 
     /**
      * Shallow-mode types.
@@ -576,8 +576,8 @@ public final class ReflectionClonerBuilder {
      * Predefined clones with the singletons read from static fields and the constants of the named classes; a
      * predefined clone has priority over a constant.
      */
-    private Map<Object, Object> predefinedClones(ReflectionCopierProvider provider) {
-        Map<Object, Object> result = new IdentityHashMap<>(this.clones);
+    private IdentityHashMap<Object, Object> predefinedClones(ReflectionCopierProvider provider) {
+        IdentityHashMap<Object, Object> result = new IdentityHashMap<>(this.clones);
         for (Field field : singletonFields) {
             Object value = provider.staticValue(field);
             Checks.illegalArg(value == null, "Field %s is null.", field);
@@ -737,7 +737,7 @@ public final class ReflectionClonerBuilder {
      */
     public Cloner build() {
         ReflectionCopierProvider provider = provider();
-        Map<Object, Object> clones = predefinedClones(provider);
+        IdentityHashMap<Object, Object> clones = predefinedClones(provider);
 
         Supplier<? extends AbstractCopyContext> contextSupplier;
         // an executor without a mode means the parallel mode

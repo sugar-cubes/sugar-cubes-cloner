@@ -166,6 +166,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         }
     }
 
+    // the empty parts of the splits are skipped
+    @SuppressWarnings("StringSplitter")
     private List<String> masks() {
         List<String> masks = new ArrayList<>();
         String targets = processingEnv.getOptions().get(TARGETS);

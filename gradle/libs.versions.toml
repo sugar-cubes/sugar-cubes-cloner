@@ -25,6 +25,8 @@ maven-next = "4.0.0-rc-7"
 checkstyle = "14.5.0"
 # the tool version of the Gradle plugin pmd, see config/pmd/ruleset.xml
 pmd = "7.30.0"
+# bug patterns found by the compiler, see buildSrc/src/main/kotlin/errorprone-conventions.gradle.kts
+errorprone = "2.53.0"
 # compatibility of the public API with the last release, see buildSrc/src/main/kotlin/api-compatibility.gradle.kts
 japicmp = "0.28.0"
 # coverage of the tests, see buildSrc/src/main/kotlin/coverage.gradle.kts
@@ -79,6 +81,7 @@ maven-distribution = { module = "org.apache.maven:apache-maven", version.ref = "
 
 # the Gradle plugin of nmcp, applied by the conventions of buildSrc
 nmcp = { module = "com.gradleup.nmcp:nmcp", version.ref = "nmcp" }
+errorprone-core = { module = "com.google.errorprone:error_prone_core", version.ref = "errorprone" }
 
 japicmp = { module = "com.github.siom79.japicmp:japicmp", version.ref = "japicmp" }
 
