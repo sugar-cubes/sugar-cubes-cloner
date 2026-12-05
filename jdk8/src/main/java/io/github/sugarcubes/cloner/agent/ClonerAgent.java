@@ -17,6 +17,8 @@ package io.github.sugarcubes.cloner.agent;
 
 import java.lang.instrument.Instrumentation;
 
+import io.github.sugarcubes.cloner.platform.AgentInstrumentation;
+
 /**
  * Java agent which gives access to {@link Instrumentation} for the cloner, needed for
  * {@link io.github.sugarcubes.cloner.ModuleOpening#INSTRUMENTATION}. Start the JVM with
@@ -27,8 +29,6 @@ import java.lang.instrument.Instrumentation;
  * @author Maxim Butov
  */
 public final class ClonerAgent {
-
-    private static volatile Instrumentation instrumentation;
 
     /**
      * Agent entry point when the JVM starts with {@code -javaagent}.
@@ -52,14 +52,12 @@ public final class ClonerAgent {
         initialize(instrumentation);
     }
 
-    private static synchronized void initialize(Instrumentation instrumentation) {
-        if (ClonerAgent.instrumentation == null) {
-            ClonerAgent.instrumentation = instrumentation;
-        }
+    private static void initialize(Instrumentation instrumentation) {
+        AgentInstrumentation.initialize(instrumentation);
     }
 
     public static Instrumentation getInstrumentation() {
-        return instrumentation;
+        return AgentInstrumentation.get();
     }
 
     private ClonerAgent() {

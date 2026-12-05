@@ -21,7 +21,6 @@ import java.util.Optional;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
-import io.github.sugarcubes.cloner.engine.RegistrationContext;
 
 /**
  * Contract of copy constructors, which the build tools of the cloner add to classes: the type of the marker
@@ -109,11 +108,11 @@ public final class CopyConstructors {
         if (clone != CopyContext.PENDING) {
             return clone;
         }
-        if (!(context instanceof RegistrationContext)) {
+        if (!(context instanceof PendingFieldContext)) {
             throw new ClonerException(String.format("Copy constructor of %s called outside of the cloner.",
                 declaringClass.getName()));
         }
-        ((RegistrationContext) context).subscribeField(value, target, declaringClass, field);
+        ((PendingFieldContext) context).subscribeField(value, target, declaringClass, field);
         return null;
     }
 

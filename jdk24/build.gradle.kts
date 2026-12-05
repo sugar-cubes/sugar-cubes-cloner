@@ -22,6 +22,7 @@ dependencies {
 
     testImplementation(testFixtures(project(":jdk8")))
     testImplementation(libs.asm)
+    testImplementation(libs.archunit)
 
 }
 

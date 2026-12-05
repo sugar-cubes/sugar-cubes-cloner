@@ -20,7 +20,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 
 import io.github.sugarcubes.cloner.ClonerException;
-import io.github.sugarcubes.cloner.CopyContext;
+import io.github.sugarcubes.cloner.generation.PendingFieldContext;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
@@ -29,7 +29,7 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  *
  * @author Maxim Butov
  */
-public final class RegistrationContext implements CopyContext {
+public final class RegistrationContext implements PendingFieldContext {
 
     /**
      * Initial copy context.
@@ -103,16 +103,7 @@ public final class RegistrationContext implements CopyContext {
         return context.copy(original);
     }
 
-    /**
-     * Remembers a hole of the copy constructor which has got {@link CopyContext#PENDING} for a field value: the field
-     * is written when the clone of the value is ready, after the constructor has returned (the constructor writes
-     * {@code null} to it).
-     *
-     * @param value original value of the field
-     * @param target clone holding the field
-     * @param declaringClass class declaring the field
-     * @param field name of the field
-     */
+    @Override
     public void subscribeField(Object value, Object target, Class<?> declaringClass, String field) {
         FieldAdapter adapter = context.fieldAdapter(declaringClass, field);
         if (holes == null) {

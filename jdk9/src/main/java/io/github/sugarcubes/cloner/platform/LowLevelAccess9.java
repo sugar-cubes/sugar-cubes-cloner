@@ -21,7 +21,6 @@ import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ModuleOpening;
-import io.github.sugarcubes.cloner.agent.ClonerAgent;
 import io.github.sugarcubes.cloner.reflection.NarcissusReflection;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
@@ -58,7 +57,7 @@ class LowLevelAccess9 extends LowLevelAccess8 {
                 // see reflection()
                 throw Checks.mustNotHappen();
             case INSTRUMENTATION:
-                Instrumentation instrumentation = ClonerAgent.getInstrumentation();
+                Instrumentation instrumentation = AgentInstrumentation.get();
                 if (instrumentation == null) {
                     throw new ClonerException("Instrumentation is not available: start the JVM with -javaagent "
                         + "pointing to the cloner jar.");

@@ -53,6 +53,7 @@ dependencies {
     }
     testImplementation(libs.maven.plugin.api)
     testImplementation(gradleTestKit())
+    testImplementation(libs.archunit)
 }
 
 java {

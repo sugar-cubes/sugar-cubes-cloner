@@ -39,6 +39,8 @@ nmcp = "1.6.2"
 # the last JUnit 5: JUnit 6 needs JDK 17, the tests of jdk8 run on JDK 8
 junit = "5.14.5"
 hamcrest = "3.0"
+# rules of the architecture as tests, see jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java
+archunit = "1.5.1"
 easy-random = "5.0.0"
 # a logger of a library, which the cloner shares
 slf4j = "2.0.20"
@@ -84,6 +86,7 @@ junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
+archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 easy-random = { module = "org.jeasy:easy-random", version.ref = "easy-random" }
 easy-random-core = { module = "org.jeasy:easy-random-core", version.ref = "easy-random" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }

@@ -144,6 +144,12 @@ JDK it copies), each excluded rule with the reason. A single exception to a rule
 `CyclomaticComplexity` and others) list the classes which exceed them now: these are the known debt, a class leaves its
 list when it is split or simplified, a new class which exceeds a metric fails the build.
 
+The dependencies of the packages are tests of [ArchUnit](https://www.archunit.org):
+[ArchitectureTest](jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java) checks the classes of all
+`jdk*` modules (no cycles between the packages, the layers of the implementation, the API independent of it except a
+few entry points), [ToolsArchitectureTest](sugar-cubes-cloner-tools/src/test/java/io/github/sugarcubes/cloner/tools/ToolsArchitectureTest.java)
+the build tools (they use only the classes of the cloner copied into their jar).
+
 ## API compatibility
 
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and
