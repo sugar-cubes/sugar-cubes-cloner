@@ -99,6 +99,13 @@ executors of 1 to 16 threads and on the default one, and new cloners used by man
 copiers concurrently. A clone which does not finish in a minute fails with the stacks of all threads. Each test runs
 10 rounds, `-PstressRounds=1000` makes a long run, e.g. on a server.
 
+`JdkZooTest` of the module `jdk24` clones about 280 objects of the JDK (collections, concurrency, time, text, I/O, the
+network, security, XML, foreign memory, AWT and Swing in the headless mode) in every mode, one by one and together in
+one graph. Each object has its expected outcome: copied, shared or uncopyable; a copy is compared with the original by
+`equals()` and checked by its behaviour, e.g. a copied iterator or random generator continues as the original does. The
+build of the next JDK runs it too, so a change of the internals of the JDK which changes an outcome fails the build. A
+new type of the JDK which the cloner copies, shares or rejects gets an entry there.
+
 ## Coverage
 
 Every test task of the modules `jdk8`, `jdk9`, `jdk15`, `jdk16` and `jdk24` records its coverage by

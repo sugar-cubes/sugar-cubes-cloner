@@ -24,6 +24,12 @@ dependencies {
 
 }
 
+tasks.withType<Test>().configureEach {
+    // AWT and Swing of JdkZooTest without a display; downcall handles without the warning on restricted methods
+    systemProperty("java.awt.headless", "true")
+    jvmArgs("--enable-native-access=ALL-UNNAMED")
+}
+
 java {
     toolchain {
         // the ClassFile API is final since JDK 24
