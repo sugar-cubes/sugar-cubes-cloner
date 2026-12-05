@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.3.0] - 2026-12-05
+
+_Clones share the constants of classes and fonts; cloners without configuration share their copiers, so `Cloners.clone()` is up to 20 times faster._
+
+### Changed
+
+- Share the [constants of classes](https://sugar-cubes.github.io/sugar-cubes-cloner/configuration/#constants-of-classes): objects kept in `static final` fields of the class of a copied object and of its superclasses (not of the JDK), with the elements of their arrays and immutable collections, from the first object of the class on; e.g. the `DEFAULT` instance in a companion object of Kotlin is not copied any more. `sharedConstants(false)` copies them as before ([`fa96044`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/fa96044), [`bd212cb`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/bd212cb)) (Maxim Butov)
+- Share the copiers of the cloners which copy by default (no actions, policies, copiers, values of fields or shallow types, the default toolset), kept in the classes and unloaded with them: `Cloners.clone()` and `Cloners.defaults()` no longer create copiers on every call, a small object is cloned up to 20 times faster; `Toolsets.defaults()` returns one toolset per JVM ([`c805a47`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/c805a47)) (Maxim Butov)
+
+### Added
+
+- Name constants and singletons of classes in the builder: `constants(Class...)` shares the constants of the classes, also of classes of the JDK, `singleton(Class, String)` the value of a static field ([`fa96044`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/fa96044), [`bd212cb`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/bd212cb)) (Maxim Butov)
+
+### Fixed
+
+- Share fonts (`java.awt.Font` and its subclasses): a font used for text refers to the font of the platform, which keeps its glyphs by soft references, so cloning the font or an object holding it (a style, a Swing component) failed with `UncopyableObjectException` ([`e6f195b`](https://github.com/sugar-cubes/sugar-cubes-cloner/commit/e6f195b)) (Maxim Butov)
+
 ## [2.2.2] - 2026-12-04
 
 _JDBC connections are not copied; resource bundles, arenas of native memory, canonical constants and empty arrays are shared; clones of throwables keep their stack traces, collections rebuilt by the cloner keep their iterators working, immutable collections of different sizes and type predicates which agree no longer fail._
@@ -117,6 +134,7 @@ _A redesign: the implementation is hidden behind the exported packages `io.githu
 
 _Releases before 2.0.0 are described on [GitHub](https://github.com/sugar-cubes/sugar-cubes-cloner/releases)._
 
+[2.3.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.3.0
 [2.2.2]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.2
 [2.2.1]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.1
 [2.2.0]: https://github.com/sugar-cubes/sugar-cubes-cloner/releases/tag/v2.2.0
