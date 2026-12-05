@@ -38,13 +38,13 @@ then does not change:
 ```java
 // cloning
 Cloner cloner = new Cloner();
-cloner.dontClone(DataSource.class);
+cloner.dontClone(Repository.class);
 cloner.nullInsteadOfClone(Cache.class);
 Order clone = cloner.deepClone(order);
 
 // Sugar Cubes Cloner
 Cloner cloner = Cloners.builder()
-    .typeAction(DataSource.class, CopyAction.ORIGINAL)
+    .typeAction(Repository.class, CopyAction.ORIGINAL)
     .typeAction(Cache.class, CopyAction.CLEAR)
     .build();
 Order clone = cloner.clone(order);

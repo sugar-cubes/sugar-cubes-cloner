@@ -27,6 +27,15 @@ import java.util.List;
  * <p>The message tells the classes of the objects holding the uncopyable one, nearest first, as far as they are
  * known: in the sequential mode only the nearest one.</p>
  *
+ * <pre>{@code
+ * Cloner cloner = Cloners.builder()
+ *     // the clone uses the same executor
+ *     .typeAction(Predicates.subclass(ExecutorService.class), CopyAction.ORIGINAL)
+ *     // the clone has no thread
+ *     .fieldAction(Task.class, "worker", CopyAction.CLEAR)
+ *     .build();
+ * }</pre>
+ *
  * @author Maxim Butov
  */
 public class UncopyableObjectException extends ClonerException {

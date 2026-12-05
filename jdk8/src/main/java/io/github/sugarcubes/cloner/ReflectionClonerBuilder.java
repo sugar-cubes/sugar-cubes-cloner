@@ -49,7 +49,22 @@ import io.github.sugarcubes.cloner.util.Lazy;
 import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
- * Builder for reflection cloners.
+ * Builder of cloners: what the clone gets for types, fields and objects, custom copiers, the mode and the toolset.
+ *
+ * <pre>{@code
+ * Cloner cloner = Cloners.builder()
+ *     // the clone uses the same executors
+ *     .typeAction(Predicates.subclass(ExecutorService.class), CopyAction.ORIGINAL)
+ *     // the clone gets null in the field
+ *     .fieldAction(Task.class, "worker", CopyAction.CLEAR)
+ *     // the clone gets a value of its own
+ *     .fieldValue(Order.class, "id", () -> null)
+ *     // this very object is shared
+ *     .singleton(Settings.DEFAULT)
+ *     // a custom copier of a type
+ *     .copier(Money.class, (Money original, CopyContext context) -> context.register(new Money(original.amount())))
+ *     .build();
+ * }</pre>
  *
  * @author Maxim Butov
  */

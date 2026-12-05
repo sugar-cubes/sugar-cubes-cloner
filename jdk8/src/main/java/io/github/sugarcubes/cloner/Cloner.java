@@ -16,7 +16,13 @@
 package io.github.sugarcubes.cloner;
 
 /**
- * Cloner interface.
+ * Deep cloner of object graphs, created by {@link Cloners}. Thread safe: every call of {@link #clone(Object)} has its
+ * own state.
+ *
+ * <pre>{@code
+ * Cloner cloner = Cloners.defaults();
+ * Order clone = cloner.clone(order);
+ * }</pre>
  *
  * @author Maxim Butov
  */

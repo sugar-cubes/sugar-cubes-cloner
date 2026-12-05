@@ -17,7 +17,21 @@ package io.github.sugarcubes.cloner;
 
 
 /**
- * Factory for creating different {@link Cloner}s.
+ * Entry point of the library: the default cloner and the builder of configured cloners.
+ *
+ * <pre>{@code
+ * // the whole graph: shared references stay shared, cycles stay cycles
+ * Order clone = Cloners.clone(order);
+ *
+ * // a configured cloner, built once and kept: cloners are thread safe
+ * Cloner cloner = Cloners.builder()
+ *     .typeAction(Predicates.subclass(DataSource.class), CopyAction.ORIGINAL)
+ *     .fieldAction(Order.class, "cachedTotal", CopyAction.CLEAR)
+ *     .build();
+ * Order copy = cloner.clone(order);
+ * }</pre>
+ *
+ * <p>Cloners without configuration share their copiers: {@link #clone(Object)} costs no more than a kept cloner.</p>
  *
  * @author Maxim Butov
  */

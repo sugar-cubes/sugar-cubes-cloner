@@ -18,6 +18,15 @@ package io.github.sugarcubes.cloner;
 /**
  * Actions which can be applied to objects, types and fields: what the clone gets instead of the original value.
  *
+ * <pre>{@code
+ * Cloner cloner = Cloners.builder()
+ *     // the clone references the original objects of the type and its subtypes
+ *     .typeAction(Predicates.subclass(DataSource.class), CopyAction.ORIGINAL)
+ *     // the clone gets null for exactly this class
+ *     .typeAction(Cache.class, CopyAction.CLEAR)
+ *     .build();
+ * }</pre>
+ *
  * @author Maxim Butov
  */
 public enum CopyAction {
