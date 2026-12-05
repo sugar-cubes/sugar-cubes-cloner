@@ -1,3 +1,8 @@
+---
+title: "Cloning modes: sequential, recursive, parallel"
+description: "Deep cloning of Java object graphs in sequential, recursive and parallel modes: traversal order, stack depth, executors and large graphs."
+---
+
 # Modes
 
 ```java

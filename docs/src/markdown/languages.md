@@ -1,3 +1,8 @@
+---
+title: "Deep cloning of Kotlin, Scala and Groovy objects"
+description: "Deep copies of Kotlin data classes and objects, Scala case classes and objects, Groovy classes: what the cloner shares and copies."
+---
+
 # Kotlin, Scala, Groovy
 
 The cloner is a Java library and works with the classes of other JVM languages as they are:

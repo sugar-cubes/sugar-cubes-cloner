@@ -1,3 +1,8 @@
+---
+title: "Configuring deep cloning: actions, policies, copiers"
+description: "Configure deep cloning of Java objects: copy actions for types, fields and objects, policies, custom copiers, shared constants and singletons."
+---
+
 # Configuration
 
 A cloner is configured by `Cloners.builder()`. Everything below can be combined.

@@ -1,3 +1,8 @@
+---
+title: "Dependencies of the Java deep cloner"
+description: "The deep cloner needs nothing but the JDK: optional libraries and JDK modules which enable faster mechanisms, and what happens without them."
+---
+
 # Dependencies
 
 The cloner needs nothing but the JDK: its POM has no dependencies. Optional libraries and JDK modules switch on

@@ -1,3 +1,8 @@
+---
+title: "Deep cloning of Java objects"
+description: "Java library for deep cloning: object graphs with shared references and cycles, records, JDK collections, your classes without any code in them. Java 8 to 28."
+---
+
 # ![Sugar Cubes Cloner](assets/wordmark.svg#only-light){ height="100" } ![Sugar Cubes Cloner](assets/wordmark-dark.svg#only-dark){ height="100" }
 
 Deep cloning of any Java objects: object graphs with shared references and cycles, JDK collections, records, your

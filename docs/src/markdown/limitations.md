@@ -1,3 +1,8 @@
+---
+title: "Limitations of deep cloning in Java"
+description: "What a deep copy of Java objects cannot contain: threads, files, sockets, native resources, objects of frameworks, and what the cloner shares."
+---
+
 # Limitations
 
 The cloner copies the state an object keeps in its fields. State which lives elsewhere (in a running thread, the

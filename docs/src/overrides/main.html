@@ -5,7 +5,8 @@
   {%- set description = page.meta.description if page.meta and page.meta.description else config.site_description %}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ config.site_name }}">
-  <meta property="og:title" content="{% if not page.url %}{{ config.site_name }}{% else %}{{ page.title | striptags }} - {{ config.site_name }}{% endif %}">
+  {#- the title of the page as in <title>: its own title if it has one -#}
+  <meta property="og:title" content="{% if page.meta and page.meta.title %}{{ page.meta.title }} - {{ config.site_name }}{% elif not page.url %}{{ config.site_name }}{% else %}{{ page.title | striptags }} - {{ config.site_name }}{% endif %}">
   <meta property="og:description" content="{{ description | e }}">
   <meta property="og:url" content="{{ page.canonical_url }}">
   <meta property="og:image" content="{{ config.site_url }}assets/social-preview.png">

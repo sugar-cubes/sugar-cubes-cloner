@@ -1,3 +1,8 @@
+---
+title: "Performance of deep cloning in Java"
+description: "Fast deep cloning of Java objects: generated copiers, copy constructors, shared copiers, comparison with other libraries and tips."
+---
+
 # Performance
 
 ## Generated copiers

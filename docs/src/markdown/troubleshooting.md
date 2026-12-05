@@ -1,3 +1,8 @@
+---
+title: "Troubleshooting deep cloning errors"
+description: "Errors of deep cloning in Java explained: uncopyable objects, inaccessible fields and packages, final fields, Unsafe warnings, and their fixes."
+---
+
 # Troubleshooting
 
 ## `UncopyableObjectException: Cannot copy java.lang.Thread in com.acme.Task ...`

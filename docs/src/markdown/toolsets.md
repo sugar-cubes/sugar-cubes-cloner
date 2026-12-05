@@ -1,3 +1,8 @@
+---
+title: "Toolsets: Unsafe, reflection, module opening"
+description: "Low-level mechanisms of deep cloning: instance allocation without constructors, field access by Unsafe or reflection, opening JDK packages."
+---
+
 # Toolsets
 
 A toolset holds the low-level mechanisms of a cloner: how instances are created without constructors, how fields are

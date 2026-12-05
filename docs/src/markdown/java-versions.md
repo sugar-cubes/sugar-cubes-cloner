@@ -1,3 +1,8 @@
+---
+title: "Deep cloning on Java 8 to 28"
+description: "How each Java version restricts deep cloning (strong encapsulation, Unsafe, ReflectionFactory, final fields) and how the cloner follows it."
+---
+
 # Java versions
 
 The cloner runs on JDK 8 and newer. Every few releases the JDK restricts a mechanism which deep cloning relies on:

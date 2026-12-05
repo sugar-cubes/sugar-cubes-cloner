@@ -1,3 +1,8 @@
+---
+title: "Java agent adding copy constructors"
+description: "Start the deep cloner as a Java agent: copy constructors added when classes are loaded, JDK packages opened without command line options."
+---
+
 # Agent
 
 The jar of the cloner is also a Java agent. Started with the JVM, it adds [copy constructors](build-tools.md) to the

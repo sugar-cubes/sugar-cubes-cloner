@@ -1,3 +1,8 @@
+---
+title: "Copy constructors by Maven and Gradle plugins"
+description: "Add copy constructors to Java classes at build time by an annotation processor, a Maven plugin or a Gradle plugin for faster deep cloning."
+---
+
 # Build tools
 
 Add copy constructors to your classes at build time: the cloner creates clones by `new`, writes final fields

@@ -1,3 +1,8 @@
+---
+title: "Deep cloning of JDK collections and types"
+description: "How the deep cloner treats JDK types: copied collections, shared immutable values and identities of the JVM, uncopyable live objects."
+---
+
 # JDK types
 
 The cloner knows how to treat the types of the JDK; your [configuration](configuration.md) overrides it.
