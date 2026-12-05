@@ -27,7 +27,6 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Stack;
@@ -192,13 +191,17 @@ public final class ContainerModels {
 
         @Override
         public Object[] elements(T container) {
-            // not by size(): a map changed while it is copied may have more or fewer entries than its size
-            List<Object> elements = new ArrayList<>(container.size() * 2);
+            // sized by size(), but a map changed while it is copied may have more or fewer entries than its size
+            Object[] elements = new Object[container.size() * 2];
+            int length = 0;
             for (Map.Entry<Object, Object> entry : container.entrySet()) {
-                elements.add(entry.getKey());
-                elements.add(entry.getValue());
+                if (length == elements.length) {
+                    elements = Arrays.copyOf(elements, Math.max(2, length * 2));
+                }
+                elements[length++] = entry.getKey();
+                elements[length++] = entry.getValue();
             }
-            return elements.toArray();
+            return length == elements.length ? elements : Arrays.copyOf(elements, length);
         }
 
         @Override

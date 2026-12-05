@@ -46,9 +46,34 @@ final class HashKeys {
      */
     static boolean knownAtOnce(Object[] elements, boolean map) {
         int step = map ? 2 : 1;
+        // the keys are mostly of one class: the class checked last is not checked again
+        Class<?> known = null;
         for (int k = 0; k < elements.length; k += step) {
-            if (!knownAtOnce(elements[k])) {
-                return false;
+            Object key = elements[k];
+            if (key != null && key.getClass() != known) {
+                if (!knownAtOnce(key)) {
+                    return false;
+                }
+                known = key.getClass();
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Tells whether the hash codes of the keys are known at once, see {@link #knownAtOnce(Object[], boolean)}.
+     *
+     * @param keys keys
+     * @return {@code true} if all are known
+     */
+    static boolean knownAtOnce(Iterable<?> keys) {
+        Class<?> known = null;
+        for (Object key : keys) {
+            if (key != null && key.getClass() != known) {
+                if (!knownAtOnce(key)) {
+                    return false;
+                }
+                known = key.getClass();
             }
         }
         return true;

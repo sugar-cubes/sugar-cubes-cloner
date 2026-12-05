@@ -72,7 +72,19 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
 
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
-        Object[] elements = model.elements(original);
+        deepCopy(original, clone, context, model.elements(original));
+    }
+
+    /**
+     * Copies the elements listed already into the clone.
+     *
+     * @param original original container
+     * @param clone clone
+     * @param context copy context
+     * @param elements elements of the original, replaced by their copies
+     * @throws Exception if an element cannot be copied
+     */
+    void deepCopy(T original, T clone, CopyContext context, Object[] elements) throws Exception {
         if (shallow) {
             fill(original, clone, elements);
             return;

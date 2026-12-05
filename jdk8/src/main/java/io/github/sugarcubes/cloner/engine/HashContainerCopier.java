@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.Collection;
+import java.util.Map;
 import java.util.function.Supplier;
 
 
@@ -82,8 +84,10 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
 
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
-        if (hashCodesKnownAtOnce(original)) {
-            rebuilding.deepCopy(original, clone, context);
+        // the elements are listed once, for the check and for the copy
+        Object[] elements = model.elements(original);
+        if (shallow || HashKeys.knownAtOnce(elements, model.isMap())) {
+            rebuilding.deepCopy(original, clone, context, elements);
             return;
         }
         fields.get().deepCopy(original, clone, context);
@@ -93,9 +97,19 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         });
     }
 
+    /**
+     * Tells whether the hash codes of the keys of the container are known at once. The keys of the JDK containers are
+     * iterated as they are, without listing the elements.
+     */
     private boolean hashCodesKnownAtOnce(T original) {
         if (shallow) {
             return true;
+        }
+        if (model.isMap() && original instanceof Map) {
+            return HashKeys.knownAtOnce(((Map<?, ?>) original).keySet());
+        }
+        if (!model.isMap() && original instanceof Collection) {
+            return HashKeys.knownAtOnce((Collection<?>) original);
         }
         return HashKeys.knownAtOnce(model.elements(original), model.isMap());
     }
