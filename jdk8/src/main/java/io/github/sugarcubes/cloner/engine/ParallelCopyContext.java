@@ -58,6 +58,11 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private final ThreadLocal<CloneSlot> owner = new ThreadLocal<>();
 
     /**
+     * Types whose constants are registered as singletons.
+     */
+    private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
+
+    /**
      * Maximal time of a single wait, after which the waiting thread checks for a reference cycle again.
      */
     private static final long CYCLE_CHECK_INTERVAL_MILLIS = 100;
@@ -77,6 +82,13 @@ public class ParallelCopyContext extends AbstractCopyContext {
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
         this.executor = executor;
+    }
+
+    @Override
+    void registerConstants(Class<?> type) {
+        if (typesWithConstants.add(type)) {
+            registerConstantsOf(type);
+        }
     }
 
     @Override

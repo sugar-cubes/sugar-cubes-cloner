@@ -18,9 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -74,11 +72,6 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Tasks invoked when the whole graph is copied, created on the first task.
      */
     private List<Callable<?>> afterCopy;
-
-    /**
-     * Types whose constants are registered as singletons.
-     */
-    private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
 
     /**
      * Creates context with specified copier provider, clones map and predefined cloned objects.
@@ -144,7 +137,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             return null;
         }
 
-        ObjectCopier<T> copier = copierProvider.getCopier(original);
+        ObjectCopier<T> copier = copierOf(original);
 
         // trivial cases
         if (copier == ObjectCopier.NOOP) {
@@ -163,7 +156,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (original == null || getOwner() == null) {
             return copy(original);
         }
-        ObjectCopier<Object> copier = copierProvider.getCopier(original);
+        ObjectCopier<Object> copier = copierOf(original);
         if (copier == ObjectCopier.NOOP) {
             return original;
         }
@@ -281,14 +274,38 @@ public abstract class AbstractCopyContext implements CopyContext {
      *
      * @param type type of an object being copied
      */
-    private void registerConstants(Class<?> type) {
-        Object[] constants = copierProvider.constantsOf(type);
-        if (constants.length != 0 && !typesWithConstants.contains(type)) {
-            for (Object constant : constants) {
-                clones.getOrCreate(constant, SINGLETON);
-            }
-            typesWithConstants.add(type);
+    abstract void registerConstants(Class<?> type);
+
+    /**
+     * Registers the constants of the type as singletons, see {@link #registerConstants(Class)}.
+     *
+     * @param type type of an object being copied
+     */
+    void registerConstantsOf(Class<?> type) {
+        for (Object constant : copierProvider.constantsOf(type)) {
+            clones.getOrCreate(constant, SINGLETON);
         }
+    }
+
+    /**
+     * Returns the copier of the object.
+     *
+     * @param <T> type of the object
+     * @param original original object
+     * @return copier
+     */
+    <T> ObjectCopier<T> copierOf(T original) {
+        return copierProvider.getCopier(original);
+    }
+
+    /**
+     * Returns the copier of every object of the type, see {@link CopierProvider#typeCopier(Class)}.
+     *
+     * @param type type
+     * @return copier or {@code null} if it is chosen per object
+     */
+    ObjectCopier<?> typeCopier(Class<?> type) {
+        return copierProvider.typeCopier(type);
     }
 
     private <T> T create(T original, ObjectCopier<T> copier, CloneSlot slot) throws Exception {

@@ -36,6 +36,17 @@ public interface CopierProvider {
     <T> ObjectCopier<T> getCopier(T original);
 
     /**
+     * Returns the copier of every object of the type, which a copy context may keep for the type: {@code null} if the
+     * copier is chosen per object (an object policy). A {@link ChoosingCopier} chooses per object itself.
+     *
+     * @param type type of an object being copied
+     * @return copier or {@code null}
+     */
+    default ObjectCopier<?> typeCopier(Class<?> type) {
+        return null;
+    }
+
+    /**
      * Returns the constants of the type which clones share: a copy context registers them as singletons before it
      * copies the first object of the type.
      *

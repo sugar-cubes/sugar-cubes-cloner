@@ -30,6 +30,17 @@ final class IdentitySlotMap implements SlotMap {
     private static final int DEFAULT_CAPACITY = 32;
 
     /**
+     * Length below which the table grows four times instead of two: a large graph rehashes half as often on its way
+     * up.
+     */
+    private static final int FAST_GROWTH_LIMIT = 8192;
+
+    /**
+     * Growth factor of a table shorter than {@link #FAST_GROWTH_LIMIT}.
+     */
+    private static final int FAST_GROWTH = 4;
+
+    /**
      * Shared tables of an empty map, never written: the first insertion always resizes them.
      */
     private static final int[] EMPTY_HASHES = new int[1];
@@ -132,7 +143,8 @@ final class IdentitySlotMap implements SlotMap {
     private void resize() {
         int[] oldHashes = hashes;
         CloneSlot[] oldSlots = slots;
-        int length = oldHashes == EMPTY_HASHES ? initialLength : oldHashes.length * 2;
+        int length = oldHashes == EMPTY_HASHES ? initialLength
+            : oldHashes.length * (oldHashes.length < FAST_GROWTH_LIMIT ? FAST_GROWTH : 2);
         int[] newHashes = new int[length];
         CloneSlot[] newSlots = new CloneSlot[length];
         int mask = length - 1;

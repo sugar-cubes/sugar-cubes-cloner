@@ -18,6 +18,8 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.Map;
 import java.util.function.Predicate;
 
+import io.github.sugarcubes.cloner.ObjectCopier;
+
 /**
  * Context which is used by single thread.
  *
@@ -29,6 +31,11 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
      * Slot whose second phase is running.
      */
     private CloneSlot owner;
+
+    /**
+     * The copiers and the registered constants of the types of the copied objects.
+     */
+    private final TypeTable types = new TypeTable();
 
     /**
      * Creates context with specified copier provider and predefined cloned objects.
@@ -43,6 +50,34 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     @Override
     CloneSlot newSlot(Object original) {
         return new SingleThreadCloneSlot(original);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    <T> ObjectCopier<T> copierOf(T original) {
+        TypeTable.Entry entry = types.get(original.getClass());
+        ObjectCopier<?> copier = entry.copier;
+        if (copier == null) {
+            if (entry.perObject) {
+                return super.copierOf(original);
+            }
+            copier = typeCopier(entry.type);
+            if (copier == null) {
+                entry.perObject = true;
+                return super.copierOf(original);
+            }
+            entry.copier = copier;
+        }
+        return copier instanceof ChoosingCopier ? ((ChoosingCopier<T>) copier).choose(original) : (ObjectCopier<T>) copier;
+    }
+
+    @Override
+    void registerConstants(Class<?> type) {
+        TypeTable.Entry entry = types.get(type);
+        if (!entry.constantsRegistered) {
+            registerConstantsOf(type);
+            entry.constantsRegistered = true;
+        }
     }
 
     /**

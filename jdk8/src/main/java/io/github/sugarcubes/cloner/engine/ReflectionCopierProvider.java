@@ -344,6 +344,17 @@ public class ReflectionCopierProvider implements CopierProvider {
     }
 
     /**
+     * Returns the copier of the type unless an object policy chooses per object.
+     *
+     * @param type type of an object being copied
+     * @return copier or {@code null}
+     */
+    @Override
+    public ObjectCopier<?> typeCopier(Class<?> type) {
+        return objectPolicy != null ? null : copiers.get(type);
+    }
+
+    /**
      * Returns the copier chosen for the object, if the copier of the type chooses.
      */
     @SuppressWarnings("unchecked")
