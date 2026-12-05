@@ -15,6 +15,7 @@ nav = [
   { "Getting started" = "getting-started.md" },
   { "Dependencies" = "dependencies.md" },
   { "Alternatives" = "alternatives.md" },
+  { "Migrating from cloning" = "migration.md" },
   { "Configuration" = "configuration.md" },
   { "Modes" = "modes.md" },
   { "JDK types" = "jdk-types.md" },

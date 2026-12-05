@@ -18,7 +18,8 @@ How else a Java object graph can be copied, and what each way costs.
 | Mappers (MapStruct, ModelMapper)      | made for converting between types: a mapper per type, cycles and shared references need extra code |
 | Builders, `toBuilder()`, `@With`      | shallow: the copy shares the mutable objects of the original                                 |
 | Kryo `copy()`                         | a serialization framework: by default every class must be registered and is created by its constructor without arguments, so it runs code of the class; fields are made accessible by reflection, with the same JDK restrictions as below |
-| Cloners copying fields by reflection, e.g. [`uk.com.robust-it:cloning`](https://github.com/kostaskougios/cloning) (last release 1.9.12, 2019) | need `--add-opens` for JDK classes on JDK 16+, warn about final fields on JDK 26+ ([JEP 500](https://openjdk.org/jeps/500)) and fail on them when the JVM denies their mutation |
+| [cloning](https://github.com/kostaskougios/cloning) (`com.rits.cloning`) 1.13.0 | fails on records and capturing lambdas, copies loggers, cannot create objects on JDK 28; see [Migrating from cloning](migration.md) |
+| Cloners copying fields by reflection | need `--add-opens` for JDK classes on JDK 16+, warn about final fields on JDK 26+ ([JEP 500](https://openjdk.org/jeps/500)) and fail on them when the JVM denies their mutation |
 
 The cloner copies any graph without code in the classes: no `Cloneable`, no `Serializable`, no constructors, no
 accessors. Shared references stay shared, cycles stay cycles, records are created by their constructors. It follows the

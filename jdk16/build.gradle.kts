@@ -23,6 +23,8 @@ dependencies {
 
     testImplementation(libs.bundles.easy.random)
     testImplementation(libs.asm)
+    // the migration from the library cloning (com.rits.cloning), see docs/src/markdown/migration.md
+    testImplementation(libs.cloning.java11)
 
 
 }
