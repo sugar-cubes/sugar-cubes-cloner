@@ -135,14 +135,17 @@ reports are in `build/reports` of the modules:
 - [Checkstyle](https://checkstyle.org) (`checkstyleMain`): the code style and the Javadoc,
   [checkstyle.xml](config/checkstyle/checkstyle.xml);
 - [PMD](https://pmd.github.io) (`pmdMain`): bugs, bad practices and problems of the design,
-  [ruleset.xml](config/pmd/ruleset.xml).
+  [ruleset.xml](config/pmd/ruleset.xml);
+- the copy-paste detector of PMD (`cpdCheck` of the root project): duplicated code of 100 tokens and more, also
+  between the modules, the report is `build/reports/cpd/cpd.txt`.
 
 The rule set of PMD takes the categories bestpractices, design, errorprone, multithreading, performance and security
 without the rules which contradict what the cloner does (Unsafe, reflection, the identity of objects, the types of the
 JDK it copies), each excluded rule with the reason. A single exception to a rule is suppressed where it is, by
-`@SuppressWarnings` with a comment. The metrics of the design of PMD (`GodClass`, `CouplingBetweenObjects`,
-`CyclomaticComplexity` and others) list the classes which exceed them now: these are the known debt, a class leaves its
-list when it is split or simplified, a new class which exceeds a metric fails the build.
+`@SuppressWarnings` with a comment, a duplication by the comments `CPD-OFF` and `CPD-ON`. The metrics of the design of
+PMD (`GodClass`, `CouplingBetweenObjects`, `CyclomaticComplexity` and others) list the classes which exceed them now:
+these are the known debt, a class leaves its list when it is split or simplified, a new class which exceeds a metric
+fails the build.
 
 The dependencies of the packages are tests of [ArchUnit](https://www.archunit.org):
 [ArchitectureTest](jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java) checks the classes of all

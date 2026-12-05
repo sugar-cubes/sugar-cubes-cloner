@@ -44,6 +44,8 @@ public class SunMiscUnsafeBridge implements UnsafeBridge {
         });
     }
 
+    // CPD-OFF: the same delegating methods as in the bridge of the other Unsafe, which is another class
+
     @Override
     public Object getUnsafe() {
         return unsafe;
@@ -163,5 +165,7 @@ public class SunMiscUnsafeBridge implements UnsafeBridge {
     public void throwException(Throwable ee) {
         unsafe.throwException(ee);
     }
+
+    // CPD-ON
 
 }

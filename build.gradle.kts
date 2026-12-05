@@ -8,6 +8,8 @@ plugins {
     id("coverage-report")
     // publishing of the modules to Maven Central through the Central Portal
     id("com.gradleup.nmcp.aggregation")
+    // duplicated code in the main sources: cpdCheck
+    id("duplication-check")
 }
 
 nmcpAggregation {

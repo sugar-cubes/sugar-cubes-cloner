@@ -37,6 +37,8 @@ class JdkInternalMiscUnsafeBridge9 implements UnsafeBridge {
         ClonerExceptionUtils.replaceException(() -> allocateInstance(Object.class));
     }
 
+    // CPD-OFF: the same delegating methods as in the bridge of the other Unsafe, which is another class
+
     @Override
     public Object getUnsafe() {
         return unsafe;
@@ -156,5 +158,7 @@ class JdkInternalMiscUnsafeBridge9 implements UnsafeBridge {
     public void throwException(Throwable ee) {
         unsafe.throwException(ee);
     }
+
+    // CPD-ON
 
 }
