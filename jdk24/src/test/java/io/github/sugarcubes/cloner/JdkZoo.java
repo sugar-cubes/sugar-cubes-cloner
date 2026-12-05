@@ -191,6 +191,13 @@ final class JdkZoo {
         add(new Entry<>(name, Outcome.UNCOPYABLE, source, null, true, closer));
     }
 
+    /**
+     * Adds an object whose outcome depends on the JDK: copied and checked, or uncopyable.
+     */
+    <T> void copiedIf(boolean copied, String name, Source<T> source, Check<T> check) {
+        add(new Entry<>(name, copied ? Outcome.COPIED : Outcome.UNCOPYABLE, source, check, true, null));
+    }
+
     private void add(Entry<?> entry) {
         section.add(entry);
     }

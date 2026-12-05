@@ -954,24 +954,39 @@ class JdkZooTest {
 
     private static void swing(JdkZoo zoo) {
         zoo.section("Swing, headless");
-        zoo.uncopyable("JButton", () -> new JButton("ok"));
-        zoo.uncopyable("JPanel with children and a listener", () -> {
+        // components reach the thread group of their AppContext, which newer JDKs have not
+        boolean noAppContext = !hasClass("sun.awt.AppContext");
+        zoo.copiedIf(noAppContext, "JButton", () -> new JButton("ok"),
+            (c, o) -> Assertions.assertEquals("ok", c.getText()));
+        zoo.copiedIf(noAppContext, "JPanel with children and a listener", () -> {
             JPanel panel = new JPanel(new BorderLayout());
             JButton button = new JButton("ok");
-            button.addActionListener(event -> { });
+            button.addActionListener(event -> button.setText("clicked"));
             panel.add(button, BorderLayout.CENTER);
             panel.add(new JLabel("label"), BorderLayout.NORTH);
             panel.setBorder(BorderFactory.createTitledBorder("title"));
             return panel;
+        }, (c, o) -> {
+            Assertions.assertEquals(2, c.getComponentCount());
+            Assertions.assertSame(c, c.getComponent(0).getParent());
+            JButton button = (JButton) c.getComponent(0);
+            button.doClick();
+            Assertions.assertEquals("clicked", button.getText());
+            Assertions.assertEquals("ok", ((JButton) o.getComponent(0)).getText());
         });
-        zoo.uncopyable("JTable with a model", () -> new JTable(new DefaultTableModel(new Object[][] {{"a", 1}},
-            new Object[] {"name", "value"})));
-        zoo.uncopyable("JTree", () -> new JTree(new DefaultMutableTreeNode("root")));
-        zoo.uncopyable("JList", () -> {
+        zoo.copiedIf(noAppContext, "JTable with a model", () -> new JTable(new DefaultTableModel(
+            new Object[][] {{"a", 1}}, new Object[] {"name", "value"})), (c, o) -> {
+                c.setValueAt("b", 0, 0);
+                Assertions.assertEquals("b", c.getValueAt(0, 0));
+                Assertions.assertEquals("a", o.getValueAt(0, 0));
+            });
+        zoo.copiedIf(noAppContext, "JTree", () -> new JTree(new DefaultMutableTreeNode("root")),
+            (c, o) -> Assertions.assertEquals("root", c.getModel().getRoot().toString()));
+        zoo.copiedIf(noAppContext, "JList", () -> {
             DefaultListModel<String> model = new DefaultListModel<>();
             model.addElement("a");
             return new JList<>(model);
-        });
+        }, (c, o) -> Assertions.assertEquals("a", c.getModel().getElementAt(0)));
         zoo.uncopyable("JComboBox", () -> new JComboBox<>(new String[] {"a", "b"}));
         zoo.uncopyable("JTextArea", () -> new JTextArea("text"));
         zoo.uncopyable("JTextPane with a bold style", () -> {
@@ -1003,6 +1018,16 @@ class JdkZooTest {
                 return "x";
             }
         });
+    }
+
+    private static boolean hasClass(String name) {
+        try {
+            Class.forName(name, false, JdkZooTest.class.getClassLoader());
+            return true;
+        }
+        catch (ClassNotFoundException e) {
+            return false;
+        }
     }
 
     private static void canonicalConstants(JdkZoo zoo) {
