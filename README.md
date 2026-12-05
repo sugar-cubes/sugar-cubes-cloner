@@ -46,7 +46,12 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
 
 The guide and the API reference: [sugar-cubes.github.io/sugar-cubes-cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/).
 
-- [llms.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms.txt): a summary for AI coding agents
+- [Examples](examples/README.md): undo, a new entity from a template, objects holding services, defensive copies,
+  each with a test
+- [Migrating from cloning](https://sugar-cubes.github.io/sugar-cubes-cloner/migration/): every method of
+  `com.rits.cloning.Cloner` and its equivalent
+- [llms.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms.txt): a summary for AI coding agents,
+  [llms-full.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms-full.txt): the whole guide in one file
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Build tools](sugar-cubes-cloner-tools/README.md): copy constructors by an annotation processor, a Maven or a Gradle
