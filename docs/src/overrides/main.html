@@ -14,4 +14,22 @@
   <meta property="og:image:height" content="640">
   <meta property="og:image:alt" content="{{ config.site_name }}">
   <meta name="twitter:card" content="summary_large_image">
+  {#- the facts of the library for search engines and their AI answers, on the home page -#}
+  {%- if not page.url %}
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareSourceCode",
+    "name": "{{ config.site_name }}",
+    "description": "{{ config.site_description }}",
+    "url": "{{ config.site_url }}",
+    "codeRepository": "{{ config.repo_url }}",
+    "programmingLanguage": "Java",
+    "runtimePlatform": "Java 8 to 28",
+    "identifier": "io.github.sugar-cubes:sugar-cubes-cloner",
+    "license": "https://www.apache.org/licenses/LICENSE-2.0",
+    "author": { "@type": "Person", "name": "{{ config.site_author }}" }
+  }
+  </script>
+  {%- endif %}
 {% endblock %}
