@@ -32,15 +32,16 @@ import io.github.sugarcubes.cloner.util.Checks;
 public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
 
     /**
-     * Queue of actions to complete copying.
+     * Queue of actions to complete copying: tasks, and slots whose second phases are to run, queued themselves, not
+     * as tasks which run them.
      */
-    private final Deque<Callable<?>> queue = new ArrayDeque<>();
+    private final Deque<Object> queue = new ArrayDeque<>();
 
     /**
      * Poll method for {@link #queue}.
      * Depending on traversal algorithm can be {@link Deque#pollLast()} or {@link Deque#pollFirst()}.
      */
-    private final Function<Deque<Callable<?>>, Callable<?>> poll;
+    private final Function<Deque<Object>, Object> poll;
 
     /**
      * Creates an object instance.
@@ -78,11 +79,22 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     }
 
     @Override
+    void scheduleSecondPhase(CloneSlot slot) {
+        queue.offer(slot);
+    }
+
+    @Override
     public void complete() throws Throwable {
-        Deque<Callable<?>> queue = this.queue;
-        Function<Deque<Callable<?>>, Callable<?>> poll = this.poll;
-        for (Callable<?> next; (next = poll.apply(queue)) != null; ) {
-            next.call();
+        Deque<Object> queue = this.queue;
+        Function<Deque<Object>, Object> poll = this.poll;
+        for (Object next; (next = poll.apply(queue)) != null; ) {
+            if (next instanceof CloneSlot) {
+                CloneSlot slot = (CloneSlot) next;
+                runSecondPhase(slot, slot.original);
+            }
+            else {
+                ((Callable<?>) next).call();
+            }
         }
     }
 

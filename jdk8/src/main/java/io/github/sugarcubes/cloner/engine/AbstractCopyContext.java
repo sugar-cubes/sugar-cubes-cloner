@@ -87,6 +87,25 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Prepares the context for the number of objects, a hint, before copying.
+     *
+     * @param count expected number of objects
+     */
+    void expect(int count) {
+        clones.expect(count);
+    }
+
+    /**
+     * Returns the number of objects the context knows: the copied ones, the shared constants and the predefined
+     * clones, or {@code -1} if it does not count them.
+     *
+     * @return number of objects
+     */
+    int size() {
+        return clones.size();
+    }
+
+    /**
      * Creates a slot for an object which is not copied yet.
      *
      * @param original original object
@@ -326,8 +345,18 @@ public abstract class AbstractCopyContext implements CopyContext {
     private <T> T createTwoPhase(T original, TwoPhaseObjectCopier<T> copier, CloneSlot slot) throws Exception {
         T clone = checkClone(original, copier.allocate(original));
         notifySubscriptions(slot, clone, slot.created(clone, (TwoPhaseObjectCopier<Object>) copier));
-        thenInvoke(() -> runSecondPhase(slot, original));
+        scheduleSecondPhase(slot);
         return clone;
+    }
+
+    /**
+     * Schedules the second phase of the slot, see {@link #thenInvoke(Callable)}.
+     *
+     * @param slot slot of an object created by its first phase
+     * @throws Exception if the second phase runs at once and fails
+     */
+    void scheduleSecondPhase(CloneSlot slot) throws Exception {
+        thenInvoke(() -> runSecondPhase(slot, slot.original));
     }
 
     /**
@@ -434,7 +463,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return {@code true} if the second phase has been run by the current thread
      * @throws Exception if something went wrong
      */
-    private boolean runSecondPhase(CloneSlot slot, Object original) throws Exception {
+    boolean runSecondPhase(CloneSlot slot, Object original) throws Exception {
         if (!slot.claimSecondPhase()) {
             return false;
         }

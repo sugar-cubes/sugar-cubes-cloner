@@ -41,6 +41,11 @@ final class IdentitySlotMap implements SlotMap {
     private static final int FAST_GROWTH = 4;
 
     /**
+     * Longest table created for an expected number of slots: a map grows further if needed.
+     */
+    private static final int MAX_EXPECTED_LENGTH = 1024 * 1024;
+
+    /**
      * Shared tables of an empty map, never written: the first insertion always resizes them.
      */
     private static final int[] EMPTY_HASHES = new int[1];
@@ -125,6 +130,20 @@ final class IdentitySlotMap implements SlotMap {
         }
     }
 
+    @Override
+    public void expect(int count) {
+        // the length which keeps the load factor at most 2/3 for the count, a power of two
+        int length = Integer.highestOneBit(Math.max(count + (count >> 1), initialLength) - 1) << 1;
+        if (length > hashes.length && length <= MAX_EXPECTED_LENGTH) {
+            resize(length);
+        }
+    }
+
+    @Override
+    public int size() {
+        return size;
+    }
+
     private void insert(int index, int hash, CloneSlot slot) {
         int newSize = size + 1;
         // keeps the load factor at most 2/3; the empty tables are always replaced
@@ -142,9 +161,13 @@ final class IdentitySlotMap implements SlotMap {
      */
     private void resize() {
         int[] oldHashes = hashes;
+        resize(oldHashes == EMPTY_HASHES ? initialLength
+            : oldHashes.length * (oldHashes.length < FAST_GROWTH_LIMIT ? FAST_GROWTH : 2));
+    }
+
+    private void resize(int length) {
+        int[] oldHashes = hashes;
         CloneSlot[] oldSlots = slots;
-        int length = oldHashes == EMPTY_HASHES ? initialLength
-            : oldHashes.length * (oldHashes.length < FAST_GROWTH_LIMIT ? FAST_GROWTH : 2);
         int[] newHashes = new int[length];
         CloneSlot[] newSlots = new CloneSlot[length];
         int mask = length - 1;

@@ -39,6 +39,12 @@ public class ClonerImpl implements Cloner {
     private final Supplier<? extends AbstractCopyContext> contextSupplier;
 
     /**
+     * Number of objects of the last clone: the next context prepares for as many, a cloner usually clones similar
+     * graphs. Read and written without synchronization, a hint.
+     */
+    private int lastSize;
+
+    /**
      * Creates cloner with custom context supplier.
      *
      * @param copierProvider copier provider of the contexts
@@ -73,9 +79,11 @@ public class ClonerImpl implements Cloner {
         }
         return ClonerExceptionUtils.replaceException(() -> {
                 AbstractCopyContext context = contextSupplier.get();
+                context.expect(lastSize);
                 T clone = context.copy(object);
                 context.complete();
                 context.runAfterCopy();
+                lastSize = context.size();
                 return clone;
             }
         );

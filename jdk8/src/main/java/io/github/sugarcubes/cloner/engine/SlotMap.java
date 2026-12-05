@@ -47,4 +47,21 @@ interface SlotMap {
      */
     void put(CloneSlot slot);
 
+    /**
+     * Prepares the map for the number of slots, a hint: a map which grows anyway may ignore it.
+     *
+     * @param count expected number of slots
+     */
+    default void expect(int count) {
+    }
+
+    /**
+     * Returns the number of slots, or {@code -1} if the map does not count them.
+     *
+     * @return number of slots
+     */
+    default int size() {
+        return -1;
+    }
+
 }
