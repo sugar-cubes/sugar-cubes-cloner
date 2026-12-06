@@ -311,7 +311,26 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param type type of an object being copied
      */
     void registerConstantsOf(Class<?> type) {
-        for (Object constant : copierProvider.constantsOf(type)) {
+        registerConstants(constantsOf(type));
+    }
+
+    /**
+     * Returns the constants of the type, see {@link CopierProvider#constantsOf(Class)}.
+     *
+     * @param type type of an object being copied
+     * @return constants
+     */
+    Object[] constantsOf(Class<?> type) {
+        return copierProvider.constantsOf(type);
+    }
+
+    /**
+     * Registers the constants as singletons, see {@link #registerConstants(Class)}.
+     *
+     * @param constants constants of a type
+     */
+    void registerConstants(Object[] constants) {
+        for (Object constant : constants) {
             clones.getOrCreate(constant, SINGLETON);
         }
     }

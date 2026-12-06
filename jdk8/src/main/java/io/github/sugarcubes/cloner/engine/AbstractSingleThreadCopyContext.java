@@ -111,7 +111,7 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
         }
         ObjectCopier<?> copier = entry.copier;
         if (copier != null && copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL && entry.constantsIn != copy) {
-            registerConstantsOf(entry.type);
+            registerConstants(constantsOf(entry));
             entry.constantsIn = copy;
         }
         entry.seenIn = copy;
@@ -122,9 +122,21 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     void registerConstants(Class<?> type) {
         TypeTable.Entry entry = types.get(type);
         if (entry.constantsIn != copy) {
-            registerConstantsOf(type);
+            registerConstants(constantsOf(entry));
             entry.constantsIn = copy;
         }
+    }
+
+    /**
+     * Returns the constants of the type of the entry, asks the provider in the first copy which needs them only.
+     */
+    private Object[] constantsOf(TypeTable.Entry entry) {
+        Object[] constants = entry.constants;
+        if (constants == null) {
+            constants = constantsOf(entry.type);
+            entry.constants = constants;
+        }
+        return constants;
     }
 
     @Override

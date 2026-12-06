@@ -59,6 +59,12 @@ final class TypeTable {
          */
         long constantsIn;
 
+        /**
+         * Constants of the type, {@code null} if not asked yet: the table belongs to one cloner, whose provider gives
+         * the same constants in every copy.
+         */
+        Object[] constants;
+
         Entry(Class<?> type) {
             this.type = type;
         }
