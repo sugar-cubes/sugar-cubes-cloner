@@ -55,11 +55,15 @@ class ArchitectureTest {
 
     /**
      * The classes of the API which create the implementation, with their nested classes. {@link ObjectCopier} has the
-     * copiers of the engine as its constants.
+     * copiers of the engine as its constants; the classes of the mechanisms, not public, create the mechanisms which
+     * {@link ToolsetBuilder} chooses.
      */
     private static final DescribedPredicate<JavaClass> ENTRY_POINTS = belongTo(simpleName("ObjectCopier")
         .or(simpleName("ReflectionClonerBuilder"))
         .or(simpleName("ToolsetBuilder"))
+        .or(simpleName("ToolsetMechanisms"))
+        .or(simpleName("AllocationMechanisms"))
+        .or(simpleName("FieldAccessMechanisms"))
         .or(simpleName("ToolsetDetection")))
         .as("entry points");
 
