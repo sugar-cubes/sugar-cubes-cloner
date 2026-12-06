@@ -1,0 +1,94 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.sugarcubes.cloner.engine;
+
+import java.lang.reflect.Field;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+
+import io.github.sugarcubes.cloner.CopyAction;
+import io.github.sugarcubes.cloner.CopyPolicy;
+
+/**
+ * Policies of the configuration of {@link io.github.sugarcubes.cloner.ReflectionClonerBuilder}: a custom policy, the
+ * actions of single objects, types and fields and of predicates, then the annotations of the types and fields.
+ *
+ * @author Maxim Butov
+ */
+public final class CopyPolicies {
+
+    private CopyPolicies() {
+    }
+
+    /**
+     * Returns the policy of objects.
+     *
+     * @param policy custom policy or {@code null}
+     * @param actions actions of single objects
+     * @return policy, {@code null} if there is neither a policy nor actions: the copiers do not depend on the objects
+     */
+    public static CopyPolicy<Object> objectPolicy(CopyPolicy<Object> policy, Map<Object, CopyAction> actions) {
+        return policy != null || !actions.isEmpty() ? compound(policy, actions, Collections.emptyMap(), null) : null;
+    }
+
+    /**
+     * Returns the policy of types: the custom policy, the actions of single types and of predicates, the annotations.
+     *
+     * @param policy custom policy or {@code null}
+     * @param actions actions of single types
+     * @param predicateActions actions of the types matching predicates
+     * @return policy
+     */
+    public static CopyPolicy<Class<?>> typePolicy(CopyPolicy<Class<?>> policy, Map<Class<?>, CopyAction> actions,
+        Map<Predicate<Class<?>>, CopyAction> predicateActions) {
+        return compound(policy, actions, predicateActions, new AnnotatedTypeCopyPolicy());
+    }
+
+    /**
+     * Returns the policy of fields: the custom policy, the actions of single fields and of predicates, the annotations.
+     *
+     * @param policy custom policy or {@code null}
+     * @param actions actions of single fields
+     * @param predicateActions actions of the fields matching predicates
+     * @return policy
+     */
+    public static CopyPolicy<Field> fieldPolicy(CopyPolicy<Field> policy, Map<Field, CopyAction> actions,
+        Map<Predicate<Field>, CopyAction> predicateActions) {
+        return compound(policy, actions, predicateActions, new AnnotatedFieldCopyPolicy());
+    }
+
+    private static <I> CopyPolicy<I> compound(CopyPolicy<I> policy, Map<I, CopyAction> actions,
+        Map<Predicate<I>, CopyAction> predicateActions, CopyPolicy<I> fallback) {
+        List<CopyPolicy<I>> policies = new ArrayList<>();
+        if (policy != null) {
+            policies.add(policy);
+        }
+        if (!actions.isEmpty()) {
+            policies.add(new ExactPolicy<>(actions));
+        }
+        if (!predicateActions.isEmpty()) {
+            policies.add(new PredicatePolicy<>(predicateActions));
+        }
+        if (fallback != null) {
+            policies.add(fallback);
+        }
+        return CopyPolicy.compound(policies);
+    }
+
+}

@@ -16,6 +16,11 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -46,6 +51,32 @@ public interface FieldValues {
      * @return supplier, called for every clone, or {@code null} if the field is copied by its action
      */
     Supplier<?> valueOf(Field field);
+
+    /**
+     * Returns the values of single fields and, for the other non-static fields, of the first matching predicate.
+     *
+     * @param values values of single fields
+     * @param predicateValues values of the fields matching predicates, in the order of the predicates
+     * @return values, {@link #NONE} if there are none
+     */
+    static FieldValues of(Map<Field, Supplier<?>> values, Map<Predicate<Field>, Supplier<?>> predicateValues) {
+        if (values.isEmpty() && predicateValues.isEmpty()) {
+            return NONE;
+        }
+        Map<Field, Supplier<?>> single = new HashMap<>(values);
+        Map<Predicate<Field>, Supplier<?>> predicates = new LinkedHashMap<>(predicateValues);
+        return field -> {
+            Supplier<?> value = single.get(field);
+            if (value == null && !Modifier.isStatic(field.getModifiers())) {
+                value = predicates.entrySet().stream()
+                    .filter(entry -> entry.getKey().test(field))
+                    .map(Map.Entry::getValue)
+                    .findFirst()
+                    .orElse(null);
+            }
+            return value;
+        };
+    }
 
     /**
      * Checks that the value fits the field: it is an instance of the type of the field or its wrapper, not

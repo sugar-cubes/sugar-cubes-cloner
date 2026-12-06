@@ -18,8 +18,6 @@ package io.github.sugarcubes.cloner;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -27,26 +25,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.ForkJoinPool;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 
-import io.github.sugarcubes.cloner.engine.AbstractCopyContext;
-import io.github.sugarcubes.cloner.engine.AnnotatedFieldCopyPolicy;
-import io.github.sugarcubes.cloner.engine.AnnotatedTypeCopyPolicy;
-import io.github.sugarcubes.cloner.engine.ClonerImpl;
-import io.github.sugarcubes.cloner.engine.ExactPolicy;
+import io.github.sugarcubes.cloner.engine.ClonerAssembly;
+import io.github.sugarcubes.cloner.engine.CopyPolicies;
 import io.github.sugarcubes.cloner.engine.FieldValues;
-import io.github.sugarcubes.cloner.engine.ParallelCopyContext;
-import io.github.sugarcubes.cloner.engine.PredicatePolicy;
-import io.github.sugarcubes.cloner.engine.RecursiveCopyContext;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
-import io.github.sugarcubes.cloner.engine.SequentialCopyContext;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
-import io.github.sugarcubes.cloner.util.Lazy;
-import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * Builder of cloners: what the clone gets for types, fields and objects, custom copiers, the mode and the toolset.
@@ -72,14 +60,6 @@ import io.github.sugarcubes.cloner.util.TypeCache;
 public final class ReflectionClonerBuilder {
 
     private Toolset toolset;
-
-    /**
-     * Provider of the cloners which copy by default: no policies, actions, copiers, values of fields or shallow types,
-     * the default toolset. Their copiers are the same, so they share this provider, which keeps the copiers in the
-     * classes: a cloner built for one call copies as fast as one reused, and no class loader is kept by the cache.
-     */
-    private static final Lazy<ReflectionCopierProvider> DEFAULT_PROVIDER =
-        new Lazy<>(ReflectionClonerBuilder::defaultProvider);
 
     /**
      * Cloning mode.
@@ -573,48 +553,6 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Predefined clones with the singletons read from static fields and the constants of the named classes; a
-     * predefined clone has priority over a constant.
-     */
-    private IdentityHashMap<Object, Object> predefinedClones(ReflectionCopierProvider provider) {
-        IdentityHashMap<Object, Object> result = new IdentityHashMap<>(this.clones);
-        for (Field field : singletonFields) {
-            Object value = provider.staticValue(field);
-            Checks.illegalArg(value == null, "Field %s is null.", field);
-            Object clone = result.putIfAbsent(value, value);
-            Checks.illegalArg(clone != null && clone != value, "Clone for %s already set.", value);
-        }
-        for (Class<?> type : constantClasses) {
-            for (Object constant : provider.constantsOfNamed(type)) {
-                result.putIfAbsent(constant, constant);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Values of fields: of single fields, then of predicates.
-     */
-    private FieldValues fieldValues() {
-        if (fieldValues.isEmpty() && fieldPredicateValues.isEmpty()) {
-            return FieldValues.NONE;
-        }
-        Map<Field, Supplier<?>> values = new HashMap<>(fieldValues);
-        Map<Predicate<Field>, Supplier<?>> predicateValues = new LinkedHashMap<>(fieldPredicateValues);
-        return field -> {
-            Supplier<?> value = values.get(field);
-            if (value == null) {
-                value = predicateValues.entrySet().stream()
-                    .filter(entry -> !Modifier.isStatic(field.getModifiers()) && entry.getKey().test(field))
-                    .map(Map.Entry::getValue)
-                    .findFirst()
-                    .orElse(null);
-            }
-            return value;
-        };
-    }
-
-    /**
      * Registers type to be copied in shallow mode, i.e. field values won't be cloned.
      *
      * @param type type
@@ -646,48 +584,8 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Returns value if it is not null or creates with factory.
-     *
-     * @param <T> value type
-     * @param value value
-     * @param factory default value factory
-     * @return value if it is not null or factory call result
-     */
-    private static <T> T createIfNull(T value, Supplier<T> factory) {
-        return value != null ? value : factory.get();
-    }
-
-    /**
-     * Creates compound policy.
-     *
-     * @param <I> input object type
-     * @param policy custom policy
-     * @param exactMap map (object, copy action)
-     * @param predicateMap map (predicate, copy action)
-     * @param fallbackPolicy fallback policy
-     * @return compound policy
-     */
-    private static <I> CopyPolicy<I> compound(CopyPolicy<I> policy, Map<I, CopyAction> exactMap,
-        Map<Predicate<I>, CopyAction> predicateMap, CopyPolicy<I> fallbackPolicy) {
-        List<CopyPolicy<I>> policies = new ArrayList<>();
-        if (policy != null) {
-            policies.add(policy);
-        }
-        if (!exactMap.isEmpty()) {
-            policies.add(new ExactPolicy<>(exactMap));
-        }
-        if (!predicateMap.isEmpty()) {
-            policies.add(new PredicatePolicy<>(predicateMap));
-        }
-        if (fallbackPolicy != null) {
-            policies.add(fallbackPolicy);
-        }
-        return CopyPolicy.compound(policies);
-    }
-
-    /**
-     * Tells whether the cloner copies by default, so it shares the copiers of {@link #DEFAULT_PROVIDER}: the mode,
-     * the executor and the predefined clones do not change the copiers.
+     * Tells whether the cloner copies by default, so it shares the copiers of the default provider: the mode, the
+     * executor and the predefined clones do not change the copiers.
      */
     private boolean copiesByDefault(Toolset toolset) {
         return toolset == Toolsets.defaults() && generatedCopiers && copyConstructors && sharedConstants
@@ -704,33 +602,19 @@ public final class ReflectionClonerBuilder {
             && copiers.isEmpty() && shallows.isEmpty();
     }
 
-    private static ReflectionCopierProvider defaultProvider() {
-        return ReflectionCopierProvider.builder(Toolsets.defaults())
-            .policies(null,
-                compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedTypeCopyPolicy()),
-                compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedFieldCopyPolicy()))
-            .caches(TypeCache.Kind.CLASS)
-            .build();
-    }
-
     /**
      * Returns the provider of copiers: the shared one if the cloner copies by default.
      */
     private ReflectionCopierProvider provider() {
         Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
         if (copiesByDefault(toolset)) {
-            return DEFAULT_PROVIDER.get();
+            return ClonerAssembly.defaultProvider();
         }
-        CopyPolicy<Object> objectPolicy = this.objectPolicy != null || !objectActions.isEmpty()
-            ? compound(this.objectPolicy, objectActions, Collections.emptyMap(), null)
-            : null;
-        CopyPolicy<Class<?>> typePolicy =
-            compound(this.typePolicy, typeActions, typePredicateActions, new AnnotatedTypeCopyPolicy());
-        CopyPolicy<Field> fieldPolicy =
-            compound(this.fieldPolicy, fieldActions, fieldPredicateActions, new AnnotatedFieldCopyPolicy());
         return ReflectionCopierProvider.builder(toolset)
-            .policies(objectPolicy, typePolicy, fieldPolicy)
-            .fieldValues(fieldValues())
+            .policies(CopyPolicies.objectPolicy(objectPolicy, objectActions),
+                CopyPolicies.typePolicy(typePolicy, typeActions, typePredicateActions),
+                CopyPolicies.fieldPolicy(fieldPolicy, fieldActions, fieldPredicateActions))
+            .fieldValues(FieldValues.of(fieldValues, fieldPredicateValues))
             .copiers(copiers)
             .shallows(shallows)
             .generatedCopiers(generatedCopiers)
@@ -746,32 +630,12 @@ public final class ReflectionClonerBuilder {
      */
     public Cloner build() {
         ReflectionCopierProvider provider = provider();
-        IdentityHashMap<Object, Object> clones = predefinedClones(provider);
-
-        Supplier<? extends AbstractCopyContext> contextSupplier;
         // an executor without a mode means the parallel mode
         CloningMode mode = this.mode != null ? this.mode
             : this.executor != null ? CloningMode.PARALLEL : CloningMode.SEQUENTIAL;
-        switch (mode) {
-            case RECURSIVE:
-                Checks.isNull(this.traversalAlgorithm, "Traversal algorithm must be null for recursive mode.");
-                Checks.isNull(this.executor, "Executor must be null for recursive mode.");
-                contextSupplier = () -> new RecursiveCopyContext(provider, clones);
-                break;
-            case SEQUENTIAL:
-                Checks.isNull(this.executor, "Executor must be null for sequential mode.");
-                TraversalAlgorithm traversalAlgorithm = this.traversalAlgorithm != null ? this.traversalAlgorithm : TraversalAlgorithm.DEPTH_FIRST;
-                contextSupplier = () -> new SequentialCopyContext(provider, clones, traversalAlgorithm);
-                break;
-            case PARALLEL:
-                Checks.isNull(this.traversalAlgorithm, "Traversal algorithm must be null for parallel mode.");
-                ExecutorService executor = createIfNull(this.executor, ForkJoinPool::commonPool);
-                contextSupplier = () -> new ParallelCopyContext(provider, clones, executor);
-                break;
-            default:
-                throw Checks.mustNotHappen();
-        }
-        return new ClonerImpl(provider, contextSupplier);
+        IdentityHashMap<Object, Object> predefined =
+            ClonerAssembly.predefinedClones(provider, clones, singletonFields, constantClasses);
+        return ClonerAssembly.cloner(provider, predefined, mode, traversalAlgorithm, executor);
     }
 
 }
