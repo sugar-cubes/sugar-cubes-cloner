@@ -33,7 +33,6 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Assertions;
 
 import io.github.sugarcubes.cloner.Cloners;
-import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
 import io.github.sugarcubes.cloner.enhancement.ClassInfo;
@@ -143,9 +142,7 @@ final class Samples {
      */
     static void assertClonedByCopyConstructors(Path root) throws Exception {
         ClassLoader loader = loader(root);
-        ReflectionCopierProvider provider = new ReflectionCopierProvider(Toolsets.defaults(), null,
-            CopyPolicy.defaultPolicy(), CopyPolicy.defaultPolicy(), Collections.emptyMap(), Collections.emptySet(),
-            true);
+        ReflectionCopierProvider provider = ReflectionCopierProvider.builder(Toolsets.defaults()).build();
         for (String name : Arrays.asList("Order", "Node")) {
             Object original = loader.loadClass(PACKAGE + "." + name).getMethod("sample").invoke(null);
 

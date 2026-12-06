@@ -24,7 +24,6 @@ import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.CloningMode;
-import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
@@ -40,9 +39,7 @@ class Jdk8GenerationTest {
     @Test
     void copierIsGenerated() {
         Assertions.assertTrue(CopierGenerator.instance().isPresent());
-        ReflectionCopierProvider provider = new ReflectionCopierProvider(Toolsets.defaults(), null,
-            CopyPolicy.defaultPolicy(), CopyPolicy.defaultPolicy(), Collections.emptyMap(), Collections.emptySet(),
-            true);
+        ReflectionCopierProvider provider = ReflectionCopierProvider.builder(Toolsets.defaults()).build();
 
         ObjectCopier<Account> copier = provider.getCopier(new Account(1, 2, null));
 

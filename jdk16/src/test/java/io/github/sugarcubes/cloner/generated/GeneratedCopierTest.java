@@ -17,7 +17,6 @@ package io.github.sugarcubes.cloner.generated;
 
 import java.lang.ref.WeakReference;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
@@ -48,9 +47,9 @@ import io.github.sugarcubes.cloner.generation.GeneratedFieldsCopier;
 class GeneratedCopierTest {
 
     private static ObjectCopier<Object> copierOf(Object original, boolean generated) {
-        ReflectionCopierProvider provider = new ReflectionCopierProvider(Toolsets.defaults(), null,
-            CopyPolicy.defaultPolicy(), CopyPolicy.defaultPolicy(), Collections.emptyMap(), Collections.emptySet(),
-            generated);
+        ReflectionCopierProvider provider = ReflectionCopierProvider.builder(Toolsets.defaults())
+            .generatedCopiers(generated)
+            .build();
         return provider.getCopier(original);
     }
 
@@ -101,9 +100,10 @@ class GeneratedCopierTest {
         // a living copier keeps its class in the shared cache
         ObjectCopier<Object> copier = copierOf(original, true);
         Class<?> generated = copier.getClass();
-        ReflectionCopierProvider skippingText = new ReflectionCopierProvider(Toolsets.defaults(), null,
-            CopyPolicy.defaultPolicy(), field -> field.getName().equals("text") ? CopyAction.CLEAR : CopyAction.DEFAULT,
-            Collections.emptyMap(), Collections.emptySet(), true);
+        ReflectionCopierProvider skippingText = ReflectionCopierProvider.builder(Toolsets.defaults())
+            .policies(null, CopyPolicy.defaultPolicy(),
+                field -> field.getName().equals("text") ? CopyAction.CLEAR : CopyAction.DEFAULT)
+            .build();
 
         Class<?> another = skippingText.getCopier(original).getClass();
 

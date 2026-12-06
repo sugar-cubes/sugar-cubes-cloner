@@ -1,0 +1,195 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.sugarcubes.cloner.engine;
+
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.Optional;
+
+import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.CopyAction;
+import io.github.sugarcubes.cloner.CopyContext;
+import io.github.sugarcubes.cloner.CopyPolicy;
+import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.Toolset;
+import io.github.sugarcubes.cloner.UncopyableObjectException;
+import io.github.sugarcubes.cloner.generation.CopyConstructors;
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
+import io.github.sugarcubes.cloner.spi.ContainerModel;
+import io.github.sugarcubes.cloner.spi.Reflection;
+import io.github.sugarcubes.cloner.spi.ValuesModel;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.TypeCache;
+
+/**
+ * Copiers of the types by their low-level models: the copy constructor added by the build tools, the values, the
+ * container or the fields of an object; the values captured by a lambda.
+ *
+ * @author Maxim Butov
+ */
+final class ModelCopiers {
+
+    private final Toolset toolset;
+
+    private final CopyPolicy<Field> fieldPolicy;
+
+    /**
+     * Values of fields, which have priority over the field policy.
+     */
+    private final FieldValues fieldValues;
+
+    /**
+     * Whether copy constructors added by the build tools are used.
+     */
+    private final boolean copyConstructors;
+
+    private final FieldsCopiers fieldsCopiers;
+
+    /**
+     * Copier of the counters of modifications of rebuilt containers, by the field access of the toolset.
+     */
+    private final ModCounts modCounts;
+
+    /**
+     * Creates the copiers.
+     *
+     * @param toolset low-level tools
+     * @param fieldPolicy field policy
+     * @param fieldValues values of fields, which have priority over the field policy
+     * @param copyConstructors whether copy constructors added by the build tools are used
+     * @param fieldsCopiers copiers by fields
+     * @param caches where the copiers of the counters of modifications are cached
+     */
+    ModelCopiers(Toolset toolset, CopyPolicy<Field> fieldPolicy, FieldValues fieldValues, boolean copyConstructors,
+        FieldsCopiers fieldsCopiers, TypeCache.Kind caches) {
+        this.toolset = toolset;
+        this.fieldPolicy = fieldPolicy;
+        this.fieldValues = fieldValues;
+        this.copyConstructors = copyConstructors;
+        this.fieldsCopiers = fieldsCopiers;
+        this.modCounts = new ModCounts(toolset.getFieldAdapterFactory(), caches);
+    }
+
+    /**
+     * Returns the copier by the model of the type: the copy constructor (not in shallow mode), the values, the
+     * container, the fields.
+     *
+     * @param type object type
+     * @param shallow shallow mode
+     * @return copier
+     */
+    ObjectCopier<?> find(Class<?> type, boolean shallow) {
+        Optional<ObjectCopier<?>> constructor = shallow ? Optional.empty() : constructorCopier(type);
+        if (constructor.isPresent()) {
+            return constructor.get();
+        }
+        Optional<? extends ValuesModel<?>> values =
+            JdkPlatform.current().typeModels().valuesModel(type, toolset.getReflection());
+        if (values.isPresent()) {
+            return valuesCopier(values.get(), type, shallow);
+        }
+        Optional<? extends ContainerModel<?>> container = JdkPlatform.current().typeModels().containerModel(type);
+        if (container.isPresent()) {
+            return containerCopier(container.get(), type, shallow);
+        }
+        return fieldsCopiers.get(type, shallow);
+    }
+
+    /**
+     * Returns the copier of instances of a hidden class: shared if they have no state (e.g. lambdas capturing
+     * nothing), created by the constructor from copied values if they are capturing lambdas, otherwise they cannot be
+     * copied.
+     *
+     * @param type hidden class
+     * @param shallow shallow mode
+     * @return copier
+     * @throws UncopyableObjectException if the instances cannot be copied
+     */
+    ObjectCopier<?> hidden(Class<?> type, boolean shallow) {
+        if (!LambdaValuesModel.hasState(type)) {
+            return ObjectCopier.NOOP;
+        }
+        Optional<? extends LambdaValuesModel<?>> model;
+        try {
+            model = LambdaValuesModel.of(type, toolset.getReflection());
+        }
+        catch (ClonerException e) {
+            throw new UncopyableObjectException(type, "the lambda captures values, which cannot be read, open the "
+                + "package of the lambda to the cloner or use a toolset with module opening", e);
+        }
+        if (!model.isPresent()) {
+            throw new UncopyableObjectException(type, "instances of hidden classes with state are not copied", null);
+        }
+        return new ValuesCopier<>(model.get(), fieldPolicy, fieldValues, shallow);
+    }
+
+    /**
+     * Creates objects from values; collections which hash their keys are copied by fields if hash codes of the copied
+     * keys are not known at once.
+     */
+    private <T> ObjectCopier<T> valuesCopier(ValuesModel<T> model, Class<?> type, boolean shallow) {
+        if (!model.hashesKeys()) {
+            return new ValuesCopier<>(model, fieldPolicy, fieldValues, shallow);
+        }
+        return new HashValuesCopier<>(model, fieldsCopiers.lazy(type, shallow), shallow);
+    }
+
+    /**
+     * Rebuilds containers which do not hash their keys, copies by fields and checks containers which hash them.
+     */
+    private <T> ObjectCopier<T> containerCopier(ContainerModel<T> model, Class<?> type, boolean shallow) {
+        if (!model.hashesKeys()) {
+            return new ContainerCopier<>(model, shallow, modCounts);
+        }
+        return new HashContainerCopier<>(fieldsCopiers.lazy(type, shallow), model, shallow, modCounts);
+    }
+
+    /**
+     * Copier by the copy constructor added by the build tools, if the class has it and the field policy copies all
+     * fields of the class and its superclasses by default.
+     */
+    private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
+        if (!copyConstructors) {
+            return Optional.empty();
+        }
+        Optional<? extends Constructor<?>> constructor = CopyConstructors.find(type);
+        if (!constructor.isPresent() || !copiesAllFieldsByDefault(type)) {
+            return Optional.empty();
+        }
+        Reflection reflection = toolset.getReflection();
+        MethodHandle handle = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup()
+            .unreflectConstructor(reflection.makeAccessible(constructor.get()))
+            .asType(MethodType.methodType(Object.class, CopyConstructors.class, Object.class, CopyContext.class)));
+        return Optional.of(new ConstructorCopier<>(handle));
+    }
+
+    private boolean copiesAllFieldsByDefault(Class<?> type) {
+        for (Class<?> declaring = type; declaring != null; declaring = declaring.getSuperclass()) {
+            for (Field field : declaring.getDeclaredFields()) {
+                if (!Modifier.isStatic(field.getModifiers())
+                    && (fieldPolicy.getAction(field) != CopyAction.DEFAULT || fieldValues.valueOf(field) != null)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+}

@@ -36,6 +36,22 @@ public abstract class ChoosingCopier<T> implements ObjectCopier<T> {
      */
     public abstract ObjectCopier<T> choose(T original);
 
+    /**
+     * Returns the copier of the object: the copier chosen for it if the copier of its type chooses, otherwise the
+     * copier of the type.
+     *
+     * @param original original object
+     * @param copier copier of the type of the object
+     * @param <T> object type
+     * @return copier of the object
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> ObjectCopier<T> chooseFor(T original, ObjectCopier<?> copier) {
+        return copier instanceof ChoosingCopier
+            ? ((ChoosingCopier<T>) copier).choose(original)
+            : (ObjectCopier<T>) copier;
+    }
+
     @Override
     public T copy(T original, CopyContext context) throws Exception {
         throw Checks.mustNotHappen();

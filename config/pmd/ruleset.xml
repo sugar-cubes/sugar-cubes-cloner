@@ -56,7 +56,6 @@
         <exclude name="CognitiveComplexity"/>
         <exclude name="TooManyMethods"/>
         <exclude name="ExcessiveImports"/>
-        <exclude name="ExcessiveParameterList"/>
     </rule>
 
     <!--
@@ -67,20 +66,20 @@
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
                 'AbstractCopyContext', 'ClassHierarchy', 'CloneSlot', 'CopierTemplate', 'ReflectionClonerBuilder',
-                'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+                'ToolsetBuilder')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CouplingBetweenObjects">
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
                 'AbstractCopyContext', 'ClassFileBytecodeBackend', 'CopierGenerator', 'ReflectionClonerBuilder',
-                'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+                'ToolsetBuilder')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CyclomaticComplexity">
         <properties>
             <property name="violationSuppressXPath" value="ancestor-or-self::ClassDeclaration[@SimpleName = (
-                'AbstractCopyContext', 'FieldValues', 'FieldsCopier', 'ReflectionCopierProvider', 'TypeKinds8')]"/>
+                'AbstractCopyContext', 'FieldValues', 'FieldsCopier', 'TypeKinds8')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CognitiveComplexity">
@@ -95,20 +94,13 @@
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
                 'UnsafeBridge', 'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter',
                 'Emitter', 'AbstractCopyContext', 'CloneSlot', 'ConcurrentCloneSlot', 'CopierTemplate',
-                'RegistrationContext', 'ReflectionClonerBuilder', 'ReflectionCopierProvider', 'ToolsetBuilder')]"/>
+                'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/ExcessiveImports">
         <properties>
             <property name="violationSuppressXPath" value="self::CompilationUnit[ClassDeclaration[@SimpleName = (
-                'ClassFileBytecodeBackend', 'CopyConstructorProcessor', 'ReflectionClonerBuilder',
-                'ReflectionCopierProvider')]]"/>
-        </properties>
-    </rule>
-    <rule ref="category/java/design.xml/ExcessiveParameterList">
-        <properties>
-            <property name="violationSuppressXPath" value="ancestor::ClassDeclaration[@SimpleName = (
-                'ReflectionCopierProvider')]"/>
+                'ClassFileBytecodeBackend', 'CopyConstructorProcessor', 'ReflectionClonerBuilder')]]"/>
         </properties>
     </rule>
 

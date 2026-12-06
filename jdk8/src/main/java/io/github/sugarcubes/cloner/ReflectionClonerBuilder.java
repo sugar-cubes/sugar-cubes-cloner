@@ -705,10 +705,12 @@ public final class ReflectionClonerBuilder {
     }
 
     private static ReflectionCopierProvider defaultProvider() {
-        return new ReflectionCopierProvider(Toolsets.defaults(), null,
-            compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedTypeCopyPolicy()),
-            compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedFieldCopyPolicy()),
-            FieldValues.NONE, Collections.emptyMap(), Collections.emptySet(), true, true, true, TypeCache.Kind.CLASS);
+        return ReflectionCopierProvider.builder(Toolsets.defaults())
+            .policies(null,
+                compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedTypeCopyPolicy()),
+                compound(null, Collections.emptyMap(), Collections.emptyMap(), new AnnotatedFieldCopyPolicy()))
+            .caches(TypeCache.Kind.CLASS)
+            .build();
     }
 
     /**
@@ -726,8 +728,15 @@ public final class ReflectionClonerBuilder {
             compound(this.typePolicy, typeActions, typePredicateActions, new AnnotatedTypeCopyPolicy());
         CopyPolicy<Field> fieldPolicy =
             compound(this.fieldPolicy, fieldActions, fieldPredicateActions, new AnnotatedFieldCopyPolicy());
-        return new ReflectionCopierProvider(toolset, objectPolicy, typePolicy, fieldPolicy, fieldValues(), copiers,
-            shallows, generatedCopiers, copyConstructors, sharedConstants);
+        return ReflectionCopierProvider.builder(toolset)
+            .policies(objectPolicy, typePolicy, fieldPolicy)
+            .fieldValues(fieldValues())
+            .copiers(copiers)
+            .shallows(shallows)
+            .generatedCopiers(generatedCopiers)
+            .copyConstructors(copyConstructors)
+            .sharedConstants(sharedConstants)
+            .build();
     }
 
     /**
