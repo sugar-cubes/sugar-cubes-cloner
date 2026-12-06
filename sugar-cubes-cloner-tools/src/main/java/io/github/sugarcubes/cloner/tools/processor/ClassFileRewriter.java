@@ -1,0 +1,128 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.sugarcubes.cloner.tools.processor;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.function.BiConsumer;
+
+import javax.annotation.processing.Filer;
+import javax.lang.model.element.Element;
+import javax.lang.model.element.TypeElement;
+import javax.tools.FileObject;
+import javax.tools.StandardLocation;
+
+import com.sun.source.util.TaskEvent;
+import com.sun.source.util.TaskListener;
+
+import io.github.sugarcubes.cloner.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
+import io.github.sugarcubes.cloner.tools.BuildBytecode;
+
+/**
+ * Listener of the javac task which adds copy constructors to the class files of the target types right after javac
+ * has written them, and closes the bytecode engine when the compilation is finished.
+ *
+ * @author Maxim Butov
+ */
+final class ClassFileRewriter implements TaskListener {
+
+    /**
+     * Beginning of the warning about a target type without a copy constructor.
+     */
+    static final String NO_COPY_CONSTRUCTOR = "no copy constructor: ";
+
+    private final ElementsHierarchy hierarchy;
+
+    private final BuildBytecode bytecode;
+
+    private final Filer filer;
+
+    private final BiConsumer<Element, String> warnings;
+
+    /**
+     * Creates the listener.
+     *
+     * @param hierarchy hierarchy of the compiled and the referenced types, which tells the target types
+     * @param bytecode engine of the compilation, closed when the compilation is finished
+     * @param filer filer of the processing environment, which finds the class files
+     * @param warnings reports a warning at an element
+     */
+    ClassFileRewriter(ElementsHierarchy hierarchy, BuildBytecode bytecode, Filer filer,
+        BiConsumer<Element, String> warnings) {
+        this.hierarchy = hierarchy;
+        this.bytecode = bytecode;
+        this.filer = filer;
+        this.warnings = warnings;
+    }
+
+    @Override
+    public void started(TaskEvent event) {
+    }
+
+    @Override
+    public void finished(TaskEvent event) {
+        if (event.getKind() == TaskEvent.Kind.GENERATE && event.getTypeElement() != null) {
+            rewrite(event.getTypeElement());
+        }
+        // the kind of JDK 9+; on JDK 8 the engine is ASM, nothing to close
+        else if ("COMPILATION".equals(event.getKind().name())) {
+            bytecode.close();
+        }
+    }
+
+    /**
+     * Rewrites the class file of the type which javac has just written.
+     */
+    private void rewrite(TypeElement type) {
+        String name = hierarchy.internalName(type);
+        if (!hierarchy.isTarget(name) || hierarchy.getLocal(name) == null) {
+            return;
+        }
+        try {
+            int slash = name.lastIndexOf('/');
+            String packageName = slash >= 0 ? name.substring(0, slash).replace('/', '.') : "";
+            FileObject file = filer.getResource(StandardLocation.CLASS_OUTPUT, packageName,
+                name.substring(slash + 1) + ".class");
+            URI uri = file.toUri();
+            if (!"file".equals(uri.getScheme())) {
+                warnings.accept(type, "cannot add the copy constructor: the class file is not in a directory");
+                return;
+            }
+            Path path = Paths.get(uri);
+            byte[] bytes;
+            try (InputStream in = Files.newInputStream(path)) {
+                bytes = ClassFiles.readAll(in);
+            }
+            CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy,
+                bytecode.getBackend());
+            if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
+                Files.write(path, result.getBytes());
+            }
+            else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
+                warnings.accept(type, NO_COPY_CONSTRUCTOR + result.getProblem());
+            }
+        }
+        catch (IOException | RuntimeException e) {
+            warnings.accept(type, "cannot add the copy constructor: " + e);
+        }
+    }
+
+}

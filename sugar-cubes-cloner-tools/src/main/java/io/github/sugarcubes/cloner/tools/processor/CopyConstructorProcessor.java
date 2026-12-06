@@ -17,11 +17,6 @@ package io.github.sugarcubes.cloner.tools.processor;
 
 import java.io.File;
 import java.io.IOException;
-import java.io.InputStream;
-import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -41,12 +36,8 @@ import javax.tools.FileObject;
 import javax.tools.StandardLocation;
 
 import com.sun.source.util.JavacTask;
-import com.sun.source.util.TaskEvent;
-import com.sun.source.util.TaskListener;
 
-import io.github.sugarcubes.cloner.enhancement.ClassFiles;
 import io.github.sugarcubes.cloner.enhancement.ClassMasks;
-import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
 
 /**
@@ -83,8 +74,6 @@ public class CopyConstructorProcessor extends AbstractProcessor {
     public static final String ENHANCE = "sugarcubes.cloner.enhance";
 
     private static final String PREFIX = "[sugar-cubes-cloner] ";
-
-    private static final String NO_COPY_CONSTRUCTOR = "no copy constructor: ";
 
     private ElementsHierarchy hierarchy;
 
@@ -126,24 +115,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             return;
         }
         if (task.isPresent()) {
-            task.get().addTaskListener(new TaskListener() {
-
-                @Override
-                public void started(TaskEvent event) {
-                }
-
-                @Override
-                public void finished(TaskEvent event) {
-                    if (event.getKind() == TaskEvent.Kind.GENERATE && event.getTypeElement() != null) {
-                        generated(event.getTypeElement());
-                    }
-                    // the kind of JDK 9+; on JDK 8 the engine is ASM, nothing to close
-                    else if ("COMPILATION".equals(event.getKind().name())) {
-                        bytecode.close();
-                    }
-                }
-
-            });
+            task.get().addTaskListener(new ClassFileRewriter(hierarchy, bytecode, environment.getFiler(), this::warning));
         }
         else {
             warning(null, String.format("cannot add copy constructors: the compiler is not javac or its environment "
@@ -214,50 +186,11 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             for (String name : hierarchy.localNames()) {
                 Optional<String> problem = hierarchy.targetProblem(name);
                 if (problem.isPresent()) {
-                    warning(hierarchy.getLocal(name), NO_COPY_CONSTRUCTOR + problem.get());
+                    warning(hierarchy.getLocal(name), ClassFileRewriter.NO_COPY_CONSTRUCTOR + problem.get());
                 }
             }
         }
         return false;
-    }
-
-    /**
-     * Rewrites the class file of the type which javac has just written.
-     *
-     * @param type type
-     */
-    private void generated(TypeElement type) {
-        String name = hierarchy.internalName(type);
-        if (!hierarchy.isTarget(name) || hierarchy.getLocal(name) == null) {
-            return;
-        }
-        try {
-            int slash = name.lastIndexOf('/');
-            String packageName = slash >= 0 ? name.substring(0, slash).replace('/', '.') : "";
-            FileObject file = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, packageName,
-                name.substring(slash + 1) + ".class");
-            URI uri = file.toUri();
-            if (!"file".equals(uri.getScheme())) {
-                warning(type, "cannot add the copy constructor: the class file is not in a directory");
-                return;
-            }
-            Path path = Paths.get(uri);
-            byte[] bytes;
-            try (InputStream in = Files.newInputStream(path)) {
-                bytes = ClassFiles.readAll(in);
-            }
-            CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy,
-                bytecode.getBackend());
-            if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
-                Files.write(path, result.getBytes());
-            }
-            else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
-                warning(type, NO_COPY_CONSTRUCTOR + result.getProblem());
-            }
-        }
-        catch (IOException | RuntimeException e) {
-            warning(type, "cannot add the copy constructor: " + e);
-        }
     }
 
     private void warning(Element element, String message) {
