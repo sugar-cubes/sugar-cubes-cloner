@@ -34,9 +34,19 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     private CloneSlot owner;
 
     /**
+     * The tables of types of the cloner, which lent {@link #types}.
+     */
+    private final TypeTables tables;
+
+    /**
      * The copiers and the registered constants of the types of the copied objects.
      */
-    private final TypeTable types = new TypeTable();
+    private final TypeTable types;
+
+    /**
+     * Number of this copy in {@link #types}.
+     */
+    private final long copy;
 
     /**
      * Creates context with specified copier provider and predefined cloned objects.
@@ -45,7 +55,21 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
      * @param clones predefined cloned objects
      */
     public AbstractSingleThreadCopyContext(CopierProvider copierProvider, Map<Object, Object> clones) {
+        this(copierProvider, clones, new TypeTables());
+    }
+
+    /**
+     * Creates context with specified copier provider, predefined cloned objects and the tables of types of the cloner.
+     *
+     * @param copierProvider copier provider
+     * @param clones predefined cloned objects
+     * @param tables tables of types of the cloner, which lend one to this copy
+     */
+    AbstractSingleThreadCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, TypeTables tables) {
         super(copierProvider, new IdentitySlotMap(), clones);
+        this.tables = tables;
+        this.types = tables.lend();
+        this.copy = types.startCopy();
     }
 
     @HotPath
@@ -59,36 +83,53 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     @SuppressWarnings("unchecked")
     <T> ObjectCopier<T> copierOf(T original) {
         TypeTable.Entry entry = types.get(original.getClass());
+        if (entry.seenIn != copy) {
+            firstInCopy(entry);
+        }
         ObjectCopier<?> copier = entry.copier;
         if (copier == null) {
-            if (entry.perObject) {
-                return super.copierOf(original);
-            }
-            copier = typeCopier(entry.type);
-            if (copier == null) {
-                entry.perObject = true;
-                return super.copierOf(original);
-            }
-            // the type is met for the first time in this context: its constants are registered once, here, and the
-            // copying of every object needs no check
-            if (copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL && !entry.constantsRegistered) {
-                registerConstantsOf(entry.type);
-                entry.constantsRegistered = true;
-            }
-            entry.copier = copier;
+            // chosen per object
+            return super.copierOf(original);
         }
         // not ChoosingCopier.chooseFor(): the check is inline, a call would add a level of inlining for every object
         return copier instanceof ChoosingCopier ? ((ChoosingCopier<T>) copier).choose(original) : (ObjectCopier<T>) copier;
+    }
+
+    /**
+     * The type is met for the first time in this copy: its copier is chosen once, in the first copy which uses the
+     * table; its constants are registered in every copy, here, so the copying of every object needs no check.
+     */
+    private void firstInCopy(TypeTable.Entry entry) {
+        if (entry.copier == null && !entry.perObject) {
+            ObjectCopier<?> copier = typeCopier(entry.type);
+            if (copier != null) {
+                entry.copier = copier;
+            }
+            else {
+                entry.perObject = true;
+            }
+        }
+        ObjectCopier<?> copier = entry.copier;
+        if (copier != null && copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL && entry.constantsIn != copy) {
+            registerConstantsOf(entry.type);
+            entry.constantsIn = copy;
+        }
+        entry.seenIn = copy;
     }
 
     @HotPath
     @Override
     void registerConstants(Class<?> type) {
         TypeTable.Entry entry = types.get(type);
-        if (!entry.constantsRegistered) {
+        if (entry.constantsIn != copy) {
             registerConstantsOf(type);
-            entry.constantsRegistered = true;
+            entry.constantsIn = copy;
         }
+    }
+
+    @Override
+    void release() {
+        tables.giveBack(types);
     }
 
     /**

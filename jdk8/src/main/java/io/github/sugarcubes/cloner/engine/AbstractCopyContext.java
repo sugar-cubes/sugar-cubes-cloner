@@ -290,6 +290,12 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Returns what the context borrowed from its cloner, after the copy.
+     */
+    void release() {
+    }
+
+    /**
      * Registers the constants of the type as singletons before the first object of the type is copied, unless they
      * are copied already: a constant met before is a copy, and stays the clone of the original. Registered once per
      * type and context, by {@link #copierOf(Object)} when it chooses a copier which copies; concurrent registrations

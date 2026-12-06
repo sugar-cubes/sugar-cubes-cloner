@@ -49,6 +49,12 @@ import io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory;
  */
 public abstract class AbstractSharedCachesTests {
 
+    /**
+     * Cloners reused for many copies and kept while the class loader of the copied class must be unloaded: between the
+     * copies their tables of types keep no class.
+     */
+    private static final List<Cloner> REUSED = reusedCloners();
+
     static class Bean {
 
         private String name = "bean";
@@ -156,8 +162,21 @@ public abstract class AbstractSharedCachesTests {
             Assertions.assertNotSame(original, clone);
             Assertions.assertSame(type, clone.getClass());
         }
+        for (Cloner cloner : REUSED) {
+            for (int k = 0; k < 2; k++) {
+                Assertions.assertSame(type, cloner.clone(original).getClass());
+            }
+        }
         Assertions.assertNotEquals(0, provider(Cloners.defaults()).constantsOf(type).length);
         return new WeakReference<>(loader);
+    }
+
+    private static List<Cloner> reusedCloners() {
+        List<Cloner> cloners = new ArrayList<>();
+        for (CloningMode mode : CloningMode.values()) {
+            cloners.add(Cloners.builder().mode(mode).build());
+        }
+        return cloners;
     }
 
     /**

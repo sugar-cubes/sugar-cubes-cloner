@@ -52,7 +52,20 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
      * @param traversalAlgorithm traversal algorithm
      */
     public SequentialCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, TraversalAlgorithm traversalAlgorithm) {
-        super(copierProvider, clones);
+        this(copierProvider, clones, traversalAlgorithm, new TypeTables());
+    }
+
+    /**
+     * Creates the context of a copy of a cloner.
+     *
+     * @param copierProvider copier provider
+     * @param clones predefined clones
+     * @param traversalAlgorithm traversal algorithm
+     * @param tables tables of types of the cloner
+     */
+    SequentialCopyContext(CopierProvider copierProvider, Map<Object, Object> clones,
+        TraversalAlgorithm traversalAlgorithm, TypeTables tables) {
+        super(copierProvider, clones, tables);
         this.poll = getPollMethod(traversalAlgorithm);
     }
 

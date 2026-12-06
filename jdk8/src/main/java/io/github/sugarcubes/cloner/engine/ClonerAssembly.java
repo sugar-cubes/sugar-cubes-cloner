@@ -111,17 +111,19 @@ public final class ClonerAssembly {
     public static Cloner cloner(ReflectionCopierProvider provider, Map<Object, Object> clones, CloningMode mode,
         TraversalAlgorithm traversalAlgorithm, ExecutorService executor) {
         Supplier<? extends AbstractCopyContext> contextSupplier;
+        // the copiers of the types are chosen once for the copies of the cloner
+        TypeTables tables = new TypeTables();
         switch (mode) {
             case RECURSIVE:
                 Checks.isNull(traversalAlgorithm, "Traversal algorithm must be null for recursive mode.");
                 Checks.isNull(executor, "Executor must be null for recursive mode.");
-                contextSupplier = () -> new RecursiveCopyContext(provider, clones);
+                contextSupplier = () -> new RecursiveCopyContext(provider, clones, tables);
                 break;
             case SEQUENTIAL:
                 Checks.isNull(executor, "Executor must be null for sequential mode.");
                 TraversalAlgorithm traversal = traversalAlgorithm != null ? traversalAlgorithm
                     : TraversalAlgorithm.DEPTH_FIRST;
-                contextSupplier = () -> new SequentialCopyContext(provider, clones, traversal);
+                contextSupplier = () -> new SequentialCopyContext(provider, clones, traversal, tables);
                 break;
             case PARALLEL:
                 Checks.isNull(traversalAlgorithm, "Traversal algorithm must be null for parallel mode.");

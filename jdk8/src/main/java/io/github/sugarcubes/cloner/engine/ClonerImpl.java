@@ -81,12 +81,17 @@ public class ClonerImpl implements Cloner {
         }
         return ClonerExceptionUtils.replaceException(() -> {
                 AbstractCopyContext context = contextSupplier.get();
-                context.expect(lastSize);
-                T clone = context.copy(object);
-                context.complete();
-                context.runAfterCopy();
-                lastSize = context.size();
-                return clone;
+                try {
+                    context.expect(lastSize);
+                    T clone = context.copy(object);
+                    context.complete();
+                    context.runAfterCopy();
+                    lastSize = context.size();
+                    return clone;
+                }
+                finally {
+                    context.release();
+                }
             }
         );
     }

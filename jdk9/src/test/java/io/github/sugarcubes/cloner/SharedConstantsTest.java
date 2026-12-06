@@ -189,6 +189,25 @@ public class SharedConstantsTest {
         Assertions.assertSame(clones[0], ((Settings) clones[1]).options);
     }
 
+    /**
+     * A reused cloner chooses the copiers of the types once: the constants are registered in every copy, a constant
+     * met before its class is copied in that copy only.
+     */
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void reusedClonerRegistersConstantsInEveryCopy(CloningMode mode) {
+        Cloner cloner = cloner(mode);
+        for (int k = 0; k < 3; k++) {
+            Object[] clones = cloner.clone(new Object[] {Settings.DEFAULTS, new Settings()});
+            Settings clone = cloner.clone(new Settings());
+
+            Assertions.assertNotSame(Settings.DEFAULTS, clones[0], "copy " + k);
+            Assertions.assertSame(clones[0], ((Settings) clones[1]).options, "copy " + k);
+            Assertions.assertSame(Settings.DEFAULTS, clone.options, "copy " + k);
+            Assertions.assertSame(Base.BASE_DEFAULTS, clone.base, "copy " + k);
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(CloningMode.class)
     void sharingIsDisabled(CloningMode mode) {

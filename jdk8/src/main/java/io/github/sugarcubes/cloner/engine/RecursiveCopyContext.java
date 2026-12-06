@@ -34,7 +34,18 @@ public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
      * @param clones predefined cloned objects
      */
     public RecursiveCopyContext(CopierProvider copierProvider, Map<Object, Object> clones) {
-        super(copierProvider, clones);
+        this(copierProvider, clones, new TypeTables());
+    }
+
+    /**
+     * Creates the context of a copy of a cloner.
+     *
+     * @param copierProvider copier provider
+     * @param clones predefined clones
+     * @param tables tables of types of the cloner
+     */
+    RecursiveCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, TypeTables tables) {
+        super(copierProvider, clones, tables);
     }
 
     @HotPath
