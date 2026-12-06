@@ -19,6 +19,7 @@ import java.lang.reflect.Array;
 
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Two-phase copier of an array of objects.
@@ -27,6 +28,7 @@ import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
  */
 public class ObjectArrayCopier extends TwoPhaseObjectCopier<Object[]> {
 
+    @HotPath
     @Override
     public Object[] allocate(Object[] original) {
         Class<?> componentType = original.getClass().getComponentType();
@@ -34,6 +36,7 @@ public class ObjectArrayCopier extends TwoPhaseObjectCopier<Object[]> {
             (Object[]) Array.newInstance(componentType, original.length);
     }
 
+    @HotPath
     @Override
     public void deepCopy(Object[] original, Object[] clone, CopyContext context) throws Exception {
         for (int k = 0, length = original.length; k < length; k++) {

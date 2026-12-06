@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Contract of copy constructors, which the build tools of the cloner add to classes: the type of the marker
@@ -83,6 +84,7 @@ public final class CopyConstructors {
      * @param context copy context
      * @param clone clone being constructed
      */
+    @HotPath("called by every copy constructor")
     public static void register(CopyContext context, Object clone) {
         context.register(clone);
     }
@@ -99,6 +101,7 @@ public final class CopyConstructors {
      * @return clone of the value or {@code null}
      * @throws Exception if copying fails
      */
+    @HotPath("called by copy constructors for every reference field")
     public static Object copy(CopyContext context, Object value, Object target, Class<?> declaringClass, String field)
         throws Exception {
         if (value == null) {

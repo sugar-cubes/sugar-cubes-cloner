@@ -17,11 +17,14 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.util.function.Function;
 
+import io.github.sugarcubes.cloner.util.HotPath;
+
 /**
  * Slot map for several threads: {@link IdentitySlotMap} segments, each guarded by its own lock, so a lookup allocates
  * nothing and threads rarely wait for each other. A segment is chosen by the high bits of the identity hash code, the
  * segment itself uses the low ones.
  */
+@HotPath("every copied object is looked up")
 final class ConcurrentSlotMap implements SlotMap {
 
     /**

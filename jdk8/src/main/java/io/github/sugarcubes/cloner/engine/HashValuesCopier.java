@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Chooses the copier of an immutable set or map created from its elements (e.g. {@code Set.of}, {@code Map.of}). If
@@ -54,6 +55,7 @@ public class HashValuesCopier<T> extends ChoosingCopier<T> {
         this.shallow = shallow;
     }
 
+    @HotPath
     @Override
     public ObjectCopier<T> choose(T original) {
         return shallow || HashKeys.knownAtOnce(model.read(original), model.isMap()) ? values : fields.get();

@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Slot for the parallel context: the state machine is synchronized on the slot, waiting threads use
@@ -26,6 +27,7 @@ import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
  *
  * @author Maxim Butov
  */
+@HotPath
 final class ConcurrentCloneSlot extends CloneSlot {
 
     /**

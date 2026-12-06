@@ -79,6 +79,7 @@ public final class ReflectionFactoryAllocatorFactory implements InstanceAllocato
             return Optional.empty();
         }
         // null instead of an empty array of arguments: a method reference would allocate one on every call
+        // the allocator runs for every copied object, see "Hot paths" in CONTRIBUTING.md
         return Optional.of(() -> constructor.newInstance((Object[]) null));
     }
 

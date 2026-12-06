@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Not synchronized slot for single-thread contexts, where nobody waits for another thread. Also used for predefined
@@ -25,6 +26,7 @@ import io.github.sugarcubes.cloner.util.Checks;
  *
  * @author Maxim Butov
  */
+@HotPath
 final class SingleThreadCloneSlot extends CloneSlot {
 
     /**

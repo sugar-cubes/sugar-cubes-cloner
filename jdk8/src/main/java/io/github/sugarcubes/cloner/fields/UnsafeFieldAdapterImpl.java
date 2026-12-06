@@ -27,6 +27,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Field adapter which uses {@link UnsafeBridge}: reads and writes fields by offset, without access checks.
@@ -93,91 +94,109 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter {
             .asType(MethodType.methodType(void.class, target, type));
     }
 
+    @HotPath
     @Override
     public <T> T getObject(Object target) throws Exception {
         return (T) unsafe.getObject(target, offset);
     }
 
+    @HotPath
     @Override
     public <T> void setObject(Object target, T value) throws Exception {
         unsafe.putObject(target, offset, value);
     }
 
+    @HotPath
     @Override
     public int getInt(Object target) throws Exception {
         return unsafe.getInt(target, offset);
     }
 
+    @HotPath
     @Override
     public void setInt(Object target, int value) throws Exception {
         unsafe.putInt(target, offset, value);
     }
 
+    @HotPath
     @Override
     public byte getByte(Object target) throws Exception {
         return unsafe.getByte(target, offset);
     }
 
+    @HotPath
     @Override
     public void setByte(Object target, byte value) throws Exception {
         unsafe.putByte(target, offset, value);
     }
 
+    @HotPath
     @Override
     public boolean getBoolean(Object target) throws Exception {
         return unsafe.getBoolean(target, offset);
     }
 
+    @HotPath
     @Override
     public void setBoolean(Object target, boolean value) throws Exception {
         unsafe.putBoolean(target, offset, value);
     }
 
+    @HotPath
     @Override
     public short getShort(Object target) throws Exception {
         return unsafe.getShort(target, offset);
     }
 
+    @HotPath
     @Override
     public void setShort(Object target, short value) throws Exception {
         unsafe.putShort(target, offset, value);
     }
 
+    @HotPath
     @Override
     public char getChar(Object target) throws Exception {
         return unsafe.getChar(target, offset);
     }
 
+    @HotPath
     @Override
     public void setChar(Object target, char value) throws Exception {
         unsafe.putChar(target, offset, value);
     }
 
+    @HotPath
     @Override
     public long getLong(Object target) throws Exception {
         return unsafe.getLong(target, offset);
     }
 
+    @HotPath
     @Override
     public void setLong(Object target, long value) throws Exception {
         unsafe.putLong(target, offset, value);
     }
 
+    @HotPath
     @Override
     public float getFloat(Object target) throws Exception {
         return unsafe.getFloat(target, offset);
     }
 
+    @HotPath
     @Override
     public void setFloat(Object target, float value) throws Exception {
         unsafe.putFloat(target, offset, value);
     }
 
+    @HotPath
     @Override
     public double getDouble(Object target) throws Exception {
         return unsafe.getDouble(target, offset);
     }
 
+    @HotPath
     @Override
     public void setDouble(Object target, double value) throws Exception {
         unsafe.putDouble(target, offset, value);

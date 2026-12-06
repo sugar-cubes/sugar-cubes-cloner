@@ -23,6 +23,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Field adapter which uses {@link Field} methods. The field must be accessible.
@@ -53,11 +54,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         this.field = field;
     }
 
+    @HotPath
     @Override
     public <T> T getObject(Object target) throws Exception {
         return (T) field.get(target);
     }
 
+    @HotPath
     @Override
     public <T> void setObject(Object target, T value) throws Exception {
         try {
@@ -68,11 +71,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public int getInt(Object target) throws Exception {
         return field.getInt(target);
     }
 
+    @HotPath
     @Override
     public void setInt(Object target, int value) throws Exception {
         try {
@@ -83,11 +88,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public byte getByte(Object target) throws Exception {
         return field.getByte(target);
     }
 
+    @HotPath
     @Override
     public void setByte(Object target, byte value) throws Exception {
         try {
@@ -98,11 +105,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public boolean getBoolean(Object target) throws Exception {
         return field.getBoolean(target);
     }
 
+    @HotPath
     @Override
     public void setBoolean(Object target, boolean value) throws Exception {
         try {
@@ -113,11 +122,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public short getShort(Object target) throws Exception {
         return field.getShort(target);
     }
 
+    @HotPath
     @Override
     public void setShort(Object target, short value) throws Exception {
         try {
@@ -128,11 +139,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public char getChar(Object target) throws Exception {
         return field.getChar(target);
     }
 
+    @HotPath
     @Override
     public void setChar(Object target, char value) throws Exception {
         try {
@@ -143,11 +156,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public long getLong(Object target) throws Exception {
         return field.getLong(target);
     }
 
+    @HotPath
     @Override
     public void setLong(Object target, long value) throws Exception {
         try {
@@ -158,11 +173,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public float getFloat(Object target) throws Exception {
         return field.getFloat(target);
     }
 
+    @HotPath
     @Override
     public void setFloat(Object target, float value) throws Exception {
         try {
@@ -173,11 +190,13 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         }
     }
 
+    @HotPath
     @Override
     public double getDouble(Object target) throws Exception {
         return field.getDouble(target);
     }
 
+    @HotPath
     @Override
     public void setDouble(Object target, double value) throws Exception {
         try {

@@ -19,12 +19,14 @@ import java.lang.reflect.Field;
 
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Implementation of {@link UnsafeBridge} which calls {@link jdk.internal.misc.Unsafe}.
  *
  * @author Maxim Butov
  */
+@HotPath("the accessors of fields and allocateInstance run for every field and object")
 class JdkInternalMiscUnsafeBridge9 implements UnsafeBridge {
 
     /**

@@ -24,6 +24,7 @@ import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.PrimitiveType;
 
 /**
@@ -140,6 +141,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         }
     }
 
+    @HotPath
     @Override
     public T copy(T original, CopyContext context) throws Exception {
         Object[] originals = model.read(original);

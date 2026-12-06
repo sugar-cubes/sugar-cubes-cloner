@@ -21,6 +21,7 @@ import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.toolfactory.narcissus.Narcissus;
 
 /**
@@ -28,6 +29,7 @@ import io.github.toolfactory.narcissus.Narcissus;
  *
  * @author Maxim Butov
  */
+@HotPath("every field of every object copied by fields")
 public class NarcissusFieldAdapterImpl implements FieldAdapter {
 
     /**

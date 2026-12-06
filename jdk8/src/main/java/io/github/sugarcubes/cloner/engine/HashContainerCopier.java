@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier of collections and maps which hash their keys. A hash code of a copied key may be final only when the whole
@@ -77,11 +78,13 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         this.shallow = shallow;
     }
 
+    @HotPath
     @Override
     public T allocate(T original) throws Exception {
         return hashCodesKnownAtOnce(original) ? rebuilding.allocate(original) : fields.get().allocate(original);
     }
 
+    @HotPath
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
         // the elements are listed once, for the check and for the copy
@@ -101,6 +104,7 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      * Tells whether the hash codes of the keys of the container are known at once. The keys of the JDK containers are
      * iterated as they are, without listing the elements.
      */
+    @HotPath
     private boolean hashCodesKnownAtOnce(T original) {
         if (shallow) {
             return true;
@@ -114,6 +118,7 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         return HashKeys.knownAtOnce(model.elements(original), model.isMap());
     }
 
+    @HotPath
     private void rebuildIfKeysNotFound(T original, T clone) throws Exception {
         Object[] elements = model.elements(clone);
         int step = model.isMap() ? 2 : 1;

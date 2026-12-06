@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Context which is used by single thread.
@@ -47,11 +48,13 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
         super(copierProvider, new IdentitySlotMap(), clones);
     }
 
+    @HotPath
     @Override
     CloneSlot newSlot(Object original) {
         return new SingleThreadCloneSlot(original);
     }
 
+    @HotPath
     @Override
     @SuppressWarnings("unchecked")
     <T> ObjectCopier<T> copierOf(T original) {
@@ -68,9 +71,11 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
             }
             entry.copier = copier;
         }
+        // not ChoosingCopier.chooseFor(): the check is inline, a call would add a level of inlining for every object
         return copier instanceof ChoosingCopier ? ((ChoosingCopier<T>) copier).choose(original) : (ObjectCopier<T>) copier;
     }
 
+    @HotPath
     @Override
     void registerConstants(Class<?> type) {
         TypeTable.Entry entry = types.get(type);
@@ -100,16 +105,19 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
      */
     private final int[] constructionDepth = new int[1];
 
+    @HotPath
     @Override
     int[] constructionDepth() {
         return constructionDepth;
     }
 
+    @HotPath
     @Override
     CloneSlot getOwner() {
         return owner;
     }
 
+    @HotPath
     @Override
     void setOwner(CloneSlot owner) {
         this.owner = owner;

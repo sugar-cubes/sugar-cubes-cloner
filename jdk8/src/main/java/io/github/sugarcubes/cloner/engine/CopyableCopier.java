@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.Copyable;
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier for {@link Copyable} objects.
@@ -26,6 +27,7 @@ import io.github.sugarcubes.cloner.ObjectCopier;
  */
 public final class CopyableCopier<T extends Copyable<T>> implements ObjectCopier<T> {
 
+    @HotPath
     @Override
     public T copy(T original, CopyContext context) throws Exception {
         return original.copy(context);

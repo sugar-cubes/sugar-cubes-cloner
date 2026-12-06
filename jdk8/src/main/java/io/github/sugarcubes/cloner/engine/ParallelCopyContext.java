@@ -31,6 +31,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
+import io.github.sugarcubes.cloner.util.HotPath;
+
 /**
  * Copy context for parallel copying.
  *
@@ -99,6 +101,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
     }
 
+    @HotPath
     @Override
     void registerConstants(Class<?> type) {
         if (typesWithConstants.add(type)) {
@@ -106,6 +109,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
     }
 
+    @HotPath
     @Override
     CloneSlot newSlot(Object original) {
         return new ConcurrentCloneSlot(original);
@@ -116,16 +120,19 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     private final ThreadLocal<int[]> constructionDepth = ThreadLocal.withInitial(() -> new int[1]);
 
+    @HotPath
     @Override
     int[] constructionDepth() {
         return constructionDepth.get();
     }
 
+    @HotPath
     @Override
     CloneSlot getOwner() {
         return owner.get();
     }
 
+    @HotPath
     @Override
     void setOwner(CloneSlot owner) {
         if (owner != null) {
@@ -136,6 +143,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
     }
 
+    @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         if (running) {

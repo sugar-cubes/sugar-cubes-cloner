@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.unsafe;
 import java.lang.reflect.Field;
 
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 import sun.misc.Unsafe;
 
 /**
@@ -25,6 +26,7 @@ import sun.misc.Unsafe;
  *
  * @author Maxim Butov
  */
+@HotPath("the accessors of fields and allocateInstance run for every field and object")
 public class SunMiscUnsafeBridge implements UnsafeBridge {
 
     /**

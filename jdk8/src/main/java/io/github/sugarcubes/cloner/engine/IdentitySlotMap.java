@@ -17,11 +17,14 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.util.function.Function;
 
+import io.github.sugarcubes.cloner.util.HotPath;
+
 /**
  * Slot map for one thread: open addressing with linear probing over parallel arrays of identity hash codes and
  * slots. A probe compares hash codes only, a slot is read when its hash code matches, so a lookup touches one array
  * and allocates nothing.
  */
+@HotPath("every copied object is looked up")
 final class IdentitySlotMap implements SlotMap {
 
     /**

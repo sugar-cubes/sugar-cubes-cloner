@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.reflect.Array;
 
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier of an array type which shares the arrays of no elements: nothing in them can change, and an empty array is
@@ -40,6 +41,7 @@ final class EmptyArraySharingCopier extends ChoosingCopier<Object> {
         this.copier = copier;
     }
 
+    @HotPath("every copied array")
     @Override
     @SuppressWarnings("unchecked")
     public ObjectCopier<Object> choose(Object original) {

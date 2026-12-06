@@ -21,6 +21,7 @@ import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier which creates the clone by the copy constructor of the class, see {@link CopyConstructors}. The constructor
@@ -46,6 +47,7 @@ final class ConstructorCopier<T> implements ObjectCopier<T> {
         this.constructor = constructor;
     }
 
+    @HotPath
     @Override
     public T copy(T original, CopyContext context) throws Exception {
         return construct(original, context);
@@ -59,6 +61,7 @@ final class ConstructorCopier<T> implements ObjectCopier<T> {
      * @return clone
      * @throws Exception if copying fails
      */
+    @HotPath
     @SuppressWarnings("unchecked")
     T construct(T original, CopyContext context) throws Exception {
         try {

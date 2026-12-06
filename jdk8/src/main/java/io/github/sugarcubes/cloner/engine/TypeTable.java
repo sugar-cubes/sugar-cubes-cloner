@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.engine;
 
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * What a context of one thread knows about the types of the copied objects: the copier of the type and whether its
@@ -24,6 +25,7 @@ import io.github.sugarcubes.cloner.ObjectCopier;
  *
  * @author Maxim Butov
  */
+@HotPath("the copier of every copied object is looked up")
 final class TypeTable {
 
     /**

@@ -24,6 +24,7 @@ import java.util.Optional;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Field adapter which uses {@link VarHandle} obtained from the trusted {@link MethodHandles.Lookup}, so it can also
@@ -31,6 +32,7 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  *
  * @author Maxim Butov
  */
+@HotPath("every field of every object copied by fields")
 class VarHandleFieldAdapterImpl implements FieldAdapter {
 
     /**

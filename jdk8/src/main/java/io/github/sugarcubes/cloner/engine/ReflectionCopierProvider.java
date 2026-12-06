@@ -33,6 +33,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
@@ -172,6 +173,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
             && (objectPolicy == null || objectPolicy.getAction(value) == CopyAction.DEFAULT);
     }
 
+    @HotPath("every object in the parallel and the recursive modes and with an object policy")
     @Override
     public <T> ObjectCopier<T> getCopier(T original) {
         if (objectPolicy != null) {
@@ -200,6 +202,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
      * @param defaultCopierSupplier supplier of default copier
      * @return object copier
      */
+    @HotPath("every object with an object policy")
     private static ObjectCopier<?> processAction(CopyAction action, Supplier<ObjectCopier<?>> defaultCopierSupplier) {
         switch (action) {
             case CLEAR:

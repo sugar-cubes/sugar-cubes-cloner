@@ -50,6 +50,7 @@ public class MethodHandleInstanceAllocatorFactory implements InstanceAllocatorFa
             return Optional.empty();
         }
         MethodHandle constructor = ClonerExceptionUtils.replaceException(() -> LOOKUP.findConstructor(type, VOID_METHOD_TYPE));
+        // the allocator runs for every copied object, see "Hot paths" in CONTRIBUTING.md
         return Optional.of(() -> (T) ClonerExceptionUtils.replaceException(constructor::invoke));
     }
 

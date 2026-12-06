@@ -26,6 +26,7 @@ import java.util.Optional;
 import java.util.TreeSet;
 
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
@@ -90,6 +91,7 @@ final class ModCounts {
      * @param clone rebuilt clone
      * @throws Exception if a field cannot be read or written
      */
+    @HotPath("every rebuilt container")
     void copy(Object original, Object clone) throws Exception {
         for (Step step : steps.get(original.getClass())) {
             step.copy(original, clone);

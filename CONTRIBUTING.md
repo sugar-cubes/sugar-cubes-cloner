@@ -127,6 +127,56 @@ results are in `jdk9/build/results/jmh`. Run them on an idle machine, the number
 one run: compare changes with more forks and iterations (`-f 3 -i 10`), `-prof gc` shows the bytes allocated per clone
 and `-prof jfr` records a profile.
 
+## Hot paths
+
+The code run for every copied object, field or element of an array or a container is hot: a few nanoseconds there are
+the time of the whole copy. The code run once per type in a copy (the copier of the type in `TypeTable`, the constants
+of the class) is warm, the creation of copiers, once per type for the life of the provider, is cold.
+
+The hot code is marked by `@HotPath` (package `io.github.sugarcubes.cloner.util`, not exported): methods and
+constructors, or all instance methods of a type; the usages of the annotation are the map of the hot code. The lambdas
+of the allocators of `allocation` cannot be marked, comments mark them. The main parts:
+
+- the copy contexts: `AbstractCopyContext.copy`, `copyNow` and `doClone`, the creation of clones and the second phases,
+  `copierOf` with `TypeTable` in the single-thread modes, `RegistrationContext` created for every object of a
+  single-phase copier;
+- the slots of the copied objects (`CloneSlot` and its subclasses) and their identity maps (`IdentitySlotMap`,
+  `ConcurrentSlotMap`);
+- the copiers: by fields (`FieldsCopier`, the generated subclasses of `GeneratedFieldsCopier`, whose code
+  `CopierTemplate` emits), of arrays, values and containers, by `clone()` and by copy constructors
+  (`CopyConstructors`);
+- the mechanisms: the field adapters of `fields` and of the platforms, the bridges of `Unsafe`, the allocators, the
+  models of containers and values of the platforms;
+- `ReflectionCopierProvider.getCopier` in the parallel and the recursive modes and with an object policy.
+
+The rules of the hot code:
+
+- no helper objects: no capturing lambdas, varargs, streams, new instances of `Optional`, boxing; strings are
+  concatenated and formatted on the paths of errors only, preferably in separate methods;
+- small methods: HotSpot always inlines a method of at most 35 bytes of bytecode (`MaxInlineSize`), a hot one of at
+  most 325 bytes (`FreqInlineSize`); a rare branch goes to a separate method;
+- no new levels of calls: HotSpot inlines at most 9 levels on JDK 8 and 15 on JDK 14 and later (`MaxInlineLevel`), a
+  helper called for every object may push a callee out of the inlined chain;
+- no new receiver types at a call site: a call site with more than two of them (megamorphic) is not inlined;
+- the library cannot ask the JVM to inline a method: `@ForceInline` of the JDK works for the classes of the JDK only,
+  `-XX:CompileCommand=inline` is an option of the application.
+
+[HotPathTest](jdk24/src/test/java/io/github/sugarcubes/cloner/HotPathTest.java) checks the marked code: the bytecode
+of a method is at most 325 bytes, it calls no streams, creates no `Optional` and looks up nothing by the reflection.
+The rest is checked by the benchmarks: a change of the hot code, also a refactoring which only moves it, is measured
+before and after.
+
+1. Build the jar of the benchmarks of the last commit and of the change: `git worktree add /tmp/cloner-base HEAD`,
+   then `./gradlew :jdk9:jmhJar` there and in the working tree, the jar is `jdk9/build/libs/jdk9-*-jmh.jar`.
+2. Run both jars by `java -jar` of JDK 25 with the options of the JVM which `./gradlew :jdk9:jmh` passes (the line
+   `# VM options` of its output), alternately, with several forks, e.g. `'ShapesBenchmark\.sugarCubes' -f 3`. Runs
+   by `./gradlew :jdk9:jmh` in two directories differ by their Gradle daemons and show spurious slow iterations.
+3. Compare the benchmarks of the changed paths and the bytes allocated per clone (`-prof gc`): `ShapesBenchmark` has
+   objects with primitive fields (copiers by fields), lists and trees (references), maps (containers which hash their
+   keys), arrays of primitives and of objects; `ClonersBenchmark` has a business graph, the types of the JDK and a
+   small graph (the cost of a call); `MechanismsBenchmark` the field access and allocation mechanisms. The parallel
+   mode has no benchmark.
+
 ## Code checks
 
 `check` runs the analyzers of the code on the main sources of the modules `jdk*` and `sugar-cubes-cloner-tools`; the

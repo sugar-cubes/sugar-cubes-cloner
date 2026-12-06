@@ -21,6 +21,7 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.PrimitiveType;
 
 /**
@@ -72,6 +73,7 @@ public interface FieldValues {
      * @param value value, checked by {@link #check(Field, Object)}
      * @throws Exception if the field cannot be written
      */
+    @HotPath("every field with a value of the configuration")
     @SuppressWarnings("checkstyle:CyclomaticComplexity")
     static void write(FieldAdapter adapter, Field field, Object target, Object value) throws Exception {
         PrimitiveType primitive = PrimitiveType.of(field.getType());

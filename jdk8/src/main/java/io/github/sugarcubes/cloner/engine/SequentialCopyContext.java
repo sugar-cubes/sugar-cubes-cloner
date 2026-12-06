@@ -23,6 +23,7 @@ import java.util.function.Function;
 
 import io.github.sugarcubes.cloner.TraversalAlgorithm;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copy context for sequential copying.
@@ -73,16 +74,19 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
         }
     }
 
+    @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         queue.offer(task);
     }
 
+    @HotPath
     @Override
     void scheduleSecondPhase(CloneSlot slot) {
         queue.offer(slot);
     }
 
+    @HotPath("the loop runs the second phases of all objects")
     @Override
     public void complete() throws Throwable {
         Deque<Object> queue = this.queue;

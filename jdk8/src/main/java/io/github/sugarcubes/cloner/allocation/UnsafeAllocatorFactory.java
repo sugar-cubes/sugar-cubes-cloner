@@ -49,6 +49,7 @@ public class UnsafeAllocatorFactory implements InstanceAllocatorFactory {
         if (!ClassUtils.isAllocatable(type)) {
             return Optional.empty();
         }
+        // the allocator runs for every copied object, see "Hot paths" in CONTRIBUTING.md
         return Optional.of(() -> unsafe.allocateInstance(type));
     }
 

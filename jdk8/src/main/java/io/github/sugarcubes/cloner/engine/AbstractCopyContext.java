@@ -28,6 +28,7 @@ import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Abstract copy context. Contains common code for the context implementations.
@@ -151,6 +152,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         throw new ClonerException("Registration must be called from copy() method.");
     }
 
+    @HotPath
     @Override
     public <T> T copy(T original) throws Exception {
         if (original == null) {
@@ -171,6 +173,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         return doClone(original, copier);
     }
 
+    @HotPath
     @Override
     public Object copyNow(Object original) throws Exception {
         if (original == null || getOwner() == null) {
@@ -197,6 +200,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         return slot.start() ? create(original, copier, slot) : PENDING;
     }
 
+    @HotPath
     @Override
     @SuppressWarnings("unchecked")
     public <T> void subscribe(T original, CloneSetter<? super T> setter) throws Exception {
@@ -236,6 +240,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         return clone;
     }
 
+    @HotPath
     @Override
     public <T> T copyComplete(T original) throws Exception {
         T clone = copy(original);
@@ -252,6 +257,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         return clone;
     }
 
+    @HotPath
     @Override
     public boolean isComplete(Object original) {
         CloneSlot slot = original != null ? clones.get(original) : null;
@@ -267,6 +273,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return copy of the original object
      * @throws Exception if something went wrong
      */
+    @HotPath
     @SuppressWarnings("unchecked")
     protected <T> T doClone(T original, ObjectCopier<T> copier) throws Exception {
         registerConstants(original.getClass());
@@ -311,6 +318,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param original original object
      * @return copier
      */
+    @HotPath
     <T> ObjectCopier<T> copierOf(T original) {
         return copierProvider.getCopier(original);
     }
@@ -325,6 +333,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         return copierProvider.typeCopier(type);
     }
 
+    @HotPath
     private <T> T create(T original, ObjectCopier<T> copier, CloneSlot slot) throws Exception {
         try {
             if (copier instanceof ConstructorCopier) {
@@ -343,6 +352,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
     }
 
+    @HotPath
     @SuppressWarnings("unchecked")
     private <T> T createTwoPhase(T original, TwoPhaseObjectCopier<T> copier, CloneSlot slot) throws Exception {
         T clone = checkClone(original, copier.allocate(original));
@@ -357,6 +367,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param slot slot of an object created by its first phase
      * @throws Exception if the second phase runs at once and fails
      */
+    @HotPath
     void scheduleSecondPhase(CloneSlot slot) throws Exception {
         thenInvoke(() -> runSecondPhase(slot, slot.original));
     }
@@ -365,6 +376,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Creates the clone by its copy constructor, which registers the clone and copies the fields: it is the second
      * phase of the clone, holes of reference cycles are filled later.
      */
+    @HotPath
     private <T> T createByConstructor(T original, ConstructorCopier<T> copier, CloneSlot slot) throws Exception {
         CloneSlot owner = getOwner();
         setOwner(slot);
@@ -388,6 +400,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
     }
 
+    @HotPath
     private <T> T createSinglePhase(T original, ObjectCopier<T> copier, CloneSlot slot) throws Exception {
         // a single-phase copier gets clones at once, it has no second phase to complete later
         CloneSlot owner = getOwner();
@@ -408,6 +421,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
     }
 
+    @HotPath
     private static <T> T checkClone(T original, T clone) {
         if (clone == null) {
             throw new ClonerException(String.format("Non-null clone expected for '%s'.", original));
@@ -423,6 +437,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return {@code false} if the clone is already registered
      * @throws Exception if a subscriber fails
      */
+    @HotPath
     boolean register(CloneSlot slot, Object clone) throws Exception {
         List<CloneSlot.Subscription> subscriptions = slot.register(clone);
         if (subscriptions == null) {
@@ -435,6 +450,7 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Passes the clone to the subscribers; subscribers which have not got it because of an exception fail.
      */
+    @HotPath
     private static void notifySubscriptions(CloneSlot slot, Object clone, List<CloneSlot.Subscription> subscriptions)
         throws Exception {
         if (subscriptions.isEmpty()) {
@@ -453,6 +469,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
     }
 
+    @HotPath
     private static void failSubscriptions(List<CloneSlot.Subscription> subscriptions) {
         subscriptions.forEach(subscription -> subscription.owner.fail());
     }
@@ -465,6 +482,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return {@code true} if the second phase has been run by the current thread
      * @throws Exception if something went wrong
      */
+    @HotPath
     boolean runSecondPhase(CloneSlot slot, Object original) throws Exception {
         if (!slot.claimSecondPhase()) {
             return false;

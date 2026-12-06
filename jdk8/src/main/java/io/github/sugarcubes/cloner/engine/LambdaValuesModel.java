@@ -28,6 +28,7 @@ import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Values model of a capturing lambda: the components are the captured values. The class of a lambda (a hidden class
@@ -38,6 +39,7 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  * @param <T> type of the lambda
  * @author Maxim Butov
  */
+@HotPath
 final class LambdaValuesModel<T> implements ValuesModel<T> {
 
     /**

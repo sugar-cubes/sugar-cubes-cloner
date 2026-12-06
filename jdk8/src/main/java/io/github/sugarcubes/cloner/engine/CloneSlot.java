@@ -24,6 +24,7 @@ import java.util.function.Predicate;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * State of copying of one original object.
@@ -41,6 +42,7 @@ import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
  *
  * @author Maxim Butov
  */
+@HotPath("a slot keeps the state of every copied object")
 abstract class CloneSlot {
 
     private static final CloneSlot[] NO_SLOTS = {};

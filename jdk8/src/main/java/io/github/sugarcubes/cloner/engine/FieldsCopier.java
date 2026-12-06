@@ -28,6 +28,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.PrimitiveType;
 
 /**
@@ -106,11 +107,13 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
             : parent;
     }
 
+    @HotPath
     @Override
     public T allocate(T original) throws Exception {
         return allocator.newInstance();
     }
 
+    @HotPath
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
         if (parent != null) {
@@ -222,6 +225,7 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
             }
         }
 
+        @HotPath("every field of every object copied by fields")
         @SuppressWarnings("checkstyle:CyclomaticComplexity")
         void copy(Object original, Object clone, CopyContext context) throws Exception {
             FieldAdapter adapter = this.adapter;
@@ -267,6 +271,7 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
             }
         }
 
+        @HotPath
         private void copyReference(Object original, Object clone, CopyContext context) throws Exception {
             Object value = adapter.getObject(original);
             Object copy = context.copyNow(value);

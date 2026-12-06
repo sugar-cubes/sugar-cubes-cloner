@@ -20,6 +20,7 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Implementation of {@link Cloner}.
@@ -64,6 +65,7 @@ public class ClonerImpl implements Cloner {
         return copierProvider;
     }
 
+    @HotPath("every call of the cloner, hot for small graphs")
     @Override
     public <T> T clone(T object) {
         // trivial cases need no context

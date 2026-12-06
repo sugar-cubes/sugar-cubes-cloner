@@ -23,6 +23,7 @@ import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.generation.PendingFieldContext;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * A copy context which registers clone in the cache.
@@ -74,6 +75,7 @@ public final class RegistrationContext implements PendingFieldContext {
      * @param original original
      * @param slot copying state of the original
      */
+    @HotPath("created for every object copied by a single-phase copier or a copy constructor")
     RegistrationContext(AbstractCopyContext context, Object original, CloneSlot slot) {
         this.context = context;
         this.original = original;
@@ -90,6 +92,7 @@ public final class RegistrationContext implements PendingFieldContext {
             "and call it exactly once.", original));
     }
 
+    @HotPath
     @Override
     public <T> T register(T clone) {
         if (clone == null || !ClonerExceptionUtils.replaceException(() -> context.register(slot, clone))) {
@@ -98,6 +101,7 @@ public final class RegistrationContext implements PendingFieldContext {
         return clone;
     }
 
+    @HotPath
     @Override
     public <T> T copy(T original) throws Exception {
         return context.copy(original);
@@ -117,6 +121,7 @@ public final class RegistrationContext implements PendingFieldContext {
      *
      * @throws Exception if a field cannot be written
      */
+    @HotPath
     void subscribeHoles() throws Exception {
         if (holes == null) {
             return;
@@ -129,26 +134,31 @@ public final class RegistrationContext implements PendingFieldContext {
         }
     }
 
+    @HotPath
     @Override
     public Object copyNow(Object original) throws Exception {
         return context.copyNow(original);
     }
 
+    @HotPath
     @Override
     public <T> void subscribe(T original, CloneSetter<? super T> setter) throws Exception {
         context.subscribe(original, setter);
     }
 
+    @HotPath
     @Override
     public <T> T copyComplete(T original) throws Exception {
         return context.copyComplete(original);
     }
 
+    @HotPath
     @Override
     public boolean isComplete(Object original) {
         return context.isComplete(original);
     }
 
+    @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         context.thenInvoke(task);
@@ -164,6 +174,7 @@ public final class RegistrationContext implements PendingFieldContext {
      *
      * @param clone clone
      */
+    @HotPath
     public void check(Object clone) {
         if (slot.getClone() != clone) {
             registrationMismatch();

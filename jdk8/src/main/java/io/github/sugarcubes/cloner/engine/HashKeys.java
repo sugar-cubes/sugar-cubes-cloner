@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.engine;
 
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Tells whether hash codes of copied keys are known at once, when the keys are put into a container being copied.
@@ -44,6 +45,7 @@ final class HashKeys {
      * @param map whether the elements are keys and values in pairs
      * @return {@code true} if hash codes of all keys are known at once
      */
+    @HotPath
     static boolean knownAtOnce(Object[] elements, boolean map) {
         int step = map ? 2 : 1;
         // the keys are mostly of one class: the class checked last is not checked again
@@ -66,6 +68,7 @@ final class HashKeys {
      * @param keys keys
      * @return {@code true} if all are known
      */
+    @HotPath
     static boolean knownAtOnce(Iterable<?> keys) {
         Class<?> known = null;
         for (Object key : keys) {
@@ -82,6 +85,7 @@ final class HashKeys {
     /**
      * A hash code is known at once if the key is not copied (e.g. a string or an enum) or is hashed by identity.
      */
+    @HotPath
     private static boolean knownAtOnce(Object key) {
         if (key == null || key instanceof Enum) {
             return true;

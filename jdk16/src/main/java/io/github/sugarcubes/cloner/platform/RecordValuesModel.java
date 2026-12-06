@@ -26,6 +26,7 @@ import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Values model of a record: components are read with accessors, instances are created with the canonical
@@ -34,6 +35,7 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  * @param <T> record type
  * @author Maxim Butov
  */
+@HotPath("every copied record")
 final class RecordValuesModel<T extends Record> implements ValuesModel<T> {
 
     private final Class<T> type;

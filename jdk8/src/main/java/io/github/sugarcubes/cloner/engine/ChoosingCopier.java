@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier which chooses the actual copier for every object, e.g. a single-phase or a two-phase one. The copier provider
@@ -34,6 +35,7 @@ public abstract class ChoosingCopier<T> implements ObjectCopier<T> {
      * @param original original object
      * @return copier of the object
      */
+    @HotPath
     public abstract ObjectCopier<T> choose(T original);
 
     /**
@@ -45,6 +47,7 @@ public abstract class ChoosingCopier<T> implements ObjectCopier<T> {
      * @param <T> object type
      * @return copier of the object
      */
+    @HotPath
     @SuppressWarnings("unchecked")
     public static <T> ObjectCopier<T> chooseFor(T original, ObjectCopier<?> copier) {
         return copier instanceof ChoosingCopier

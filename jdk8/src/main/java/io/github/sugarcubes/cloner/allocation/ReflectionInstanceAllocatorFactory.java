@@ -46,6 +46,7 @@ public class ReflectionInstanceAllocatorFactory implements InstanceAllocatorFact
         if (!ClassUtils.isAllocatable(type) || !ClassUtils.hasNoArgConstructor(type)) {
             return Optional.empty();
         }
+        // the allocator runs for every copied object, see "Hot paths" in CONTRIBUTING.md
         return Optional.of(reflection.makeAccessible(reflection.getDeclaredConstructor(type))::newInstance);
     }
 

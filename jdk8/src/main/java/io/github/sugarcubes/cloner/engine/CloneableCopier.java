@@ -24,6 +24,7 @@ import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.spi.Reflection;
+import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.Lazy;
 
 /**
@@ -56,6 +57,7 @@ public class CloneableCopier<T extends Cloneable> implements ObjectCopier<T> {
         return reflection.makeAccessible(reflection.getDeclaredMethod(Object.class, CLONE));
     });
 
+    @HotPath
     @Override
     @SuppressWarnings("unchecked")
     public T copy(T original, CopyContext context) throws Exception {
@@ -66,6 +68,7 @@ public class CloneableCopier<T extends Cloneable> implements ObjectCopier<T> {
         return context.register((T) clone);
     }
 
+    @HotPath
     private static Object cloneArray(Object array) {
         int length = Array.getLength(array);
         Object clone = Array.newInstance(array.getClass().getComponentType(), length);

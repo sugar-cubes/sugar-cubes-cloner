@@ -19,6 +19,7 @@ import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Super class of generated copiers. A generated copier has the private access of the copied class (a hidden class in
@@ -84,11 +85,13 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
         return NO_STATIC_VALUES;
     }
 
+    @HotPath
     @Override
     public T allocate(T original) throws Exception {
         return allocator.newInstance();
     }
 
+    @HotPath
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
         if (parent != null) {
@@ -105,6 +108,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param context copy context
      * @throws Exception if copying fails
      */
+    @HotPath("the generated code copies every field of every object")
     protected abstract void copyFields(Object original, Object clone, CopyContext context) throws Exception;
 
     /**
@@ -114,6 +118,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param target clone holding the field
      * @param value clone of the value
      */
+    @HotPath
     protected abstract void setField(int index, Object target, Object value);
 
     /**
@@ -126,6 +131,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @return the clone of the value, or {@code null} if it is set later: the caller must not write {@code null} over it
      * @throws Exception if copying fails
      */
+    @HotPath
     public final Object copyReference(CopyContext context, Object value, Object target, int index) throws Exception {
         Object copy = context.copyNow(value);
         if (copy != CopyContext.PENDING) {
@@ -144,6 +150,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param adapter index of the adapter
      * @throws Exception if copying fails
      */
+    @HotPath
     public final void copyFinalReference(CopyContext context, Object value, Object target, int adapter)
         throws Exception {
         Object copy = context.copyNow(value);
@@ -164,6 +171,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalObject(int adapter, Object target, Object value) throws Exception {
         adapters[adapter].setObject(target, value);
     }
@@ -176,6 +184,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalBoolean(int adapter, Object target, boolean value) throws Exception {
         adapters[adapter].setBoolean(target, value);
     }
@@ -188,6 +197,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalByte(int adapter, Object target, byte value) throws Exception {
         adapters[adapter].setByte(target, value);
     }
@@ -200,6 +210,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalChar(int adapter, Object target, char value) throws Exception {
         adapters[adapter].setChar(target, value);
     }
@@ -212,6 +223,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalShort(int adapter, Object target, short value) throws Exception {
         adapters[adapter].setShort(target, value);
     }
@@ -224,6 +236,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalInt(int adapter, Object target, int value) throws Exception {
         adapters[adapter].setInt(target, value);
     }
@@ -236,6 +249,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalLong(int adapter, Object target, long value) throws Exception {
         adapters[adapter].setLong(target, value);
     }
@@ -248,6 +262,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalFloat(int adapter, Object target, float value) throws Exception {
         adapters[adapter].setFloat(target, value);
     }
@@ -260,6 +275,7 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param value value
      * @throws Exception if the field cannot be written
      */
+    @HotPath
     public final void setFinalDouble(int adapter, Object target, double value) throws Exception {
         adapters[adapter].setDouble(target, value);
     }

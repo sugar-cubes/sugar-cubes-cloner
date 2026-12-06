@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copier of collections and maps which do not hash their keys. Gets from the low-level {@link ContainerModel} how to
@@ -65,11 +66,13 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         this.modCounts = modCounts;
     }
 
+    @HotPath
     @Override
     public T allocate(T original) throws Exception {
         return model.create(original);
     }
 
+    @HotPath
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
         deepCopy(original, clone, context, model.elements(original));
@@ -84,6 +87,7 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param elements elements of the original, replaced by their copies
      * @throws Exception if an element cannot be copied
      */
+    @HotPath
     void deepCopy(T original, T clone, CopyContext context, Object[] elements) throws Exception {
         if (shallow) {
             fill(original, clone, elements);
@@ -120,6 +124,7 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         fillIfKnown(original, clone, elements, unknown);
     }
 
+    @HotPath
     private void fillIfKnown(T original, T clone, Object[] elements, AtomicInteger unknown) throws Exception {
         if (unknown.decrementAndGet() == 0) {
             fill(original, clone, elements);
@@ -135,6 +140,7 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      * @param elements elements of the clone
      * @throws Exception if the counter cannot be copied
      */
+    @HotPath
     void fill(T original, T clone, Object[] elements) throws Exception {
         model.fill(clone, elements);
         modCounts.copy(original, clone);

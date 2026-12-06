@@ -18,6 +18,8 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.Map;
 import java.util.concurrent.Callable;
 
+import io.github.sugarcubes.cloner.util.HotPath;
+
 /**
  * Copy context with recursive invocations.
  *
@@ -35,6 +37,7 @@ public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
         super(copierProvider, clones);
     }
 
+    @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         task.call();

@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import io.github.sugarcubes.cloner.spi.ValuesModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Values model of immutable collections created by {@link List#of}, {@link Set#of} and {@link Map#of}: the values are
@@ -32,6 +33,7 @@ import io.github.sugarcubes.cloner.spi.ValuesModel;
  * @param <T> collection type
  * @author Maxim Butov
  */
+@HotPath("every copied immutable collection")
 final class ImmutableCollectionModel<T> implements ValuesModel<T> {
 
     private final Class<T> type;
@@ -69,6 +71,7 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
             ImmutableCollectionModel::ofEntries, true, true);
     }
 
+    @HotPath
     private static Object[] entries(Map<Object, Object> map) {
         Object[] values = new Object[map.size() * 2];
         int index = 0;
@@ -79,6 +82,7 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
         return values;
     }
 
+    @HotPath
     @SuppressWarnings("unchecked")
     private static Map<Object, Object> ofEntries(Object[] values) {
         Map.Entry<Object, Object>[] entries = new Map.Entry[values.length / 2];
@@ -94,6 +98,7 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
      * @param values elements
      * @return list
      */
+    @HotPath
     static List<Object> listOf(Object[] values) {
         return List.of(values);
     }

@@ -36,6 +36,7 @@ import java.util.function.Function;
 import java.util.function.IntFunction;
 
 import io.github.sugarcubes.cloner.spi.ContainerModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Container models of well-known JDK collections and maps. Only these exact classes are supported: a subclass may
@@ -89,10 +90,12 @@ public final class ContainerModels {
         models.put(type, new MapModel<>(constructor, hashes));
     }
 
+    @HotPath
     private static int hashCapacity(int size) {
         return (int) (size / LOAD_FACTOR) + 1;
     }
 
+    @HotPath
     @SuppressWarnings("unchecked")
     private static Map<Object, Object> emptyLinkedHashMap(Map<Object, Object> original) {
         // the clone keeps the access order and the load factor, which are not public
@@ -101,6 +104,7 @@ public final class ContainerModels {
         return clone;
     }
 
+    @HotPath
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static Map<Object, Object> emptyEnumMap(Map<Object, Object> original) {
         // the clone keeps the key type
@@ -112,6 +116,7 @@ public final class ContainerModels {
     /**
      * Model of a collection.
      */
+    @HotPath("every rebuilt collection")
     private static final class CollectionModel<T extends Collection<Object>> implements ContainerModel<T> {
 
         private final IntFunction<T> constructor;
@@ -163,6 +168,7 @@ public final class ContainerModels {
     /**
      * Model of a map.
      */
+    @HotPath("every rebuilt map")
     private static class MapModel<T extends Map<Object, Object>> implements ContainerModel<T> {
 
         private final Function<T, T> constructor;
