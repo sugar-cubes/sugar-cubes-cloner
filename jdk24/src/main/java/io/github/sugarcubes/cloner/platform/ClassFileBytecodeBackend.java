@@ -23,47 +23,42 @@ import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
 import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
-import java.lang.classfile.CodeBuilder;
 import java.lang.classfile.FieldModel;
-import java.lang.classfile.Label;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.attribute.ConstantValueAttribute;
 import java.lang.classfile.attribute.InnerClassInfo;
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
 import java.lang.classfile.constantpool.ClassEntry;
-import java.lang.classfile.instruction.SwitchCase;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.ClassStructure;
-import io.github.sugarcubes.cloner.bytecode.CodeEmitter;
-import io.github.sugarcubes.cloner.bytecode.CodeLabel;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
 import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 
 /**
- * Backend on the ClassFile API of JDK 24+. Public and dependent only on the JDK and the package {@code bytecode}: the
- * build tools hold its class files as resources and define them on JDK 24+.
+ * Backend on the ClassFile API of JDK 24+, with the emitter of the instructions {@link ClassFileEmitter}. Public and
+ * dependent only on the JDK and the package {@code bytecode}: on JDK 24+ the build tools load the classes
+ * {@code platform.ClassFile*} from the cloner on the classpath of a compilation.
  *
  * @author Maxim Butov
  */
 public final class ClassFileBytecodeBackend implements BytecodeBackend {
 
-    /**
-     * Stack maps of the template never merge different classes, so unknown classes need not be loaded: they are
-     * taken for direct subclasses of {@link Object}.
-     */
     private static final int MAJOR_VERSION_OFFSET = 6;
 
     private static final int BYTE = 0xFF;
 
+    /**
+     * Stack maps of the template never merge different classes, so unknown classes need not be loaded: they are
+     * taken for direct subclasses of {@link Object}.
+     */
     private static final ClassFile CLASS_FILE = ClassFile.of(ClassFile.ClassHierarchyResolverOption.of(
         ClassHierarchyResolver.defaultResolver().orElse(ClassFileBytecodeBackend::objectSubclass)));
 
@@ -82,7 +77,7 @@ public final class ClassFileBytecodeBackend implements BytecodeBackend {
             }
             for (MethodSpec method : methods) {
                 builder.withMethodBody(method.getName(), MethodTypeDesc.ofDescriptor(method.getDescriptor()),
-                    method.getAccess(), code -> method.emit(new Emitter(code)));
+                    method.getAccess(), code -> method.emit(new ClassFileEmitter(code)));
             }
         });
     }
@@ -155,152 +150,9 @@ public final class ClassFileBytecodeBackend implements BytecodeBackend {
             }
             for (MethodSpec method : methods) {
                 builder.withMethodBody(method.getName(), MethodTypeDesc.ofDescriptor(method.getDescriptor()),
-                    method.getAccess(), code -> method.emit(new Emitter(code)));
+                    method.getAccess(), code -> method.emit(new ClassFileEmitter(code)));
             }
         }));
-    }
-
-    private static ClassDesc type(String type) {
-        // arrays are given by descriptors
-        return type.startsWith("[") ? ClassDesc.ofDescriptor(type) : ClassDesc.ofInternalName(type);
-    }
-
-    /**
-     * Label of the ClassFile API.
-     */
-    private record ClassFileLabel(Label label) implements CodeLabel {
-
-    }
-
-    /**
-     * Emitter writing to a code builder.
-     */
-    private record Emitter(CodeBuilder code) implements CodeEmitter {
-
-        @Override
-        public void loadReference(int slot) {
-            code.aload(slot);
-        }
-
-        @Override
-        public void loadInt(int slot) {
-            code.iload(slot);
-        }
-
-        @Override
-        public void pushNull() {
-            code.aconst_null();
-        }
-
-        @Override
-        public void pushInt(int value) {
-            code.loadConstant(value);
-        }
-
-        @Override
-        public void checkCast(String type) {
-            code.checkcast(type(type));
-        }
-
-        @Override
-        public void getField(String owner, String name, String descriptor) {
-            code.getfield(ClassDesc.ofInternalName(owner), name, ClassDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void putField(String owner, String name, String descriptor) {
-            code.putfield(ClassDesc.ofInternalName(owner), name, ClassDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void loadString(String value) {
-            code.loadConstant(value);
-        }
-
-        @Override
-        public void loadClass(String type) {
-            code.loadConstant(ClassDesc.ofInternalName(type));
-        }
-
-        @Override
-        public void getStatic(String owner, String name, String descriptor) {
-            code.getstatic(ClassDesc.ofInternalName(owner), name, ClassDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void putStatic(String owner, String name, String descriptor) {
-            code.putstatic(ClassDesc.ofInternalName(owner), name, ClassDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void invokeStatic(String owner, String name, String descriptor) {
-            code.invokestatic(ClassDesc.ofInternalName(owner), name, MethodTypeDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void invokeSpecial(String owner, String name, String descriptor) {
-            code.invokespecial(ClassDesc.ofInternalName(owner), name, MethodTypeDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void invokeVirtual(String owner, String name, String descriptor) {
-            code.invokevirtual(ClassDesc.ofInternalName(owner), name, MethodTypeDesc.ofDescriptor(descriptor));
-        }
-
-        @Override
-        public void storeReference(int slot) {
-            code.astore(slot);
-        }
-
-        @Override
-        public void ifNull(CodeLabel label) {
-            code.ifnull(((ClassFileLabel) label).label());
-        }
-
-        @Override
-        public void dup() {
-            code.dup();
-        }
-
-        @Override
-        public void newArray(String componentType) {
-            code.anewarray(type(componentType));
-        }
-
-        @Override
-        public void storeArrayElement() {
-            code.aastore();
-        }
-
-        @Override
-        public void returnVoid() {
-            code.return_();
-        }
-
-        @Override
-        public void returnReference() {
-            code.areturn();
-        }
-
-        @Override
-        public CodeLabel newLabel() {
-            return new ClassFileLabel(code.newLabel());
-        }
-
-        @Override
-        public void bind(CodeLabel label) {
-            code.labelBinding(((ClassFileLabel) label).label());
-        }
-
-        @Override
-        public void tableSwitch(int low, CodeLabel defaultLabel, CodeLabel... labels) {
-            List<SwitchCase> cases = new ArrayList<>();
-            for (int i = 0; i < labels.length; i++) {
-                cases.add(SwitchCase.of(low + i, ((ClassFileLabel) labels[i]).label()));
-            }
-            code.tableswitch(low, low + labels.length - 1, ((ClassFileLabel) defaultLabel).label(), cases);
-        }
-
     }
 
 }

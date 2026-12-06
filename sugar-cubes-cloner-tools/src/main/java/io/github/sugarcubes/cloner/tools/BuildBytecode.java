@@ -58,7 +58,12 @@ public final class BuildBytecode implements Closeable {
      */
     static final String CLONER_CLASS = "io/github/sugarcubes/cloner/Cloners.class";
 
-    private static final String CLASS_FILE_BACKEND = "io.github.sugarcubes.cloner.platform.ClassFileBytecodeBackend";
+    /**
+     * Classes of the engine on the ClassFile API: the engine and its emitter, with their nested classes.
+     */
+    private static final String CLASS_FILE_CLASSES = "io.github.sugarcubes.cloner.platform.ClassFile";
+
+    private static final String CLASS_FILE_BACKEND = CLASS_FILE_CLASSES + "BytecodeBackend";
 
     private static final int CLASS_FILE_API = 24;
 
@@ -228,8 +233,9 @@ public final class BuildBytecode implements Closeable {
     }
 
     /**
-     * Class loader of the cloner of a build: the engine and its nested classes come from the cloner, even if the parent
-     * sees another one; the rest, among them the package {@code bytecode}, from the parent, the build tools.
+     * Class loader of the cloner of a build: the classes of the engine (see {@link #CLASS_FILE_CLASSES}) come from the
+     * cloner, even if the parent sees another one; the rest, among them the package {@code bytecode}, from the parent,
+     * the build tools.
      */
     private static final class ClonerLoader extends URLClassLoader {
 
@@ -243,7 +249,7 @@ public final class BuildBytecode implements Closeable {
 
         @Override
         protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!CLASS_FILE_BACKEND.equals(name) && !name.startsWith(CLASS_FILE_BACKEND + "$")) {
+            if (!name.startsWith(CLASS_FILE_CLASSES)) {
                 return super.loadClass(name, resolve);
             }
             synchronized (getClassLoadingLock(name)) {
