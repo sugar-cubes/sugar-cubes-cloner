@@ -16,16 +16,12 @@
 package io.github.sugarcubes.cloner.generation;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodType;
-import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyPolicy;
@@ -54,35 +50,10 @@ public final class CopierGenerator {
     private static final Lazy<Optional<CopierGenerator>> INSTANCE = new Lazy<>(CopierGenerator::create);
 
     /**
-     * Constructors of the generated classes of a type by the signatures of their templates, {@link #FAILED} if the
-     * class cannot be defined. Cloners share the classes: everything else a copier needs is passed to its
-     * constructor. A constructor is referenced weakly here and strongly by the copiers, so a class nobody uses any
-     * more is unloaded.
-     */
-    private static final ClassValue<ConcurrentMap<String, Object>> CONSTRUCTORS =
-        new ClassValue<ConcurrentMap<String, Object>>() {
-            @Override
-            protected ConcurrentMap<String, Object> computeValue(Class<?> type) {
-                return new ConcurrentHashMap<>();
-            }
-        };
-
-    /**
-     * Cached result of a class which cannot be defined.
-     */
-    private static final Object FAILED = new Object();
-
-    /**
      * Reflection which makes fields accessible for their setters.
      */
     private static final Lazy<Reflection> REFLECTION = new Lazy<>(
         () -> JdkPlatform.current().lowLevelAccess().reflection());
-
-    /**
-     * Type of the constructor of the generated classes.
-     */
-    private static final MethodType CONSTRUCTOR = MethodType.methodType(void.class, InstanceAllocator.class,
-        TwoPhaseObjectCopier.class, FieldAdapter[].class);
 
     private final ClassDefiner definer;
 
@@ -137,52 +108,24 @@ public final class CopierGenerator {
     @SuppressWarnings("unchecked")
     public <T> Optional<TwoPhaseObjectCopier<T>> generate(FieldsModel<T> model, CopyPolicy<Field> policy,
         TwoPhaseObjectCopier<? super T> parent) {
-        CopierTemplate template = new CopierTemplate(model, policy, finalSetters(model));
-        if (template.isEmpty()) {
+        CopierPlan plan = new CopierPlan(model, policy, finalSetters(model));
+        if (plan.isEmpty()) {
             return Optional.empty();
         }
         Class<T> type = model.getType();
-        Optional<MethodHandle> constructor = constructor(type, template);
+        Optional<MethodHandle> constructor =
+            CopierConstructors.get(type, plan.signature(), () -> define(type, plan));
         if (!constructor.isPresent()) {
             return Optional.empty();
         }
         InstanceAllocator<T> allocator = model.getAllocator().orElseGet(() -> () -> {
             throw new ClonerException(String.format("No instance allocator supports %s.", type.getName()));
         });
-        FieldAdapter[] adapters = template.adapters();
+        FieldAdapter[] adapters = plan.adapters();
         GeneratedFieldsCopier<T> copier = (GeneratedFieldsCopier<T>) ClonerExceptionUtils.replaceException(
             () -> constructor.get().invoke(allocator, parent, adapters));
         copier.keep(constructor.get());
         return Optional.of(copier);
-    }
-
-    /**
-     * Returns the constructor of the class of the template from the cache, defines the class if needed.
-     *
-     * @return constructor, or empty if the class cannot be defined
-     */
-    @SuppressWarnings("unchecked")
-    private Optional<MethodHandle> constructor(Class<?> type, CopierTemplate template) {
-        ConcurrentMap<String, Object> constructors = CONSTRUCTORS.get(type);
-        while (true) {
-            // a constructor defined now is held here until a copier holds it
-            MethodHandle[] defined = new MethodHandle[1];
-            Object cached = constructors.compute(template.signature(), (signature, current) -> {
-                if (current == FAILED || (current != null && ((WeakReference<?>) current).get() != null)) {
-                    return current;
-                }
-                defined[0] = define(type, template).orElse(null);
-                return defined[0] != null ? new WeakReference<>(defined[0]) : FAILED;
-            });
-            if (cached == FAILED) {
-                return Optional.empty();
-            }
-            MethodHandle constructor = defined[0] != null ? defined[0] : ((WeakReference<MethodHandle>) cached).get();
-            if (constructor != null) {
-                return Optional.of(constructor);
-            }
-            // collected right after the lookup: define the class again
-        }
     }
 
     /**
@@ -205,14 +148,14 @@ public final class CopierGenerator {
      * the setters are those of the {@code Unsafe} field adapters, which the JVM does not check, the other adapters
      * write their fields themselves.
      */
-    private CopierTemplate.FinalSetters finalSetters(FieldsModel<?> model) {
+    private CopierPlan.FinalSetters finalSetters(FieldsModel<?> model) {
         if (!definer.supportsClassData()) {
-            return CopierTemplate.FinalSetters.NONE;
+            return CopierPlan.FinalSetters.NONE;
         }
         if (JdkPlatform.current().lowLevelAccess().checksFinalFieldMutation()) {
-            return CopierTemplate.FinalSetters.UNSAFE;
+            return CopierPlan.FinalSetters.UNSAFE;
         }
-        return finalsAccessible(model) ? CopierTemplate.FinalSetters.UNREFLECTED : CopierTemplate.FinalSetters.NONE;
+        return finalsAccessible(model) ? CopierPlan.FinalSetters.UNREFLECTED : CopierPlan.FinalSetters.NONE;
     }
 
     /**
@@ -226,19 +169,19 @@ public final class CopierGenerator {
     }
 
     /**
-     * Writes and defines the class of the template.
+     * Writes and defines the class of the plan.
      *
      * @return constructor of the class, or empty if it cannot be defined
      */
-    private Optional<MethodHandle> define(Class<?> type, CopierTemplate template) {
+    private Optional<MethodHandle> define(Class<?> type, CopierPlan plan) {
         if (!seesCloner(type.getClassLoader())) {
             // e.g. JDK classes: the generated class could not extend GeneratedFieldsCopier
             return Optional.empty();
         }
         try {
-            List<MethodHandle> setters = template.setters();
-            byte[] bytes = template.write(backend, definer.classVersion());
-            return Optional.of(definer.defineNestmate(type, bytes, GeneratedFieldsCopier.class, CONSTRUCTOR,
+            List<MethodHandle> setters = plan.setters();
+            byte[] bytes = new CopierTemplate(plan).write(backend, definer.classVersion());
+            return Optional.of(definer.defineNestmate(type, bytes, GeneratedFieldsCopier.class, CopierTemplate.CONSTRUCTOR_TYPE,
                 setters.isEmpty() ? null : Collections.unmodifiableList(setters)));
         }
         catch (ClonerException | LinkageError | IllegalAccessException e) {

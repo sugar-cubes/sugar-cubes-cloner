@@ -97,7 +97,8 @@ class ClassFileBackendTest {
         Toolset toolset = Toolsets.defaults();
         FieldsModel<Item> model = new FieldsModel<>(Item.class, toolset.getReflection(),
             toolset.getAllocatorFactory(), toolset.getFieldAdapterFactory());
-        CopierTemplate template = new CopierTemplate(model, CopyPolicy.defaultPolicy(), CopierTemplate.FinalSetters.NONE);
+        CopierPlan plan = new CopierPlan(model, CopyPolicy.defaultPolicy(), CopierPlan.FinalSetters.NONE);
+        CopierTemplate template = new CopierTemplate(plan);
         Item original = new Item(3, "original", 3.5, null);
 
         for (BytecodeBackend backend : new BytecodeBackend[] {new AsmBytecodeBackend(),
@@ -106,7 +107,7 @@ class ClassFileBackendTest {
                 TwoPhaseObjectCopier.class, FieldAdapter[].class);
             TwoPhaseObjectCopier<Item> copier = (TwoPhaseObjectCopier<Item>) JdkPlatform.current()
                 .classDefiner().defineNestmate(Item.class, template.write(backend, 59), GeneratedFieldsCopier.class, constructor, null)
-                .invoke(model.getAllocator().orElseThrow(), null, template.adapters());
+                .invoke(model.getAllocator().orElseThrow(), null, plan.adapters());
 
             Item clone = Cloners.builder().copier(Item.class, copier).build().clone(original);
 

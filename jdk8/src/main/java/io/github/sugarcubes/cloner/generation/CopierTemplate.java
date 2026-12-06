@@ -16,33 +16,28 @@
 package io.github.sugarcubes.cloner.generation;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyContext;
-import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.CodeEmitter;
 import io.github.sugarcubes.cloner.bytecode.CodeLabel;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
 import io.github.sugarcubes.cloner.bytecode.MethodSpec;
-import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
+import io.github.sugarcubes.cloner.generation.CopierPlan.FieldPlan;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
-import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
-import io.github.sugarcubes.cloner.util.Checks;
-import io.github.sugarcubes.cloner.util.ClassUtils;
 
 /**
- * Copier class of a type, a subclass of {@link GeneratedFieldsCopier}: the same copying as
- * {@code engine.FieldsCopier}, with the field policy applied when the class is generated.
+ * Writer of the copier class of a type by its {@link CopierPlan}, a subclass of {@link GeneratedFieldsCopier}: the
+ * same copying as {@code engine.FieldsCopier}, with the field policy applied when the class is generated.
  *
  * <p>Local variables of {@code copyFields}: 0 - the copier, 1 - original, 2 - clone, 3 - copy context, 4 - copy of
  * a value. Local
@@ -55,11 +50,19 @@ final class CopierTemplate {
     /**
      * Suffix of the generated class name.
      */
-    static final String SUFFIX = "$$Copier";
+    private static final String SUFFIX = "$$Copier";
 
     private static final String SUPER = Descriptors.internalName(GeneratedFieldsCopier.class);
 
     private static final String CONSTRUCTOR = "<init>";
+
+    /**
+     * Type of the constructor of the generated class and of {@link GeneratedFieldsCopier}.
+     */
+    static final MethodType CONSTRUCTOR_TYPE = MethodType.methodType(void.class, InstanceAllocator.class,
+        TwoPhaseObjectCopier.class, FieldAdapter[].class);
+
+    private static final String CONSTRUCTOR_DESCRIPTOR = CONSTRUCTOR_TYPE.toMethodDescriptorString();
 
     private static final String SET_FINAL = "setFinal";
 
@@ -85,190 +88,27 @@ final class CopierTemplate {
     private static final int TARGET = 2;
     private static final int VALUE = 3;
 
+    private final CopierPlan plan;
+
     private final Class<?> type;
 
     private final String owner;
 
-    private final List<FieldPlan> fields = new ArrayList<>();
-
-    private final List<FieldAdapter> adapters = new ArrayList<>();
-
-    private final List<FieldPlan> holes = new ArrayList<>();
-
     /**
-     * Static final reference fields declared by the type, read by {@code staticValues}.
+     * Internal name of the generated class, in the package of the type.
      */
-    private final List<Field> staticFields = new ArrayList<>();
+    private final String className;
 
     /**
-     * Setters of final fields: method handles in static final fields, read from the class data.
-     */
-    private final List<Setter> setters = new ArrayList<>();
-
-    /**
-     * Actions of the declared fields in their order and how final fields are written: the class file and its class
-     * data depend on nothing else of the type.
-     */
-    private final StringBuilder signature = new StringBuilder();
-
-    /**
-     * Plans the copying of the fields declared by the type.
+     * Creates the template of the plan.
      *
-     * @param model fields model of the type
-     * @param policy field policy
-     * @param finalSetters how final fields with values known at once are written
+     * @param plan plan of the copier class
      */
-    CopierTemplate(FieldsModel<?> model, CopyPolicy<Field> policy, FinalSetters finalSetters) {
-        this.type = model.getType();
+    CopierTemplate(CopierPlan plan) {
+        this.plan = plan;
+        this.type = plan.type();
         this.owner = Descriptors.internalName(type);
-        for (Field field : model.getFields()) {
-            CopyAction action = policy.getAction(field);
-            signature.append(action.name().charAt(0));
-            // cleared primitive fields and values of fields are written by the copier by fields
-            Checks.illegalArg(action == CopyAction.CLEAR && field.getType().isPrimitive(),
-                "Generated copiers do not clear primitive field %s.", field);
-            FieldPlan plan = new FieldPlan(field, action);
-            Setter setter = plan.isFinal && !plan.isHole() ? setter(model, field, finalSetters) : null;
-            if (setter != null) {
-                plan.setter = setters.size();
-                setters.add(setter);
-                signature.append(setter.kind);
-            }
-            else if (plan.isFinal) {
-                plan.index = adapters.size();
-                adapters.add(model.adapter(field).orElseThrow(() -> new ClonerException(String.format("Cannot "
-                    + "access field %s: open its package to the cloner with --add-opens JVM option or use a toolset "
-                    + "with Unsafe field access.", field))));
-            }
-            else if (plan.isHole()) {
-                plan.index = holes.size();
-                holes.add(plan);
-            }
-            fields.add(plan);
-        }
-        for (Field field : type.getDeclaredFields()) {
-            if (ClassUtils.isStaticReference(field)) {
-                staticFields.add(field);
-            }
-        }
-    }
-
-    /**
-     * How final fields with values known at once are written, if not by their field adapters.
-     */
-    enum FinalSetters {
-
-        /**
-         * By their field adapters.
-         */
-        NONE,
-
-        /**
-         * By setters of the fields made accessible, before JDK 26.
-         */
-        UNREFLECTED,
-
-        /**
-         * By the setters of their {@code Unsafe} field adapters, which the JVM does not check: on JDK 26+ a setter of a
-         * final field is a mutation by deep reflection (JEP 500). Fields with other adapters are written by them.
-         */
-        UNSAFE,
-
-    }
-
-    /**
-     * Setter of a final field.
-     */
-    private static final class Setter {
-
-        /**
-         * Letter of the signature: the class data of copiers with the same signature must be the same.
-         */
-        final char kind;
-
-        final Create create;
-
-        Setter(char kind, Create create) {
-            this.kind = kind;
-            this.create = create;
-        }
-
-        /**
-         * Creates the method handle.
-         */
-        @FunctionalInterface
-        interface Create {
-
-            MethodHandle create() throws IllegalAccessException;
-
-        }
-
-    }
-
-    private static Setter setter(FieldsModel<?> model, Field field, FinalSetters finalSetters) {
-        switch (finalSetters) {
-            case NONE:
-                return null;
-            case UNREFLECTED:
-                return new Setter('r', () -> MethodHandles.lookup().unreflectSetter(field));
-            case UNSAFE:
-                return model.adapter(field)
-                    .filter(UnsafeFieldAdapterImpl.class::isInstance)
-                    .map(adapter -> new Setter('u', () -> ((UnsafeFieldAdapterImpl) adapter).setter(model.getType())))
-                    .orElse(null);
-            default:
-                throw Checks.mustNotHappen();
-        }
-    }
-
-    /**
-     * Creates the setters of final fields, in the order of the class data.
-     *
-     * @return method handles
-     * @throws IllegalAccessException if a field is not accessible
-     */
-    List<MethodHandle> setters() throws IllegalAccessException {
-        List<MethodHandle> handles = new ArrayList<>();
-        for (Setter setter : setters) {
-            handles.add(setter.create.create());
-        }
-        return handles;
-    }
-
-    /**
-     * Returns the actions of the declared fields: copiers of the type with the same signature are the same class.
-     *
-     * @return one letter of the action per field, followed by the kind of the setter of a final field
-     */
-    String signature() {
-        return signature.toString();
-    }
-
-    /**
-     * Tells whether the type has fields to copy.
-     *
-     * @return {@code true} if there is nothing to copy
-     */
-    boolean isEmpty() {
-        return fields.isEmpty();
-    }
-
-    /**
-     * Returns the internal name of the generated class, in the package of the type.
-     *
-     * @return internal name
-     */
-    String className() {
-        return owner + SUFFIX;
-    }
-
-    /**
-     * Returns the adapters of the final fields for the constructor of the generated class.
-     *
-     * @return adapters
-     */
-    FieldAdapter[] adapters() {
-        return adapters.toArray(new FieldAdapter[0]);
+        this.className = owner + SUFFIX;
     }
 
     /**
@@ -282,29 +122,30 @@ final class CopierTemplate {
         String copyFields = Descriptors.method(void.class, Object.class, Object.class, CopyContext.class);
         String setField = Descriptors.method(void.class, int.class, Object.class, Object.class);
         List<MethodSpec> methods = new ArrayList<>(Arrays.asList(
-            new MethodSpec(Modifier.PUBLIC, CONSTRUCTOR, constructorDescriptor(), this::constructor),
+            new MethodSpec(Modifier.PUBLIC, CONSTRUCTOR, CONSTRUCTOR_DESCRIPTOR, this::constructor),
             new MethodSpec(Modifier.PROTECTED, "copyFields", copyFields, this::copyFields),
             new MethodSpec(Modifier.PROTECTED, "setField", setField, this::setField)
         ));
-        if (!staticFields.isEmpty()) {
+        if (!plan.staticFields().isEmpty()) {
             methods.add(new MethodSpec(Modifier.PUBLIC, "staticValues", Descriptors.method(Object[].class),
                 this::staticValues));
         }
         List<FieldSpec> setterFields = new ArrayList<>();
-        for (int i = 0; i < setters.size(); i++) {
+        for (int i = 0; i < plan.setterCount(); i++) {
             setterFields.add(new FieldSpec(Modifier.PRIVATE | Modifier.STATIC | Modifier.FINAL | SYNTHETIC, SETTER + i,
                 METHOD_HANDLE_DESCRIPTOR));
         }
-        if (!setters.isEmpty()) {
+        if (plan.setterCount() > 0) {
             methods.add(new MethodSpec(Modifier.STATIC, "<clinit>", "()V", this::staticInitializer));
         }
-        return backend.write(version, className(), SUPER, setterFields, methods);
+        return backend.write(version, className, SUPER, setterFields, methods);
     }
 
     /**
      * {@code return new Object[] {Type.FIELD0, Type.FIELD1, ...}}.
      */
     private void staticValues(CodeEmitter code) {
+        List<Field> staticFields = plan.staticFields();
         code.pushInt(staticFields.size());
         code.newArray("java/lang/Object");
         for (int i = 0; i < staticFields.size(); i++) {
@@ -323,25 +164,16 @@ final class CopierTemplate {
     private void staticInitializer(CodeEmitter code) {
         String classDataAt = "(Ljava/lang/invoke/MethodHandles$Lookup;Ljava/lang/String;Ljava/lang/Class;I)"
             + "Ljava/lang/Object;";
-        for (int i = 0; i < setters.size(); i++) {
+        for (int i = 0; i < plan.setterCount(); i++) {
             code.invokeStatic(METHOD_HANDLES, "lookup", "()Ljava/lang/invoke/MethodHandles$Lookup;");
             code.loadString("_");
             code.loadClass(METHOD_HANDLE);
             code.pushInt(i);
             code.invokeStatic(METHOD_HANDLES, "classDataAt", classDataAt);
             code.checkCast(METHOD_HANDLE);
-            code.putStatic(className(), SETTER + i, METHOD_HANDLE_DESCRIPTOR);
+            code.putStatic(className, SETTER + i, METHOD_HANDLE_DESCRIPTOR);
         }
         code.returnVoid();
-    }
-
-    /**
-     * Descriptor of the constructor of the generated class and of {@link GeneratedFieldsCopier}.
-     *
-     * @return descriptor
-     */
-    static String constructorDescriptor() {
-        return Descriptors.method(void.class, InstanceAllocator.class, TwoPhaseObjectCopier.class, FieldAdapter[].class);
     }
 
     private void constructor(CodeEmitter code) {
@@ -349,12 +181,12 @@ final class CopierTemplate {
         code.loadReference(1);
         code.loadReference(2);
         code.loadReference(VALUE);
-        code.invokeSpecial(SUPER, CONSTRUCTOR, constructorDescriptor());
+        code.invokeSpecial(SUPER, CONSTRUCTOR, CONSTRUCTOR_DESCRIPTOR);
         code.returnVoid();
     }
 
     private void copyFields(CodeEmitter code) {
-        for (FieldPlan field : fields) {
+        for (FieldPlan field : plan.fields()) {
             if (field.isFinal) {
                 copyFinal(code, field);
             }
@@ -413,7 +245,7 @@ final class CopierTemplate {
      */
     private void copyFinal(CodeEmitter code, FieldPlan field) {
         if (field.setter >= 0) {
-            code.getStatic(className(), SETTER + field.setter, METHOD_HANDLE_DESCRIPTOR);
+            code.getStatic(className, SETTER + field.setter, METHOD_HANDLE_DESCRIPTOR);
             loadTyped(code, CLONE);
             if (field.action == CopyAction.CLEAR) {
                 code.pushNull();
@@ -461,6 +293,7 @@ final class CopierTemplate {
      * {@code switch (index)} setting the non-final reference fields filled later.
      */
     private void setField(CodeEmitter code) {
+        List<FieldPlan> holes = plan.holes();
         if (!holes.isEmpty()) {
             CodeLabel end = code.newLabel();
             CodeLabel[] labels = new CodeLabel[holes.size()];
@@ -486,45 +319,6 @@ final class CopierTemplate {
     private static String setterSuffix(Class<?> valueType) {
         String name = valueType == Object.class ? "Object" : valueType.getName();
         return Character.toUpperCase(name.charAt(0)) + name.substring(1);
-    }
-
-    /**
-     * Copying of one field.
-     */
-    private static final class FieldPlan {
-
-        final Field field;
-
-        final CopyAction action;
-
-        final String descriptor;
-
-        final boolean isFinal;
-
-        /**
-         * Index of the adapter of a final field or of the hole of a non-final one.
-         */
-        int index;
-
-        /**
-         * Index of the setter of a final field, {@code -1} if it is written by an adapter.
-         */
-        int setter = -1;
-
-        FieldPlan(Field field, CopyAction action) {
-            this.field = field;
-            this.action = action;
-            this.descriptor = Descriptors.descriptor(field.getType());
-            this.isFinal = Modifier.isFinal(field.getModifiers());
-        }
-
-        /**
-         * Tells whether the field gets the clone of its value, maybe later.
-         */
-        boolean isHole() {
-            return action == CopyAction.DEFAULT && !field.getType().isPrimitive();
-        }
-
     }
 
 }
