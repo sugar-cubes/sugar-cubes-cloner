@@ -195,11 +195,14 @@ reports are in `build/reports` of the modules:
 The rule set of PMD takes the categories bestpractices, design, errorprone, multithreading, performance and security
 without the rules which contradict what the cloner does (Unsafe, reflection, the identity of objects, the types of the
 JDK it copies), each excluded rule with the reason; the checks of Error Prone are turned off for the same reasons in
-[errorprone-conventions.gradle.kts](buildSrc/src/main/kotlin/errorprone-conventions.gradle.kts). A single exception to
-a rule is suppressed where it is, by `@SuppressWarnings` with a comment, a duplication by the comments `CPD-OFF` and
-`CPD-ON`. The metrics of the design of PMD (`GodClass`, `CouplingBetweenObjects`, `CyclomaticComplexity` and others)
-list the classes which exceed them now: these are the known debt, a class leaves its list when it is split or
-simplified, a new class which exceeds a metric fails the build.
+[errorprone-conventions.gradle.kts](buildSrc/src/main/kotlin/errorprone-conventions.gradle.kts). A single exception to a
+rule is suppressed where it is, by `@SuppressWarnings` with a comment, a duplication by the comments `CPD-OFF` and
+`CPD-ON`. The metrics of the design of PMD (`GodClass`, `CouplingBetweenObjects`, `CyclomaticComplexity`,
+`TooManyMethods`) list the classes and methods which exceed them and are accepted, each group with the reason: the hot
+code, where the indirection of a split costs time for every copied object; the classes whose size is their API (the copy
+context, the public builders, the mirrors of `Unsafe` and of the instructions of the bytecode); the writer of the
+generated copiers, a method per member of the class. Any other class which exceeds a metric fails the build and is split
+or simplified.
 
 The dependencies of the packages are tests of [ArchUnit](https://www.archunit.org):
 [ArchitectureTest](jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java) checks the classes of all

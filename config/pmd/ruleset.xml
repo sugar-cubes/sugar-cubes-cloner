@@ -49,58 +49,50 @@
         <exclude name="DataClass"/>
         <!-- the classes of the platforms are created by reflection -->
         <exclude name="PublicMemberInNonPublicType"/>
-        <!-- the known debt, see the rules below: new classes are checked, the listed ones are to be split -->
+        <!-- the metrics of the design are configured below with the lists of the accepted classes -->
         <exclude name="GodClass"/>
         <exclude name="CouplingBetweenObjects"/>
         <exclude name="CyclomaticComplexity"/>
-        <exclude name="CognitiveComplexity"/>
         <exclude name="TooManyMethods"/>
-        <exclude name="ExcessiveImports"/>
     </rule>
 
     <!--
-        The known debt: classes which the metrics of the design report. Each list is to become shorter; a class is
-        removed from a list when it is split or simplified, a new class is not added.
+        The classes and methods which exceed the metrics of the design and are accepted, each group with the reason:
+        the hot code (marked by @HotPath, see "Hot paths" in CONTRIBUTING.md), where the indirection of a split costs
+        time for every copied object; the classes whose size is their API (the copy context of the API, the public
+        builders, the mirrors of Unsafe and of the instructions of the bytecode); the writer of the generated copiers,
+        a method per member of the class. Any other class which exceeds a metric is split or simplified.
     -->
     <rule ref="category/java/design.xml/GodClass">
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
-                'AbstractCopyContext', 'ClassHierarchy', 'CloneSlot', 'CopierTemplate', 'ReflectionClonerBuilder',
-                'ToolsetBuilder')]"/>
+                (: accepted, hot :) 'AbstractCopyContext', 'CloneSlot')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CouplingBetweenObjects">
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
-                'AbstractCopyContext', 'ClassFileBytecodeBackend', 'CopierGenerator', 'ReflectionClonerBuilder',
-                'ToolsetBuilder')]"/>
+                (: accepted, hot :) 'AbstractCopyContext',
+                (: accepted, API: the types of the public methods :) 'ReflectionClonerBuilder')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CyclomaticComplexity">
         <properties>
             <property name="violationSuppressXPath" value="ancestor-or-self::ClassDeclaration[@SimpleName = (
-                'AbstractCopyContext', 'FieldValues', 'FieldsCopier', 'TypeKinds8')]"/>
-        </properties>
-    </rule>
-    <rule ref="category/java/design.xml/CognitiveComplexity">
-        <properties>
-            <property name="violationSuppressXPath" value="ancestor::ClassDeclaration[@SimpleName = (
-                'CopierGenerator')]"/>
+                (: accepted, hot :) 'AbstractCopyContext')]
+                | self::MethodDeclaration[ancestor::ClassDeclaration[1]/@SimpleName = 'FieldStep'
+                    and @Name = ((: accepted, hot :) 'copy')]
+                | self::MethodDeclaration[ancestor::ClassDeclaration[1]/@SimpleName = 'FieldValues'
+                    and @Name = ((: accepted, hot :) 'write')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/TooManyMethods">
         <properties>
-            <!-- the bridges of Unsafe and the emitter of the bytecode mirror wide APIs -->
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
-                'UnsafeBridge', 'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter',
-                'Emitter', 'AbstractCopyContext', 'CloneSlot', 'ConcurrentCloneSlot', 'CopierTemplate',
-                'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder')]"/>
-        </properties>
-    </rule>
-    <rule ref="category/java/design.xml/ExcessiveImports">
-        <properties>
-            <property name="violationSuppressXPath" value="self::CompilationUnit[ClassDeclaration[@SimpleName = (
-                'ClassFileBytecodeBackend', 'CopyConstructorProcessor', 'ReflectionClonerBuilder')]]"/>
+                (: accepted, hot :) 'AbstractCopyContext', 'CloneSlot', 'ConcurrentCloneSlot',
+                (: accepted, API :) 'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder', 'UnsafeBridge',
+                'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter', 'Emitter',
+                (: accepted, a method per member of the generated class and per kind of field :) 'CopierTemplate')]"/>
         </properties>
     </rule>
 
