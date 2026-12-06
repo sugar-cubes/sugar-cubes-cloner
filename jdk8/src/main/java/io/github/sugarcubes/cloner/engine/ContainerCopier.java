@@ -44,6 +44,12 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
     private final ModCounts modCounts;
 
     /**
+     * Copying of the counters of the class of the last copied container: the copier copies the containers of one
+     * class, so it asks the cache of the counters once. Immutable, so it may be read without synchronization.
+     */
+    private ModCounts.Counters counters;
+
+    /**
      * Creates the copier.
      *
      * @param model low-level model of the container
@@ -143,7 +149,12 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
     @HotPath
     void fill(T original, T clone, Object[] elements) throws Exception {
         model.fill(clone, elements);
-        modCounts.copy(original, clone);
+        ModCounts.Counters counters = this.counters;
+        if (counters == null || counters.type != original.getClass()) {
+            counters = modCounts.of(original.getClass());
+            this.counters = counters;
+        }
+        counters.copy(original, clone);
     }
 
 }

@@ -71,7 +71,40 @@ final class ModCounts {
 
     private final FieldAdapterFactory adapters;
 
-    private final TypeCache<List<Step>> steps;
+    private final TypeCache<Counters> steps;
+
+    /**
+     * The copying of the counters of one class.
+     */
+    static final class Counters {
+
+        /**
+         * The class.
+         */
+        final Class<?> type;
+
+        private final List<Step> steps;
+
+        private Counters(Class<?> type, List<Step> steps) {
+            this.type = type;
+            this.steps = steps;
+        }
+
+        /**
+         * Copies the counters of the original container of the class into its rebuilt clone.
+         *
+         * @param original original container
+         * @param clone rebuilt clone
+         * @throws Exception if a field cannot be read or written
+         */
+        @HotPath("every rebuilt container")
+        void copy(Object original, Object clone) throws Exception {
+            for (Step step : steps) {
+                step.copy(original, clone);
+            }
+        }
+
+    }
 
     /**
      * Creates the copier of the counters.
@@ -91,14 +124,21 @@ final class ModCounts {
      * @param clone rebuilt clone
      * @throws Exception if a field cannot be read or written
      */
-    @HotPath("every rebuilt container")
     void copy(Object original, Object clone) throws Exception {
-        for (Step step : steps.get(original.getClass())) {
-            step.copy(original, clone);
-        }
+        steps.get(original.getClass()).copy(original, clone);
     }
 
-    private List<Step> steps(Class<?> type) {
+    /**
+     * Returns the copying of the counters of the class.
+     *
+     * @param type class of containers
+     * @return copying of the counters
+     */
+    Counters of(Class<?> type) {
+        return steps.get(type);
+    }
+
+    private Counters steps(Class<?> type) {
         List<Step> result = new ArrayList<>();
         for (Class<?> current = type; current != null && current.getName().startsWith("java.util.");
             current = current.getSuperclass()) {
@@ -115,7 +155,7 @@ final class ModCounts {
                 }));
             }
         }
-        return Collections.unmodifiableList(result);
+        return new Counters(type, Collections.unmodifiableList(result));
     }
 
     private static Optional<Field> field(Class<?> type, String name) {
