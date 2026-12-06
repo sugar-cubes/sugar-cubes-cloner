@@ -212,25 +212,37 @@ class TypeKinds8 implements TypeKinds {
      * @return kind of the class
      */
     Kind kindOf(Class<?> type) {
-        if (IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)
-            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES)) {
+        if (isListedImmutable(type)) {
             return Kind.IMMUTABLE;
         }
         if (CLONEABLE_TYPES.contains(type)) {
             return Kind.CLONEABLE;
         }
-        if (isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())
-            || isSubtypeByName(type, RUNTIME_SUPER_TYPE_NAMES)) {
+        if (isListedRuntime(type)) {
             return Kind.RUNTIME;
         }
-        if (isSubtype(type, UNCOPYABLE_SUPER_TYPES) || isDatabaseResource(type)) {
+        if (isListedUncopyable(type)) {
             return Kind.UNCOPYABLE;
         }
         return Kind.OTHER;
     }
 
-    private static boolean isDatabaseResource(Class<?> type) {
-        return isSubtypeByName(type, UNCOPYABLE_SUPER_TYPE_NAMES) && !ClassUtils.isSubtype(type, ROW_SET);
+    private static boolean isListedImmutable(Class<?> type) {
+        return IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)
+            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES);
+    }
+
+    private static boolean isListedRuntime(Class<?> type) {
+        return isSubtype(type, RUNTIME_SUPER_TYPES) || RUNTIME_TYPE_NAMES.contains(type.getName())
+            || isSubtypeByName(type, RUNTIME_SUPER_TYPE_NAMES);
+    }
+
+    /**
+     * Uncopyable types and database resources, except row sets.
+     */
+    private static boolean isListedUncopyable(Class<?> type) {
+        return isSubtype(type, UNCOPYABLE_SUPER_TYPES)
+            || (isSubtypeByName(type, UNCOPYABLE_SUPER_TYPE_NAMES) && !ClassUtils.isSubtype(type, ROW_SET));
     }
 
     /**

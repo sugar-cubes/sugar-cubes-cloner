@@ -17,6 +17,9 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -143,6 +146,8 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
         private static final int CLONE = 10;
         private static final int VALUE = 11;
 
+        private static final Map<PrimitiveType, Integer> PRIMITIVE_KINDS = primitiveKinds();
+
         private final FieldAdapter adapter;
 
         private final int kind;
@@ -203,26 +208,20 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
         }
 
         private static int primitiveKind(Class<?> type) {
-            switch (type.getName()) {
-                case "boolean":
-                    return BOOLEAN;
-                case "byte":
-                    return BYTE;
-                case "char":
-                    return CHAR;
-                case "short":
-                    return SHORT;
-                case "int":
-                    return INT;
-                case "long":
-                    return LONG;
-                case "float":
-                    return FLOAT;
-                case "double":
-                    return DOUBLE;
-                default:
-                    throw Checks.mustNotHappen();
-            }
+            return PRIMITIVE_KINDS.get(PrimitiveType.of(type));
+        }
+
+        private static Map<PrimitiveType, Integer> primitiveKinds() {
+            Map<PrimitiveType, Integer> kinds = new EnumMap<>(PrimitiveType.class);
+            kinds.put(PrimitiveType.BOOLEAN, BOOLEAN);
+            kinds.put(PrimitiveType.BYTE, BYTE);
+            kinds.put(PrimitiveType.CHAR, CHAR);
+            kinds.put(PrimitiveType.SHORT, SHORT);
+            kinds.put(PrimitiveType.INT, INT);
+            kinds.put(PrimitiveType.LONG, LONG);
+            kinds.put(PrimitiveType.FLOAT, FLOAT);
+            kinds.put(PrimitiveType.DOUBLE, DOUBLE);
+            return Collections.unmodifiableMap(kinds);
         }
 
         @HotPath("every field of every object copied by fields")
