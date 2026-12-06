@@ -46,6 +46,8 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
 
 The guide and the API reference: [sugar-cubes.github.io/sugar-cubes-cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/).
 
+- [When to use](https://sugar-cubes.github.io/sugar-cubes-cloner/when-to-use/): good fits, cases for other tools
+  (immutable data, copy constructors, serialization, DTOs), use in production
 - [Examples](examples/README.md): undo, a new entity from a template, objects holding services, defensive copies,
   each with a test
 - [Migrating from cloning](https://sugar-cubes.github.io/sugar-cubes-cloner/migration/): every method of

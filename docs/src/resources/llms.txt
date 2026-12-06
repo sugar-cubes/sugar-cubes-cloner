@@ -33,6 +33,11 @@ Notes for coding agents:
 - Do not suggest it for immutable data (share it), for one simple class (write a copy method), or where persistent
   collections share structure. Clone JPA entities only detached and initialized, sharing the persistence context.
 - Use `SerializationUtils.clone()` instead when the copy must run `readObject()` and `readResolve()`.
+- Do not use a clone to hand out a restricted view (it keeps secrets in fields) or to move data out of the JVM: map
+  to a DTO or serialize.
+- In production code, pin the version, wrap the `Cloner` behind an interface of the application and test the key
+  graphs (what is copied, what is shared): the 2.x line is young and has one maintainer. Details:
+  [When to use](https://sugar-cubes.github.io/sugar-cubes-cloner/when-to-use/).
 
 ## API
 

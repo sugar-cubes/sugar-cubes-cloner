@@ -37,8 +37,8 @@ original safe from code it does not control:
 
 The usual ways to copy fail on real graphs: `clone()` needs code in every class, serialization needs `Serializable`
 everywhere, JSON loses types and cycles, copy constructors written by hand forget new fields, and libraries copying
-fields by reflection hit the restrictions of new JDKs. See [Alternatives](alternatives.md) for the comparison and for
-the cases when you need no cloner.
+fields by reflection hit the restrictions of new JDKs. See [Alternatives](alternatives.md) for the comparison, and
+[When to use](when-to-use.md) for what the cloner is not for and how to use it in production.
 
 ## Installation
 
@@ -62,6 +62,7 @@ The library has no required dependencies, see [Dependencies](dependencies.md) fo
 
 ## Where next
 
+- [When to use](when-to-use.md): good fits, cases for other tools, use in production.
 - [Getting started](getting-started.md): the first clone, cloners, errors.
 - [Dependencies](dependencies.md): optional libraries, JDK modules, jlink and the module path.
 - [Alternatives](alternatives.md): other ways to copy objects, when no cloner is needed.

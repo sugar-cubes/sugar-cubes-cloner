@@ -32,6 +32,8 @@ the canonical instances of a class: use `SerializationUtils.clone()` of Apache C
 
 ## When you need no cloner
 
+The short list is below; [When to use](when-to-use.md) has the whole one and the advice for production code.
+
 - **Immutable data.** Records and classes with immutable fields (strings, `java.time`, `List.of()`) can be shared as
   they are: a copy changes nothing.
 - **Structural sharing.** For large states changed in small steps, persistent collections (e.g. Vavr, PCollections)
