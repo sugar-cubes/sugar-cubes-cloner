@@ -69,6 +69,12 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
                 entry.perObject = true;
                 return super.copierOf(original);
             }
+            // the type is met for the first time in this context: its constants are registered once, here, and the
+            // copying of every object needs no check
+            if (copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL && !entry.constantsRegistered) {
+                registerConstantsOf(entry.type);
+                entry.constantsRegistered = true;
+            }
             entry.copier = copier;
         }
         // not ChoosingCopier.chooseFor(): the check is inline, a call would add a level of inlining for every object

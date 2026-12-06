@@ -186,7 +186,6 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (copier == ObjectCopier.NULL) {
             return null;
         }
-        registerConstants(original.getClass());
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
@@ -276,7 +275,6 @@ public abstract class AbstractCopyContext implements CopyContext {
     @HotPath
     @SuppressWarnings("unchecked")
     protected <T> T doClone(T original, ObjectCopier<T> copier) throws Exception {
-        registerConstants(original.getClass());
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
@@ -294,7 +292,8 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Registers the constants of the type as singletons before the first object of the type is copied, unless they
      * are copied already: a constant met before is a copy, and stays the clone of the original. Registered once per
-     * type and context; concurrent registrations of the same type register the same singletons.
+     * type and context, by {@link #copierOf(Object)} when it chooses a copier which copies; concurrent registrations
+     * of the same type register the same singletons.
      *
      * @param type type of an object being copied
      */
@@ -312,7 +311,8 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
-     * Returns the copier of the object.
+     * Returns the copier of the object; if it copies (neither {@link ObjectCopier#NOOP} nor {@link ObjectCopier#NULL}),
+     * the constants of the type are registered, see {@link #registerConstants(Class)}.
      *
      * @param <T> type of the object
      * @param original original object
@@ -320,7 +320,11 @@ public abstract class AbstractCopyContext implements CopyContext {
      */
     @HotPath
     <T> ObjectCopier<T> copierOf(T original) {
-        return copierProvider.getCopier(original);
+        ObjectCopier<T> copier = copierProvider.getCopier(original);
+        if (copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL) {
+            registerConstants(original.getClass());
+        }
+        return copier;
     }
 
     /**
