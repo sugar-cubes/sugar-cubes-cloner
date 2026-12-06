@@ -220,6 +220,24 @@ the build tools (they use only the classes of the cloner copied into their jar).
 A breaking change is marked in its commit by `!` or a `BREAKING CHANGE:` footer: after such a commit the
 incompatible changes are reported without failing, until the next release, which must be a major version.
 
+## Compatibility of behaviour
+
+The API check covers the signatures, not what a clone is. The result of cloning is a part of the contract as well:
+what is copied, what is shared, what is cleared and what fails with `UncopyableObjectException`, for the types of the
+JDK and of libraries which the cloner knows and for the configuration of the user.
+
+- **Patch releases** fix bugs without changing that result for a graph which was cloned correctly: a clone which
+  crashed the JVM, broke the original or failed by mistake. Such a fix is `fix`, its entry in the changelog names
+  the new behaviour.
+- **Minor releases** may change the result for types the cloner handles by default (e.g. share a type which it copied
+  before, or fail on a type it copied by mistake): the commit is `feat`, the entry goes to "Changed" and tells how to
+  get the old behaviour back by the configuration, if there is a way.
+- **Major releases** carry the changes which break a configuration: an action, a policy, a copier or an option which
+  no longer applies or means something else, marked by `!` as above.
+
+Releases are collected rather than frequent: a minor release is preceded by a release candidate, a pre-release on
+GitHub (not on Maven Central), which stays at least a week; patch releases carry fixes only.
+
 ## Documentation
 
 The module `docs` is the documentation site: the pages in `docs/src/markdown`, the files copied as they are (images,
