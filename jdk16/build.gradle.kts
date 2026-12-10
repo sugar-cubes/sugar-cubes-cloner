@@ -92,8 +92,25 @@ val noOpensTest = tasks.register<Test>("noOpensTest") {
     description = "Tests module opening mechanisms on JDK 17 without --add-opens."
     moduleOpeningTest()
     filter.excludeTestsMatching("*.AgentTest")
+    filter.excludeTestsMatching("*.ChildLoaderCopierTest")
     filter.excludeTestsMatching("*.RestrictedJvmTest")
     filter.excludeTestsMatching("*.FinalFieldMutationTest")
+}
+
+// ASM, which generates copiers on JDK 17: the other tests without opened packages check that nothing is generated
+val asmRuntime = configurations.create("asmRuntime") {
+    isCanBeConsumed = false
+}
+
+dependencies {
+    asmRuntime(libs.asm)
+}
+
+val childLoaderTest = tasks.register<Test>("childLoaderTest") {
+    description = "Tests generated copiers of the classes of another class loader on JDK 17 without --add-opens."
+    moduleOpeningTest()
+    classpath += asmRuntime
+    filter.includeTestsMatching("*.ChildLoaderCopierTest")
 }
 
 val agentTest = tasks.register<Test>("agentTest") {
@@ -143,7 +160,7 @@ val unsafeAndFinalMutationDeniedTest = tasks.register<Test>("unsafeAndFinalMutat
 }
 
 tasks.named("check") {
-    dependsOn(noOpensTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest, finalMutationDeniedTest,
+    dependsOn(noOpensTest, childLoaderTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest, finalMutationDeniedTest,
         unsafeAndFinalMutationDeniedTest)
 }
 

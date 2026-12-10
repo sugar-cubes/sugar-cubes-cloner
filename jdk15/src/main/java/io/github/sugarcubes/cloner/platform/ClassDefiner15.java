@@ -21,9 +21,11 @@ import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Optional;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+import io.github.sugarcubes.cloner.util.Lazy;
 
 /**
  * {@link ClassDefiner} of JDK 15+: hidden classes in the nest of the host.
@@ -82,21 +84,52 @@ class ClassDefiner15 implements ClassDefiner {
     }
 
     /**
+     * The trusted lookup, read once: by {@code Unsafe}, which needs no opened packages, else by reflection, which needs
+     * {@code java.base/java.lang.invoke} opened to the cloner.
+     */
+    private final Lazy<Optional<MethodHandles.Lookup>> trusted = new Lazy<>(ClassDefiner15::readTrustedLookup);
+
+    private static Optional<MethodHandles.Lookup> readTrustedLookup() {
+        Optional<MethodHandles.Lookup> byUnsafe = trustedLookupByUnsafe();
+        return byUnsafe.isPresent() ? byUnsafe : trustedLookupByReflection();
+    }
+
+    private static Optional<MethodHandles.Lookup> trustedLookupByUnsafe() {
+        try {
+            return Optional.of(TrustedLookup.byUnsafe(JdkPlatform.current().lowLevelAccess().unsafeBridge()));
+        }
+        catch (ClonerException | LinkageError e) {
+            // no Unsafe, or its memory access denied
+            return Optional.empty();
+        }
+    }
+
+    private static Optional<MethodHandles.Lookup> trustedLookupByReflection() {
+        try {
+            return Optional.of(TrustedLookup.byReflection());
+        }
+        catch (LinkageError e) {
+            // java.lang.invoke is not opened to the cloner
+            return Optional.empty();
+        }
+    }
+
+    /**
      * Lookup with full access to the host: a private one if the host is in the module of the cloner (both on the
-     * classpath), otherwise the trusted lookup if it is available.
+     * classpath), otherwise the trusted lookup if it is available. A class of another class loader is in another
+     * unnamed module: it needs the trusted lookup.
      */
     private MethodHandles.Lookup fullAccess(Class<?> host) throws IllegalAccessException {
         MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(host, MethodHandles.lookup());
         if (lookup.hasFullPrivilegeAccess()) {
             return lookup;
         }
-        try {
-            return TrustedLookup.byReflection().in(host);
+        Optional<MethodHandles.Lookup> trustedLookup = trusted.get();
+        if (!trustedLookup.isPresent()) {
+            throw new IllegalAccessException(String.format("No full access to %s: open java.base/java.lang.invoke "
+                + "to the cloner or let it use Unsafe.", host.getName()));
         }
-        catch (LinkageError e) {
-            throw (IllegalAccessException) new IllegalAccessException(String.format("No full access to %s: open "
-                + "java.base/java.lang.invoke to the cloner.", host.getName())).initCause(e);
-        }
+        return trustedLookup.get().in(host);
     }
 
     @Override
