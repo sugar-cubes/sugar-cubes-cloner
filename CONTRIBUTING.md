@@ -222,10 +222,17 @@ the build tools (they use only the classes of the cloner compiled into their jar
 `checkApiCompatibility`, a part of `check`, compares the exported packages (`io.github.sugarcubes.cloner` and
 `io.github.sugarcubes.cloner.spi`) of the jar with the last release from Maven Central by
 [japicmp](https://github.com/siom79/japicmp) and fails on a binary or source incompatible change; the report is
-`sugar-cubes-cloner/build/reports/japicmp/index.html`. A tagged commit is compared with the previous release.
+`sugar-cubes-cloner/build/reports/japicmp/index.html`. A tagged commit is compared with the previous release. The
+packages exported by the module descriptor must be the checked ones, and no package of the release may stop being
+exported. Without the tags of the releases (a shallow clone, a fork without tags) the check is skipped locally and
+fails in the CI.
 
-A breaking change is marked in its commit by `!` or a `BREAKING CHANGE:` footer: after such a commit the
-incompatible changes are reported without failing, until the next release, which must be a major version.
+A breaking change is marked in its commit by `!` or a `BREAKING CHANGE:` footer, and each incompatible change it makes
+is accepted in `config/api-compatibility/<tag of the last release>.txt`, reviewed with the change: one element per line
+as japicmp excludes it (`io.github.sugarcubes.cloner.Cloners#defaults()`, `io.github.sugarcubes.cloner.Cloner` for a
+class), comments after `#`. Any other incompatible change fails the check. The next release must then be a major
+version: the check of the tagged commit fails otherwise. After the release the list of the previous one fails the
+check until it is removed.
 
 ## Compatibility of behaviour
 
@@ -304,3 +311,5 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
    with the changes; commit it to `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
 3. Check the deployment in the Central Portal and publish it.
+4. Remove the list of accepted incompatible changes of the previous release, if any, see
+   [API compatibility](#api-compatibility).

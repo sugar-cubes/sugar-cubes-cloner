@@ -1,7 +1,12 @@
 // Compatibility of the public API with the last release: japicmp compares the jar of the project with the jar of the
-// last release from Maven Central and fails the check on a binary or source incompatible change of the API packages.
-// A breaking change since the release, a commit marked by "!" or a "BREAKING CHANGE:" footer (Conventional Commits,
-// see CONTRIBUTING.md), is reported without failing. The report is build/reports/japicmp/index.html.
+// last release from Maven Central and fails the check on a binary or source incompatible change of the API packages,
+// unless the change is accepted in config/api-compatibility/<tag of the release>.txt. The packages exported by the
+// module descriptor are the API packages, and no package of the release stops being exported. A release with a
+// breaking change since the last one, an accepted change or a commit marked by "!" or a "BREAKING CHANGE:" footer
+// (Conventional Commits, see CONTRIBUTING.md), must be a major version. The report is build/reports/japicmp/index.html.
+
+import java.lang.module.ModuleDescriptor
+import java.util.zip.ZipFile
 
 plugins {
     id("java")
@@ -23,8 +28,32 @@ val commitsSinceBaseline = providers.exec {
     commandLine("git", "log", "--format=%B", "$baseline..HEAD")
     isIgnoreExitValue = true
 }
-val breaking = baseline != null && Regex("""(?m)^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:""")
+val breakingCommits = baseline != null && Regex("""(?m)^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:""")
     .containsMatchIn(commitsSinceBaseline.standardOutput.asText.get())
+
+// the incompatible changes accepted since the release, as exclusions of japicmp (package.Class#member), one per line,
+// with comments after #; the lists of the older releases are removed when a version is released
+val acceptedDirectory = rootProject.layout.projectDirectory.dir("config/api-compatibility").asFile
+val acceptedFile = baseline?.let { File(acceptedDirectory, "$it.txt") }
+val accepted = acceptedFile?.takeIf { it.isFile }?.readLines()
+    ?.map { it.substringBefore('#').trim() }?.filter { it.isNotEmpty() }.orEmpty()
+val staleLists = acceptedDirectory.listFiles { file -> file.name.endsWith(".txt") && file != acceptedFile }
+    ?.map { it.name }.orEmpty()
+
+val ci = providers.environmentVariable("CI").isPresent
+val release = !version.toString().endsWith("-SNAPSHOT")
+
+fun major(version: String) = version.removePrefix("v").substringBefore('.').toInt()
+
+/**
+ * Returns the packages which the module descriptor of the multi-release jar exports to all modules.
+ */
+fun exports(jar: File): Set<String> = ZipFile(jar).use { zip ->
+    val entry = zip.getEntry("META-INF/versions/9/module-info.class") ?: zip.getEntry("module-info.class")
+        ?: throw GradleException("No module descriptor in $jar")
+    zip.getInputStream(entry).use { ModuleDescriptor.read(it) }.exports()
+        .filter { !it.isQualified }.map { it.source() }.toSet()
+}
 
 val japicmp = configurations.create("japicmp") {
     isCanBeConsumed = false
@@ -45,16 +74,21 @@ dependencies {
 val checkApiCompatibility = tasks.register<JavaExec>("checkApiCompatibility") {
     description = "Compares the public API with the last release ${baseline ?: "(none)"}."
     group = "verification"
-    onlyIf("there is a release to compare with") { baseline != null }
+    // a clone without tags has no release to compare with: skipped locally, a failure in the CI
+    onlyIf("there is a release to compare with or the build runs in the CI") { baseline != null || ci }
     val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
     val report = layout.buildDirectory.file("reports/japicmp/index.html")
     // values, not the configuration and the extension: the arguments are computed at execution
     val baselineJar: FileCollection = apiBaseline
     val packages = apiCompatibility.packages
+    val version = project.version.toString()
     inputs.file(jar)
     inputs.files(apiBaseline)
     inputs.property("packages", packages)
-    inputs.property("breaking", breaking)
+    inputs.property("accepted", accepted)
+    inputs.property("staleLists", staleLists)
+    inputs.property("version", version)
+    inputs.property("breakingCommits", breakingCommits)
     outputs.file(report)
     classpath = japicmp
     mainClass.set("japicmp.JApiCmp")
@@ -67,11 +101,31 @@ val checkApiCompatibility = tasks.register<JavaExec>("checkApiCompatibility") {
             "--include-exclusively",
             "--only-incompatible",
             "--html-file", report.get().asFile.path,
-        ) + if (breaking) listOf() else listOf("--error-on-binary-incompatibility", "--error-on-source-incompatibility")
+            "--error-on-binary-incompatibility",
+            "--error-on-source-incompatibility",
+        ) + if (accepted.isEmpty()) listOf() else listOf("--exclude", accepted.joinToString(";"))
     })
-    if (breaking) {
-        doFirst {
-            logger.warn("A breaking change since $baseline: incompatible changes of the API are reported, not failed.")
+    doFirst {
+        if (baseline == null) {
+            throw GradleException("No release tag v<major>.<minor>.<patch> before HEAD: fetch the tags (git fetch " +
+                "--tags; actions/checkout with fetch-depth: 0)")
+        }
+        if (staleLists.isNotEmpty()) {
+            throw GradleException("Accepted changes of older releases in config/api-compatibility: $staleLists, " +
+                "remove them")
+        }
+        val breaking = accepted.isNotEmpty() || breakingCommits
+        if (release && breaking && major(version) <= major(baseline)) {
+            throw GradleException("$version has breaking changes since $baseline (accepted in " +
+                "config/api-compatibility or commits marked as breaking): it must be a major version")
+        }
+        val exported = exports(jar.get().asFile)
+        if (exported != packages.get().toSet()) {
+            throw GradleException("The module descriptor exports $exported, the API packages are ${packages.get()}")
+        }
+        val removed = exports(baselineJar.singleFile) - exported
+        if (removed.isNotEmpty()) {
+            throw GradleException("Packages no longer exported since $baseline: $removed")
         }
     }
 }
