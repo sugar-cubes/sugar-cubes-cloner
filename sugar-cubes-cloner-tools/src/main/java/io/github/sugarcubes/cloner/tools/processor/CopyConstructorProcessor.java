@@ -45,10 +45,10 @@ import io.github.sugarcubes.cloner.tools.BuildBytecode;
  * to the compiled classes listed by masks, without annotations: it processes all types of the compilation and
  * rewrites a class file right after javac has written it.
  *
- * <p>The masks are taken, in this order, from the options {@value #TARGETS} (masks separated by commas or spaces) and
- * {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value ClassMasks#RESOURCE} in the class
- * output (Maven copies resources before compilation). Option {@value #ENHANCE}{@code =false} only checks the classes:
- * a build plugin adds the constructors then.</p>
+ * <p>The masks are taken, in this order, from the options {@value #TARGETS} (masks separated by commas, semicolons or
+ * spaces) and {@value #TARGETS_FILE} (paths of masks files), or from the resource {@value ClassMasks#RESOURCE} in the
+ * class output (Maven copies resources before compilation); an invalid mask is an error of the compilation. Option
+ * {@value #ENHANCE}{@code =false} only checks the classes: a build plugin adds the constructors then.</p>
  *
  * <p>Class files are rewritten by a listener of the javac task; Gradle and IntelliJ IDEA wrap the processing
  * environment, the processor unwraps it. Other compilers (Eclipse) leave the classes as they are, the cloner copies
@@ -59,9 +59,13 @@ import io.github.sugarcubes.cloner.tools.BuildBytecode;
 public class CopyConstructorProcessor extends AbstractProcessor {
 
     /**
-     * Option with masks separated by commas or spaces.
+     * Option with masks separated by commas, semicolons or spaces.
      */
     public static final String TARGETS = "sugarcubes.cloner.targets";
+
+    private static final String CLONER_PACKAGE = "io.github.sugarcubes.cloner";
+
+    private static final String CLONERS_CLASS = "Cloners.class";
 
     /**
      * Option with the paths of masks files, separated by the path separator.
@@ -109,8 +113,16 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (task.isPresent()) {
             bytecode = clonerBytecode();
         }
-        hierarchy = new ElementsHierarchy(ClassMasks.of(masks), environment.getElementUtils(),
-            environment.getFiler(), bytecode.getBackend());
+        ClassMasks targets;
+        try {
+            targets = ClassMasks.of(masks);
+        }
+        catch (IllegalArgumentException e) {
+            environment.getMessager().printMessage(Diagnostic.Kind.ERROR, PREFIX + e.getMessage());
+            return;
+        }
+        hierarchy = new ElementsHierarchy(targets, environment.getElementUtils(), environment.getFiler(),
+            bytecode.getBackend());
         if (!enhance) {
             return;
         }
@@ -128,13 +140,20 @@ public class CopyConstructorProcessor extends AbstractProcessor {
      */
     private BuildBytecode clonerBytecode() {
         try {
-            FileObject cloner = processingEnv.getFiler().getResource(StandardLocation.CLASS_PATH,
-                "io.github.sugarcubes.cloner", "Cloners.class");
+            FileObject cloner = processingEnv.getFiler().getResource(StandardLocation.CLASS_PATH, CLONER_PACKAGE,
+                CLONERS_CLASS);
             return BuildBytecode.forClonerClass(cloner.toUri());
         }
         catch (IOException | IllegalArgumentException e) {
-            // no cloner on the classpath
-            return BuildBytecode.asm();
+            // not on the classpath, maybe on the module path
+            TypeElement cloners = processingEnv.getElementUtils().getTypeElement(CLONER_PACKAGE + ".Cloners");
+            if (cloners == null) {
+                return BuildBytecode.asm();
+            }
+            Optional<FileObject> onModulePath = ModuleLocations.classFile(processingEnv.getFiler(),
+                processingEnv.getElementUtils(), cloners, CLONER_PACKAGE, CLONERS_CLASS);
+            return onModulePath.isPresent() ? BuildBytecode.forClonerClass(onModulePath.get().toUri())
+                : BuildBytecode.asm();
         }
     }
 
@@ -144,7 +163,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         List<String> masks = new ArrayList<>();
         String targets = processingEnv.getOptions().get(TARGETS);
         if (targets != null) {
-            for (String mask : targets.split("[,\\s]+")) {
+            for (String mask : targets.split("[,;\\s]+")) {
                 if (!mask.isEmpty()) {
                     masks.add(mask);
                 }

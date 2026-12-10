@@ -32,10 +32,10 @@ import java.util.regex.Pattern;
  * Classes which get copy constructors, listed by masks in the resources {@value #RESOURCE}: a project lists its own
  * classes, the build tools add copy constructors to them at build time, the cloner agent when they are loaded.
  *
- * <p>The resource is a text file in UTF-8, one mask per line, {@code #} starts a comment. Masks have the syntax of
- * ProGuard/R8 class filters: {@code ?} - any character but a dot, {@code *} - any characters but dots,
- * {@code **} - any characters, {@code !} before a mask - exclusion. A binary class name matches if it matches some
- * mask and no exclusion.</p>
+ * <p>The resource is a text file in UTF-8 (a byte order mark is skipped), one mask per line, {@code #} starts a
+ * comment. Masks have the syntax of ProGuard/R8 class filters: {@code ?} - any character but a dot, {@code *} - any
+ * characters but dots, {@code **} - any characters, {@code !} before a mask - exclusion. A binary class name matches if
+ * it matches some mask and no exclusion.</p>
  *
  * @author Maxim Butov
  */
@@ -45,6 +45,8 @@ public final class ClassMasks {
      * Name of the resources with the masks.
      */
     public static final String RESOURCE = "META-INF/sugar-cubes-cloner/copy-constructors";
+
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     /**
      * Matches nothing.
@@ -82,7 +84,7 @@ public final class ClassMasks {
     }
 
     private static Pattern compile(String mask) {
-        if (mask.isEmpty() || !mask.matches("[\\w.$?*]+")) {
+        if (!isValid(mask)) {
             throw new IllegalArgumentException(String.format("Invalid class name mask '%s'.", mask));
         }
         StringBuilder regex = new StringBuilder();
@@ -101,6 +103,23 @@ public final class ClassMasks {
             }
         }
         return Pattern.compile(regex.toString());
+    }
+
+    /**
+     * Tells whether the mask consists of the characters of class names and of the wildcards.
+     */
+    private static boolean isValid(String mask) {
+        if (mask.isEmpty()) {
+            return false;
+        }
+        for (int i = 0; i < mask.length(); i++) {
+            char c = mask.charAt(i);
+            boolean wildcard = c == '.' || c == '?' || c == '*';
+            if (!wildcard && (!Character.isJavaIdentifierPart(c) || Character.isIdentifierIgnorable(c))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -136,7 +155,12 @@ public final class ClassMasks {
         List<String> masks = new ArrayList<>();
         try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.openStream(),
             StandardCharsets.UTF_8))) {
-            for (String line; (line = reader.readLine()) != null; ) {
+            boolean first = true;
+            for (String line; (line = reader.readLine()) != null; first = false) {
+                if (first && line.startsWith(BYTE_ORDER_MARK)) {
+                    // written by an editor which marks UTF-8
+                    line = line.substring(1);
+                }
                 int comment = line.indexOf('#');
                 String mask = (comment >= 0 ? line.substring(0, comment) : line).trim();
                 if (!mask.isEmpty()) {

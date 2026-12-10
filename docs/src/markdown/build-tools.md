@@ -47,9 +47,10 @@ The jar `io.github.sugar-cubes:sugar-cubes-cloner-tools` contains an annotation 
 plugin. Enhancing is idempotent: combined with the processor, a plugin finds the classes already enhanced.
 
 * Annotation processor: no build plugin, works in IDE builds (javac only, not Eclipse). Reports problems at the
-  sources. Options: `-Asugarcubes.cloner.targets=masks`, `-Asugarcubes.cloner.targetsFile=paths`,
-  `-Asugarcubes.cloner.enhance=false` (only check). Without options it reads the masks from the class output, where
-  Maven copies resources before compilation.
+  sources. Options: `-Asugarcubes.cloner.targets=masks` (separated by commas, semicolons or spaces),
+  `-Asugarcubes.cloner.targetsFile=paths`, `-Asugarcubes.cloner.enhance=false` (only check); an invalid mask is an
+  error of the compilation. Without options it reads the masks from the class output, where Maven copies resources
+  before compilation. Superclasses are found on the classpath and on the module path.
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
   compiler; `-Dsugarcubes.cloner.skip=true` (or `<skip>true</skip>`) skips them. Maven 3.0 and newer, tested with
   Maven ${versions.maven.oldest}, ${versions.maven.latest} and ${versions.maven.next}.

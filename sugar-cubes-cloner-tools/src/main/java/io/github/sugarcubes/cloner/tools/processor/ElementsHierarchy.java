@@ -23,6 +23,7 @@ import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import javax.annotation.processing.Filer;
@@ -142,17 +143,38 @@ final class ElementsHierarchy extends ClassHierarchy {
     private ClassInfo readClassFile(String name) {
         int slash = name.lastIndexOf('/');
         String packageName = slash >= 0 ? name.substring(0, slash).replace('/', '.') : "";
-        try {
-            FileObject file = filer.getResource(StandardLocation.CLASS_PATH, packageName,
-                name.substring(slash + 1) + ".class");
-            try (InputStream in = file.openInputStream()) {
-                byte[] bytes = ClassFiles.readAll(in);
-                return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
-            }
+        String fileName = name.substring(slash + 1) + ".class";
+        ClassInfo info = read(() -> filer.getResource(StandardLocation.CLASS_PATH, packageName, fileName));
+        if (info != null) {
+            return info;
+        }
+        TypeElement type = elements.getTypeElement(name.replace('/', '.').replace('$', '.'));
+        Optional<FileObject> onModulePath = type != null
+            ? ModuleLocations.classFile(filer, elements, type, packageName, fileName) : Optional.empty();
+        return onModulePath.isPresent() ? read(onModulePath::get) : null;
+    }
+
+    /**
+     * Reads the class file, {@code null} if it cannot be found or read.
+     */
+    private ClassInfo read(ClassFileSource source) {
+        try (InputStream in = source.get().openInputStream()) {
+            byte[] bytes = ClassFiles.readAll(in);
+            return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
         }
         catch (IOException | IllegalArgumentException e) {
             return null;
         }
+    }
+
+    /**
+     * Finds a class file.
+     */
+    @FunctionalInterface
+    private interface ClassFileSource {
+
+        FileObject get() throws IOException;
+
     }
 
     /**

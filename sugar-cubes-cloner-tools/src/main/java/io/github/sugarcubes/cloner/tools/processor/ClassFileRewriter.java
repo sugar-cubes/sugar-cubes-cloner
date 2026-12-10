@@ -21,12 +21,13 @@ import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import javax.annotation.processing.Filer;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
-import javax.tools.FileObject;
+import javax.tools.JavaFileObject;
 import javax.tools.StandardLocation;
 
 import com.sun.source.util.TaskEvent;
@@ -52,6 +53,8 @@ final class ClassFileRewriter implements TaskListener {
     private final ElementsHierarchy hierarchy;
 
     private final BuildBytecode bytecode;
+
+    private static final String FILE = "file";
 
     private final Filer filer;
 
@@ -80,7 +83,7 @@ final class ClassFileRewriter implements TaskListener {
     @Override
     public void finished(TaskEvent event) {
         if (event.getKind() == TaskEvent.Kind.GENERATE && event.getTypeElement() != null) {
-            rewrite(event.getTypeElement());
+            rewrite(event.getTypeElement(), event.getSourceFile());
         }
         // the kind of JDK 9+; on JDK 8 the engine is ASM, nothing to close
         else if ("COMPILATION".equals(event.getKind().name())) {
@@ -91,30 +94,25 @@ final class ClassFileRewriter implements TaskListener {
     /**
      * Rewrites the class file of the type which javac has just written.
      */
-    private void rewrite(TypeElement type) {
+    private void rewrite(TypeElement type, JavaFileObject source) {
         String name = hierarchy.internalName(type);
         if (!hierarchy.isTarget(name) || hierarchy.getLocal(name) == null) {
             return;
         }
         try {
-            int slash = name.lastIndexOf('/');
-            String packageName = slash >= 0 ? name.substring(0, slash).replace('/', '.') : "";
-            FileObject file = filer.getResource(StandardLocation.CLASS_OUTPUT, packageName,
-                name.substring(slash + 1) + ".class");
-            URI uri = file.toUri();
-            if (!"file".equals(uri.getScheme())) {
+            Optional<Path> path = classFile(name, source);
+            if (!path.isPresent()) {
                 warnings.accept(type, "cannot add the copy constructor: the class file is not in a directory");
                 return;
             }
-            Path path = Paths.get(uri);
             byte[] bytes;
-            try (InputStream in = Files.newInputStream(path)) {
+            try (InputStream in = Files.newInputStream(path.get())) {
                 bytes = ClassFiles.readAll(in);
             }
             CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy,
                 bytecode.getBackend());
             if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
-                Files.write(path, result.getBytes());
+                Files.write(path.get(), result.getBytes());
             }
             else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
                 warnings.accept(type, NO_COPY_CONSTRUCTOR + result.getProblem());
@@ -123,6 +121,27 @@ final class ClassFileRewriter implements TaskListener {
         catch (IOException | RuntimeException e) {
             warnings.accept(type, "cannot add the copy constructor: " + e);
         }
+    }
+
+    /**
+     * Finds the class file which javac has written: in the class output, or next to the source if there is no class
+     * output directory.
+     *
+     * @return path, empty if the class file is not in a directory
+     */
+    private Optional<Path> classFile(String name, JavaFileObject source) throws IOException {
+        int slash = name.lastIndexOf('/');
+        String packageName = slash >= 0 ? name.substring(0, slash).replace('/', '.') : "";
+        String fileName = name.substring(slash + 1) + ".class";
+        URI uri = filer.getResource(StandardLocation.CLASS_OUTPUT, packageName, fileName).toUri();
+        if (!FILE.equals(uri.getScheme())) {
+            return Optional.empty();
+        }
+        Path path = Paths.get(uri);
+        if (!Files.exists(path) && source != null && FILE.equals(source.toUri().getScheme())) {
+            return Optional.of(Paths.get(source.toUri()).resolveSibling(fileName));
+        }
+        return Optional.of(path);
     }
 
 }
