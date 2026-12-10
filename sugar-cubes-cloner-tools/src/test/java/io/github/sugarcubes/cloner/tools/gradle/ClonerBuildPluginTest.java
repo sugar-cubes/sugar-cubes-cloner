@@ -96,7 +96,7 @@ class ClonerBuildPluginTest {
 
         Path classes = project.resolve("build/classes/java/main");
         SamplesAccess.assertEnhanced(classes);
-        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 5 enhanced, 0 already enhanced, 3 skipped"),
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 4 enhanced, 0 already enhanced, 3 skipped"),
             result.getOutput());
     }
 
@@ -107,7 +107,7 @@ class ClonerBuildPluginTest {
         BuildResult result = gradle(project, CURRENT, "compileJava");
 
         SamplesAccess.assertEnhanced(project.resolve("build/classes/java/main"));
-        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 0 enhanced, 5 already enhanced, 3 skipped"),
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 0 enhanced, 4 already enhanced, 3 skipped"),
             result.getOutput());
         Assertions.assertTrue(result.getOutput().contains("[sugar-cubes-cloner] no copy constructor"),
             result.getOutput());
@@ -264,7 +264,7 @@ class ClonerBuildPluginTest {
         BuildResult result = buildTask(project, "compileKotlin");
 
         SamplesAccess.assertEnhanced(project.resolve("build/classes/old/main"));
-        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 5 enhanced"), result.getOutput());
+        Assertions.assertTrue(result.getOutput().contains("Copy constructors: 4 enhanced"), result.getOutput());
     }
 
     @Test

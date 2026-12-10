@@ -224,9 +224,9 @@ Rules:
 
 - The classes are listed by masks in a resource of the project or in the options of a tool.
 - A class with a copy constructor gives the same clone as the class without it.
-- Interfaces, enums and annotations are ignored. A listed class which cannot get a copy constructor is reported with
-  the reason: its superclass has none and is neither `Object` nor `Record`, or the constructor would not fit a
-  method. Classes which the cloner never copies, such as the singletons of Kotlin and Scala, are skipped.
+- Interfaces, enums, annotations and records are ignored: a record is created by its canonical constructor, also
+  one to which older tools added a copy constructor. A listed class which cannot get a copy constructor is reported
+  with the reason: its superclass has none and is not `Object`, or the constructor would not fit a method. Classes which the cloner never copies, such as the singletons of Kotlin and Scala, are skipped.
 - The serial form of a class does not change: its computed `serialVersionUID` is the same before and after.
 - A class is enhanced once. A second run of a tool leaves it as it is.
 - The annotation processor, the Maven plugin and the Gradle plugin give the same classes.

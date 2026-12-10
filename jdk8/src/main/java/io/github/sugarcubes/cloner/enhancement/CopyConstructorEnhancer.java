@@ -277,13 +277,13 @@ public final class CopyConstructorEnhancer {
     }
 
     /**
-     * The copy constructor: calls the copy constructor of the superclass, or the constructor of {@code Object} or
-     * {@code Record} and registers the clone, then copies the instance fields declared by the class.
+     * The copy constructor: calls the copy constructor of the superclass, or the constructor of {@code Object} and
+     * registers the clone, then copies the instance fields declared by the class.
      */
     private static MethodSpec constructor(ClassStructure structure) {
         String owner = structure.getName();
         String superName = structure.getSuperName();
-        boolean top = ClassHierarchy.OBJECT.equals(superName) || ClassHierarchy.RECORD.equals(superName);
+        boolean top = ClassHierarchy.OBJECT.equals(superName);
         List<ClassStructure.Member> fields = instanceFields(structure);
         int access = (structure.is(AccessFlags.FINAL) ? AccessFlags.PRIVATE : AccessFlags.PROTECTED)
             | AccessFlags.SYNTHETIC;

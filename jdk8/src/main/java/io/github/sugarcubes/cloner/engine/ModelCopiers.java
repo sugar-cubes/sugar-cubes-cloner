@@ -47,6 +47,11 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  */
 final class ModelCopiers {
 
+    /**
+     * Records appeared in Java 16.
+     */
+    private static final String RECORD = "java.lang.Record";
+
     private final Toolset toolset;
 
     private final CopyPolicy<Field> fieldPolicy;
@@ -117,6 +122,11 @@ final class ModelCopiers {
         return fieldsCopiers.get(type, shallow);
     }
 
+    private static boolean isRecord(Class<?> type) {
+        Class<?> superclass = type.getSuperclass();
+        return superclass != null && RECORD.equals(superclass.getName());
+    }
+
     /**
      * Returns the model of the closest superclass which is a container of the JDK, if it is a hash table: a subclass
      * copied by its fields keeps the positions of the original keys, which a key hashed by identity does not keep. An
@@ -184,10 +194,12 @@ final class ModelCopiers {
 
     /**
      * Copier by the copy constructor added by the build tools, if the class and its superclasses have them, they copy
-     * all the fields which the classes declare now, and the field policy copies all fields by default.
+     * all the fields which the classes declare now, and the field policy copies all fields by default. Not for a
+     * record, which older build tools gave a copy constructor: a record is created by its canonical constructor, and
+     * its fields cannot be written later, as a copy constructor needs in a reference cycle.
      */
     private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
-        if (!copyConstructors) {
+        if (!copyConstructors || isRecord(type)) {
             return Optional.empty();
         }
         Optional<? extends Constructor<?>> constructor = CopyConstructors.findCallable(type);

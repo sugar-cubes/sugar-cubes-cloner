@@ -29,8 +29,10 @@ import io.github.sugarcubes.cloner.enhancement.ClassInfo.SerialVersion;
  * classes of a build, or the classes which a class loader loads) and which superclasses have them.
  *
  * <p>A class gets a copy constructor if it is enhanced, matches the masks, is a class (not an interface,
- * an enum, an annotation, a module or package descriptor), and its superclass is {@code Object}, {@code Record} or a
- * class with a copy constructor: the constructor calls the copy constructor of the superclass.</p>
+ * an enum, an annotation, a record, a module or package descriptor), and its superclass is {@code Object} or a class
+ * with a copy constructor: the constructor calls the copy constructor of the superclass. A record gets none: the
+ * cloner creates it by its canonical constructor, whose checks run for the clone, and a copy constructor could not
+ * leave a field to be written later, as it does in a reference cycle.</p>
  *
  * @author Maxim Butov
  */
@@ -118,13 +120,14 @@ public abstract class ClassHierarchy {
     }
 
     /**
-     * Tells whether the class is a class, the only kind which gets copy constructors.
+     * Tells whether the class is a class which is not a record, the only kind which gets copy constructors.
      *
      * @param info class
-     * @return {@code false} for interfaces, enums, annotations, module and package descriptors
+     * @return {@code false} for interfaces, enums, annotations, records, module and package descriptors
      */
     public static boolean isClass(ClassInfo info) {
-        return !info.is(NOT_A_CLASS) && !info.getName().endsWith("/package-info");
+        return !info.is(NOT_A_CLASS) && !RECORD.equals(info.getSuperName())
+            && !info.getName().endsWith("/package-info");
     }
 
     /**
@@ -167,8 +170,7 @@ public abstract class ClassHierarchy {
             return Optional.of("not a class");
         }
         String superName = info.getSuperName();
-        if (superName != null && !OBJECT.equals(superName) && !RECORD.equals(superName)
-            && !hasCopyConstructor(superName)) {
+        if (superName != null && !OBJECT.equals(superName) && !hasCopyConstructor(superName)) {
             return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
                 + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
         }

@@ -53,7 +53,13 @@ final class Samples {
     /**
      * Classes which get copy constructors.
      */
-    static final List<String> ENHANCED = Arrays.asList("Order", "Line", "DiscountLine", "Customer", "Node");
+    static final List<String> ENHANCED = Arrays.asList("Order", "Line", "DiscountLine", "Node");
+
+    /**
+     * Listed classes which need no copy constructors, without a complaint: a record is created by its canonical
+     * constructor.
+     */
+    static final List<String> IGNORED = Arrays.asList("Customer");
 
     /**
      * Listed classes which cannot get copy constructors: their superclasses have none, or their serial versions would
@@ -115,6 +121,9 @@ final class Samples {
             Assertions.assertTrue(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
         }
         for (String name : SKIPPED) {
+            Assertions.assertFalse(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
+        }
+        for (String name : IGNORED) {
             Assertions.assertFalse(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
         }
         Assertions.assertFalse(ClassInfo.read(classFile(root, "NotListed"), BuildBytecode.ASM).hasCopyConstructor());

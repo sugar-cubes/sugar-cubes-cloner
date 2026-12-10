@@ -21,9 +21,10 @@ com.acme.model.**
 ```
 
 `?` is any character but a dot, `*` any characters within a package, `**` any characters including subpackages,
-`!` excludes. Interfaces, enums and annotations are ignored. A listed class gets a copy constructor only if:
+`!` excludes. Interfaces, enums, annotations and records are ignored: the cloner creates a record by its canonical
+constructor, whose checks run for the clone too. A listed class gets a copy constructor only if:
 
-- its superclass is `Object`, `Record` or a class with a copy constructor;
+- its superclass is `Object` or a class with a copy constructor;
 - its field `serialVersionUID`, if any, is `static final long`, when the class is serializable and not final:
   serialization ignores any other field of that name, and the copy constructor would change the computed serial
   version (see [the copy constructor](#the-copy-constructor));

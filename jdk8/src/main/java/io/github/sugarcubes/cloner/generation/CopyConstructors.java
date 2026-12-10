@@ -30,7 +30,7 @@ import io.github.sugarcubes.cloner.util.HotPath;
  * <p>A copy constructor of class {@code C} is a synthetic constructor
  * {@code C(CopyConstructors marker, C original, CopyContext context)}, the marker is always {@code null}. It is private
  * in final classes and protected in the others, so constructors of subclasses can call it. It calls the copy
- * constructor of the superclass, or the constructor without arguments of {@code Object} or {@code Record} and then
+ * constructor of the superclass, or the constructor without arguments of {@code Object} and then
  * {@link #register(CopyContext, Object)}; then copies the fields declared by {@code C}: primitive values as they are,
  * references by {@link #copy(CopyContext, Object, Object, Class, String, String)}. The class also gets the field
  * {@value #FIELD_COUNT}, the number of the fields copied.</p>
