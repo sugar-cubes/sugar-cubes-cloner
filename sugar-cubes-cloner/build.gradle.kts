@@ -116,17 +116,11 @@ tasks.withType<Javadoc> {
     exclude("**/$$$.*")
 
     exclude("**/JdkInternalMiscUnsafeBridge*")
-    // only exported packages are documented, the others are only read to resolve references
+    // only the packages exported by module-info.java of jdk9-module are documented, the others are only read to resolve
+    // references: a new internal package stays out of the documentation
     opts.addPathOption("sourcepath").value = clonerModules.flatMap { it.sourceSets.main.get().java.srcDirs }
-    exclude("io/github/sugarcubes/cloner/agent/**")
-    exclude("io/github/sugarcubes/cloner/allocation/**")
-    exclude("io/github/sugarcubes/cloner/engine/**")
-    exclude("io/github/sugarcubes/cloner/fields/**")
-    exclude("io/github/sugarcubes/cloner/generation/**")
-    exclude("io/github/sugarcubes/cloner/platform/**")
-    exclude("io/github/sugarcubes/cloner/reflection/**")
-    exclude("io/github/sugarcubes/cloner/unsafe/**")
-    exclude("io/github/sugarcubes/cloner/util/**")
+    include("io/github/sugarcubes/cloner/*.java")
+    include("io/github/sugarcubes/cloner/spi/*.java")
 }
 
 tasks.named<Jar>("sourcesJar") {
