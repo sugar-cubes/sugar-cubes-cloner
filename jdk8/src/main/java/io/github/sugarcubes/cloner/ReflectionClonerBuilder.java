@@ -33,7 +33,6 @@ import io.github.sugarcubes.cloner.engine.CopyPolicies;
 import io.github.sugarcubes.cloner.engine.FieldValues;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
 import io.github.sugarcubes.cloner.util.Checks;
-import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
@@ -100,6 +99,11 @@ public final class ReflectionClonerBuilder {
      * Predicate actions for types.
      */
     private final Map<Predicate<Class<?>>, CopyAction> typePredicateActions = new LinkedHashMap<>();
+
+    /**
+     * Names of the classes with actions, see {@link #typeAction(String, CopyAction)}.
+     */
+    private final Set<String> typeNames = new HashSet<>();
 
     /**
      * Custom field copy policy.
@@ -276,17 +280,20 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers action for type.
+     * Registers action for the class of the name, in any class loader, not for its subclasses. The class need not be
+     * present, e.g. a class of an optional dependency: then the action never applies.
      *
-     * @param type object type name
+     * @param type binary name of the class, as {@link Class#getName()} returns it
      * @param action action
      * @return same builder instance
      */
     public ReflectionClonerBuilder typeAction(String type, CopyAction action) {
         Checks.argNotNull(type, "Type");
         Checks.argNotNull(action, "Action");
-        return typeAction(ClassUtils.classForName(type), action);
+        Checks.illegalArg(!typeNames.add(type), "Action for %s already set.", type);
+        return typeAction(new TypeName(type), action);
     }
+
 
     /**
      * Registers action for type predicate.
@@ -636,6 +643,29 @@ public final class ReflectionClonerBuilder {
         IdentityHashMap<Object, Object> predefined =
             ClonerAssembly.predefinedClones(provider, clones, singletonFields, constantClasses);
         return ClonerAssembly.cloner(provider, predefined, mode, traversalAlgorithm, executor);
+    }
+
+    /**
+     * Matches classes by name, without loading the class.
+     */
+    private static final class TypeName implements Predicate<Class<?>> {
+
+        private final String name;
+
+        TypeName(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public boolean test(Class<?> type) {
+            return name.equals(type.getName());
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
+
     }
 
 }

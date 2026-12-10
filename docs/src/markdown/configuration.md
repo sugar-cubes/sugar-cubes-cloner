@@ -34,6 +34,8 @@ Cloner cloner = Cloners.builder()
 ```
 
 `typeAction(Class, ...)` applies to the class only, not to its subclasses: use `Predicates.subclass()` for a hierarchy.
+`typeAction(String, ...)` matches the class by its name in any class loader, without loading it: an absent class is
+not an error.
 
 ## Fields
 

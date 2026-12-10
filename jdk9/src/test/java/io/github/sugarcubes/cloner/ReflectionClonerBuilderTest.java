@@ -67,4 +67,25 @@ class ReflectionClonerBuilderTest {
         }
     }
 
+    @Test
+    void typeActionByNameOfAnAbsentClass() {
+        Item original = new Item("item", null);
+
+        Cloner cloner = Cloners.builder().typeAction("com.acme.absent.Pool", CopyAction.ORIGINAL).build();
+
+        Assertions.assertNotSame(original, cloner.clone(original));
+    }
+
+    @Test
+    void typeActionByName() {
+        Item original = new Item("item", new Item("next", null));
+
+        Item clone = Cloners.builder().typeAction(Item.class.getName(), CopyAction.CLEAR).build()
+            .clone(new ArrayList<>(List.of(original))).get(0);
+
+        Assertions.assertNull(clone);
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Cloners.builder()
+            .typeAction(Item.class.getName(), CopyAction.CLEAR).typeAction(Item.class.getName(), CopyAction.ORIGINAL));
+    }
+
 }
