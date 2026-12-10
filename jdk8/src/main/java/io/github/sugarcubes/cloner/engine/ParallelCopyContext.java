@@ -210,6 +210,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 if (unstarted != null) {
                     // its creation is a task queued behind this thread, e.g. in an executor of one thread
                     copy(unstarted.original);
+                    // a wait nested in the copy has removed the entry of this thread
+                    waits.put(current, slot);
                     continue;
                 }
                 slot.awaitChange(ready, CYCLE_CHECK_INTERVAL_MILLIS);
