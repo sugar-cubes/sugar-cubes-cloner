@@ -19,6 +19,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import io.github.sugarcubes.cloner.allocation.MethodHandleInstanceAllocatorFactory;
@@ -72,6 +73,9 @@ class AllocatorSelectionTest {
 
     @Test
     void allocatorDoesNotCallConstructor() {
+        // JDK 28 refuses to create instances of classes which are not serializable by ReflectionFactory
+        Assumptions.assumeTrue(Runtime.version().major() < 28
+            || Boolean.getBoolean("jdk.reflect.allowNonSerializableConstruction"));
         Cloner cloner = cloner(Toolsets.builder().allocator(new ReflectionFactoryAllocatorFactory()));
         Counted original = new Counted();
         original.value = 7;

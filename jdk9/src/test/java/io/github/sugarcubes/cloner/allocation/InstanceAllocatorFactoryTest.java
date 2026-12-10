@@ -16,9 +16,11 @@
 package io.github.sugarcubes.cloner.allocation;
 
 import java.util.AbstractList;
+import java.util.ArrayList;
 import java.util.List;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
@@ -46,12 +48,21 @@ class InstanceAllocatorFactoryTest {
 
     private final Reflection reflection = JdkPlatform.current().lowLevelAccess().reflection();
 
+    /**
+     * JDK 28 refuses to create instances of classes which are not serializable by {@code ReflectionFactory}, see
+     * {@link ReflectionFactoryAllocatorFactory}.
+     */
+    private static boolean reflectionFactoryCreatesAnyClass() {
+        return Runtime.version().major() < 28 || Boolean.getBoolean("jdk.reflect.allowNonSerializableConstruction");
+    }
+
     @Test
     void allocatorsWithoutConstructorSupportAnyConcreteClass() throws Exception {
-        InstanceAllocatorFactory[] factories = {
-            new ReflectionFactoryAllocatorFactory(),
-            new UnsafeAllocatorFactory(JdkPlatform.current().lowLevelAccess().unsafeBridge()),
-        };
+        List<InstanceAllocatorFactory> factories = new ArrayList<>();
+        factories.add(new UnsafeAllocatorFactory(JdkPlatform.current().lowLevelAccess().unsafeBridge()));
+        if (reflectionFactoryCreatesAnyClass()) {
+            factories.add(new ReflectionFactoryAllocatorFactory());
+        }
         for (InstanceAllocatorFactory factory : factories) {
             Assertions.assertInstanceOf(NoDefaultConstructor.class,
                 factory.newAllocator(NoDefaultConstructor.class).get().newInstance(), factory.toString());
@@ -91,6 +102,7 @@ class InstanceAllocatorFactoryTest {
 
     @Test
     void reflectionFactoryCallsNoConstructor() throws Exception {
+        Assumptions.assumeTrue(reflectionFactoryCreatesAnyClass());
         ThrowingConstructor instance = new ReflectionFactoryAllocatorFactory()
             .newAllocator(ThrowingConstructor.class).get().newInstance();
 
