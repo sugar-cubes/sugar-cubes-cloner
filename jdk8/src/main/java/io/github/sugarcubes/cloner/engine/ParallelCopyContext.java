@@ -96,6 +96,62 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     private final ThreadLocal<int[]> constructionDepth = ThreadLocal.withInitial(() -> new int[1]);
 
+    /**
+     * Objects which the thread completes for a copier which needs complete values.
+     */
+    private final ThreadLocal<DeepCompletion> deepCompletion = ThreadLocal.withInitial(DeepCompletion::new);
+
+    @HotPath
+    @Override
+    void met(CloneSlot slot) {
+        DeepCompletion deep = deepCompletion.get();
+        if (deep.isActive() && !slot.isCompleted()) {
+            deep.add(slot);
+        }
+    }
+
+    /**
+     * While the thread copies complete values, it completes the objects it creates itself: another thread could
+     * complete an object and leave the objects it references to others.
+     */
+    @HotPath
+    @Override
+    void scheduleSecondPhase(CloneSlot slot) throws Exception {
+        DeepCompletion deep = deepCompletion.get();
+        if (deep.isActive()) {
+            deep.add(slot);
+        }
+        else {
+            super.scheduleSecondPhase(slot);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The thread completes the objects it creates and the incomplete objects it meets while it copies the clone,
+     * and waits for the objects other threads complete.</p>
+     */
+    @Override
+    public <T> T copyComplete(T original) throws Exception {
+        DeepCompletion deep = deepCompletion.get();
+        int mark = deep.enter();
+        try {
+            T clone = copy(original);
+            if (clone == null || clone == original) {
+                return clone;
+            }
+            deep.add(slotOf(original));
+            for (CloneSlot slot; (slot = deep.next(mark)) != null; ) {
+                completeSlot(slot);
+            }
+            return clone;
+        }
+        finally {
+            deep.exit(mark);
+        }
+    }
+
     @HotPath
     @Override
     int[] constructionDepth() {

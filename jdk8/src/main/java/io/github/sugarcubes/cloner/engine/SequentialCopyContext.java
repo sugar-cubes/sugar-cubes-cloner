@@ -45,6 +45,11 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     private final Function<Deque<Object>, Object> poll;
 
     /**
+     * Number of nested copies of complete values, see {@link #copyComplete(Object)}.
+     */
+    private int completing;
+
+    /**
      * Creates an object instance.
      *
      * @param copierProvider copier provider
@@ -105,13 +110,54 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
         Deque<Object> queue = this.queue;
         Function<Deque<Object>, Object> poll = this.poll;
         for (Object next; (next = poll.apply(queue)) != null; ) {
-            if (next instanceof CloneSlot) {
-                CloneSlot slot = (CloneSlot) next;
-                runSecondPhase(slot, slot.original);
+            run(next);
+        }
+    }
+
+    @HotPath
+    private void run(Object next) throws Exception {
+        if (next instanceof CloneSlot) {
+            CloneSlot slot = (CloneSlot) next;
+            runSecondPhase(slot, slot.original);
+        }
+        else {
+            ((Callable<?>) next).call();
+        }
+    }
+
+    @HotPath
+    @Override
+    void met(CloneSlot slot) {
+        if (completing != 0 && !slot.isCompleted()) {
+            queue.offer(slot);
+        }
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The objects created while the clone is copied are queued after the mark taken before, the incomplete objects
+     * met are queued there again: they are completed before the clone is returned, the rest of the queue waits.</p>
+     */
+    @HotPath
+    @Override
+    public <T> T copyComplete(T original) throws Exception {
+        Deque<Object> queue = this.queue;
+        int mark = queue.size();
+        completing++;
+        try {
+            T clone = copy(original);
+            if (clone == null || clone == original) {
+                return clone;
             }
-            else {
-                ((Callable<?>) next).call();
+            while (queue.size() > mark) {
+                run(queue.pollLast());
             }
+            completeSlot(slotOf(original));
+            return clone;
+        }
+        finally {
+            completing--;
         }
     }
 

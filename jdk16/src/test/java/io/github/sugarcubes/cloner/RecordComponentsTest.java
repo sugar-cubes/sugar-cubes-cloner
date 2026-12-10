@@ -91,7 +91,133 @@ class RecordComponentsTest {
 
     }
 
+    /**
+     * An element copied by its fields: its clone is created first and filled later.
+     */
+    static final class Line {
+
+        String product;
+
+        int quantity;
+
+        Line(String product, int quantity) {
+            this.product = product;
+            this.quantity = quantity;
+        }
+
+        @Override
+        public boolean equals(Object obj) {
+            return obj instanceof Line line && product.equals(line.product) && quantity == line.quantity;
+        }
+
+        @Override
+        public int hashCode() {
+            return product.hashCode() * 31 + quantity;
+        }
+
+    }
+
+    /**
+     * Reads the elements of its component: they must be complete, not only the list.
+     */
+    record CheckedOrder(List<Line> lines) {
+
+        CheckedOrder {
+            for (Line line : lines) {
+                if (line.product == null || line.quantity <= 0) {
+                    throw new IllegalArgumentException("bad line");
+                }
+            }
+        }
+
+    }
+
+    /**
+     * Hashes the elements of its component.
+     */
+    record OrderSet(Set<Line> lines) {
+
+        OrderSet {
+            lines = Set.copyOf(lines);
+        }
+
+    }
+
+    /**
+     * A holder of the lines, which the record reads through.
+     */
+    static final class Lines {
+
+        List<Line> list;
+
+        Lines(List<Line> list) {
+            this.list = list;
+        }
+
+    }
+
+    record Total(Lines lines, int total) {
+
+        Total(Lines lines) {
+            this(lines, lines.list.stream().mapToInt(line -> line.quantity).sum());
+        }
+
+    }
+
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    private static List<Line> lines() {
+        return new ArrayList<>(List.of(new Line("b", 1), new Line("a", 2), new Line("c", 3)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constructorReadsTheElementsOfAComponent(CloningMode mode) {
+        CheckedOrder original = new CheckedOrder(lines());
+
+        CheckedOrder clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(original.lines(), clone.lines());
+        Assertions.assertNotSame(original.lines().get(0), clone.lines().get(0));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constructorHashesTheElementsOfAComponent(CloningMode mode) {
+        OrderSet original = new OrderSet(new HashSet<>(lines()));
+
+        OrderSet clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(original.lines(), clone.lines());
+        Assertions.assertTrue(clone.lines().contains(new Line("a", 2)));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constructorReadsThroughAComponent(CloningMode mode) {
+        Total original = new Total(new Lines(lines()));
+
+        Total clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(6, clone.total());
+        Assertions.assertEquals(original.lines().list, clone.lines().list);
+    }
+
+    @ParameterizedTest
+    // in the parallel mode another thread may have completed the list while the lines are still being copied, see
+    // jdk-types.md, "Records"
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void elementsCopiedBeforeTheRecordAreCompleteForItsConstructor(CloningMode mode) {
+        List<Line> lines = lines();
+        // the lines and their list are created before the record and filled later
+        Object[] original = {lines, lines.get(0), new CheckedOrder(lines), new Total(new Lines(lines))};
+
+        Object[] clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertSame(clone[0], ((CheckedOrder) clone[2]).lines());
+        Assertions.assertSame(clone[1], ((CheckedOrder) clone[2]).lines().get(0));
+        Assertions.assertEquals(6, ((Total) clone[3]).total());
+    }
 
     @ParameterizedTest
     @EnumSource(CloningMode.class)

@@ -189,6 +189,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
+            met(slot);
             return existing;
         }
         if (copier instanceof ConstructorCopier && constructionDepth()[0] >= MAX_CONSTRUCTION_DEPTH) {
@@ -239,21 +240,68 @@ public abstract class AbstractCopyContext implements CopyContext {
         return clone;
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The clone is complete together with the objects it references, except those which wait for an object being
+     * created by the current thread (a reference cycle): a constructor of a record may read its components through.
+     * Here the recursive mode, which completes every object when it creates it; the other modes complete the objects
+     * created and the incomplete objects met while the clone is copied, see {@link #met(CloneSlot)}.</p>
+     */
     @HotPath
     @Override
     public <T> T copyComplete(T original) throws Exception {
         T clone = copy(original);
-        if (clone == null || clone == original) {
-            return clone;
-        }
-        CloneSlot slot = clones.get(original);
-        while (!slot.isCompleted()) {
-            if (!runSecondPhase(slot, original) && !await(slot, original, CloneSlot::isCompleted)) {
-                // waits for an object being created by the current thread
-                return clone;
-            }
+        if (clone != null && clone != original) {
+            completeSlot(slotOf(original));
         }
         return clone;
+    }
+
+    /**
+     * Returns the slot of an original which is copied or being copied.
+     *
+     * @param original original object
+     * @return slot
+     */
+    CloneSlot slotOf(Object original) {
+        return clones.get(original);
+    }
+
+    /**
+     * Completes the object of the slot: runs its second phase, creates the objects whose creation is a task which
+     * has not run yet, waits for the other threads; leaves it incomplete if it waits for an object being created by
+     * the current thread.
+     *
+     * @param slot slot of a created object
+     * @throws Exception if copying fails
+     */
+    void completeSlot(CloneSlot slot) throws Exception {
+        while (!slot.isCompleted()) {
+            if (runSecondPhase(slot, slot.original)) {
+                continue;
+            }
+            CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
+            if (unstarted != null) {
+                copy(unstarted.original);
+                continue;
+            }
+            if (!await(slot, slot.original, CloneSlot::isCompleted)) {
+                // waits for an object being created by the current thread
+                return;
+            }
+        }
+    }
+
+    /**
+     * An object is met again, or created by a copy constructor which left holes: while a copier needs complete
+     * values, see {@link #copyComplete(Object)}, it is completed for it if it is not complete yet. Nothing to do in
+     * the recursive mode, where an incomplete object is being completed up the stack.
+     *
+     * @param slot slot of the object
+     */
+    @HotPath
+    void met(CloneSlot slot) {
     }
 
     @HotPath
@@ -278,6 +326,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
         Object existing = slot.getClone();
         if (existing != null) {
+            met(slot);
             return (T) existing;
         }
         if (slot.start()) {
@@ -417,6 +466,8 @@ public abstract class AbstractCopyContext implements CopyContext {
             registration.check(clone);
             registration.subscribeHoles();
             slot.secondPhaseDone();
+            // a hole of a deferred copy constructor
+            met(slot);
             return clone;
         }
         catch (UncopyableObjectException e) {

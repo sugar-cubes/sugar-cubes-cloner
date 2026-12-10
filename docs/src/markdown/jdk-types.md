@@ -98,8 +98,13 @@ get the list of the iterators of the original, as a queue which has never had it
 ## Records
 
 Records are created by their canonical constructors from the copied components, so the checks of the constructor run
-for the clone too. A record in a reference cycle which needs itself ready is reported, see
-[Modes](modes.md#shared-references-and-cycles).
+for the clone too. The components are complete together with what they reference: a constructor may read through
+them, e.g. check the elements of a list or copy them into a set. A record in a reference cycle which needs itself ready
+is reported, see [Modes](modes.md#shared-references-and-cycles).
+
+One case is not covered yet: an object which the record shares with the rest of the graph and which was copied before
+the record, while the objects it references still wait to be copied: they reach the constructor incomplete. It is
+rare with the default depth-first traversal, more likely with the breadth-first one and in the parallel mode.
 
 ## Arrays
 
