@@ -68,7 +68,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private final AtomicReference<Throwable> firstFailure = new AtomicReference<>();
 
     /**
-     * Types whose constants are registered as singletons.
+     * Types whose constants are registered as singletons. A type is added after the registration: until then every
+     * thread which copies an object of the type registers them too (the registration is idempotent), so no thread goes
+     * on before the constants are registered.
      */
     private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
 
@@ -104,8 +106,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     void registerConstants(Class<?> type) {
-        if (typesWithConstants.add(type)) {
+        if (!typesWithConstants.contains(type)) {
             registerConstantsOf(type);
+            typesWithConstants.add(type);
         }
     }
 

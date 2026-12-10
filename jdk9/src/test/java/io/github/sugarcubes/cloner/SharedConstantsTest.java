@@ -21,6 +21,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -37,6 +39,25 @@ public class SharedConstantsTest {
     static class Options {
 
         int retries;
+
+    }
+
+    /**
+     * Many constants: their registration takes long enough for other threads to meet the default one.
+     */
+    static class Preset {
+
+        static final Options[] PRESETS = new Options[5000];
+
+        static {
+            for (int k = 0; k < PRESETS.length; k++) {
+                PRESETS[k] = new Options();
+            }
+        }
+
+        static final Options DEFAULT = PRESETS[PRESETS.length - 1];
+
+        Options options = DEFAULT;
 
     }
 
@@ -326,6 +347,28 @@ public class SharedConstantsTest {
         Object value = toolset.getFieldAdapterFactory().newAdapter(field).orElseThrow(AssertionError::new).getObject(null);
 
         Assertions.assertSame(Holder.hidden(), value);
+    }
+
+    @Test
+    void parallelThreadsWaitForTheConstants() throws Exception {
+        Object[] original = new Object[64];
+        for (int k = 0; k < original.length; k++) {
+            original[k] = Collections.singletonList(new Preset());
+        }
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            for (int run = 0; run < 200; run++) {
+                Object[] clone = cloner.clone(original);
+
+                for (Object list : clone) {
+                    Assertions.assertSame(Preset.DEFAULT, ((Preset) ((List<?>) list).get(0)).options);
+                }
+            }
+        }
+        finally {
+            executor.shutdown();
+        }
     }
 
 }
