@@ -15,10 +15,52 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
+
 class ParallelReflectionClonerTest extends AbstractClonerTests {
+
+    static final class Node {
+
+        Node left;
+
+        Node right;
+
+        static Node tree(int depth) {
+            Node node = new Node();
+            if (depth > 0) {
+                node.left = tree(depth - 1);
+                node.right = tree(depth - 1);
+            }
+            return node;
+        }
+
+    }
 
     public ParallelReflectionClonerTest() {
         super(Cloners.builder().mode(CloningMode.PARALLEL).build());
+    }
+
+    @Test
+    void interruptedCloneFails() {
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            Node original = Node.tree(12);
+            Thread.currentThread().interrupt();
+
+            ClonerException exception = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(original));
+
+            Assertions.assertTrue(Thread.currentThread().isInterrupted());
+            Assertions.assertInstanceOf(InterruptedException.class, exception.getCause());
+        }
+        finally {
+            Thread.interrupted();
+            executor.shutdown();
+        }
     }
 
 }

@@ -31,6 +31,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -164,9 +165,10 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 future.get();
             }
             catch (InterruptedException e) {
+                // the clone is incomplete: fail instead of returning it
                 cancel();
                 Thread.currentThread().interrupt();
-                return;
+                throw new ClonerException("Interrupted while waiting for the copying threads.", e);
             }
             catch (ExecutionException e) {
                 cancel();
