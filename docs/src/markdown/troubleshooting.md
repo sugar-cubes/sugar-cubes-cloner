@@ -42,6 +42,13 @@ fields. Start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`, add copy
 The toolset needs `Unsafe` field access, and the JVM is started with `--sun-misc-unsafe-memory-access=deny` (a
 future default). Use the default toolset, it accesses fields by reflection then.
 
+## `The graph is too deep for the stack of the thread ...`
+
+The recursive mode copies every level of the graph by recursion. The other modes do so for objects created from their
+copied values (records, immutable collections, capturing lambdas, `Copyable` objects) nested in each other, e.g. a
+linked list made of records. Clone in a thread with a larger stack (the `stackSize` of the `Thread` constructor, or
+`-Xss`), see [Modes](modes.md#depth-of-the-graph).
+
 ## `Cannot clone ...: it is part of a reference cycle ...`
 
 An object which creates its clone from copied values (a record, a `Copyable`, a single-phase custom copier) is part of

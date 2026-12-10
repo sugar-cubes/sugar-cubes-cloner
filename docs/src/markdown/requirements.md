@@ -151,8 +151,8 @@ The application chooses how the graph is traversed, see [Modes](modes.md).
 
 Rules:
 
-- The sequential mode copies in one thread without recursion over the objects copied by their fields. It is the
-  default.
+- The sequential mode copies in one thread without recursion over the objects copied by their fields and over
+  rebuilt containers. It is the default.
 - The recursive mode copies in one thread by recursion and names the whole path to an object in its errors.
 - The parallel mode copies by the tasks of an executor. `clone()` returns when all tasks are done.
 - All modes give equal clones for the same graph and configuration.
@@ -174,6 +174,8 @@ Rules:
 - Every other failure of cloning is a `ClonerException`. Its message names the object or the field and a remedy.
 - An exception thrown by a constructor of a record, by a copy constructor or by a custom copier is the cause of the
   `ClonerException`.
+- A graph nested deeper than the stack of the thread allows fails with a `ClonerException` whose cause is the
+  `StackOverflowError`.
 - A failed `clone()` returns no partial clone.
 - A cloner is usable after a failed `clone()`.
 - An interrupt of the thread which waits in the parallel mode makes `clone()` throw `ClonerException` and keeps the
@@ -352,8 +354,9 @@ The cloner does not meet these requirements yet. Each has an issue.
 - [F-jdk-types](#F-jdk-types): a record whose constructor reads through its components gets a component
   incomplete, if the component is shared with the rest of the graph and was copied before the record
   ([#14](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/14)).
-- [F-modes](#F-modes): a chain of about a thousand nested records or immutable collections overflows the stack in
-  the sequential and the parallel modes ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
+- [F-modes](#F-modes): records and immutable collections nested in each other are created by recursion in every
+  mode, so a chain of about a thousand of them is too deep for the default stack and is refused
+  ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
 - [F-errors](#F-errors): after a failure in the parallel mode the running tasks are not awaited
   ([#25](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/25)).
 - [F-configuration](#F-configuration): conflicting settings for one type depend on the order of the calls, and a

@@ -14,12 +14,28 @@ Cloner cloner = Cloners.builder()
 
 | Mode                   | How the graph is copied                                                                  |
 |------------------------|------------------------------------------------------------------------------------------|
-| `SEQUENTIAL` (default) | one thread, without recursion: any depth of the graph, e.g. a linked list of millions of nodes |
+| `SEQUENTIAL` (default) | one thread, without recursion over the objects copied by their fields: a linked list of millions of nodes is fine |
 | `RECURSIVE`            | one thread, by recursion: errors name the whole path to the object, the stack limits the depth of the graph |
 | `PARALLEL`             | the objects are copied by the tasks of an executor                                       |
 
 In the sequential mode the traversal algorithm is `DEPTH_FIRST` (default) or `BREADTH_FIRST`; it changes the order
 of copying, not the result.
+
+## Depth of the graph
+
+Objects copied by their fields and rebuilt collections may be nested to any depth in the sequential and the parallel
+modes. Objects created from their copied values are created by recursion in every mode: a record needs its
+components before its constructor runs, and so do immutable collections (`List.of()`), capturing lambdas and
+`Copyable` objects. A chain of such objects nested in each other, e.g. a linked list made of records, takes a level
+of the stack per object: with the default stack of a thread several hundred levels fit. A deeper graph, and any graph
+deeper than the stack in the recursive mode, fails with a `ClonerException` whose cause is the `StackOverflowError`;
+the cloner works afterwards. Clone such a graph in a thread with a larger stack:
+
+```java
+Thread thread = new Thread(null, () -> result.set(cloner.clone(graph)), "clone", 512L * 1024 * 1024);
+thread.start();
+thread.join();
+```
 
 ## Recursive mode for diagnostics
 
@@ -33,7 +49,7 @@ recursive:  Cannot copy java.lang.Thread in com.acme.Task in java.util.ArrayList
 ```
 
 The stack of the recursive mode also follows the graph, which helps in a debugger. Deep graphs, e.g. long linked
-lists, overflow the stack in this mode.
+lists, are too deep for the stack in this mode, see [Depth of the graph](#depth-of-the-graph).
 
 ## Parallel mode
 

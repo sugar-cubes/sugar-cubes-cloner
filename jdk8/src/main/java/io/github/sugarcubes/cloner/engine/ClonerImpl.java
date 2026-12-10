@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.Cloner;
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
@@ -89,11 +90,24 @@ public class ClonerImpl implements Cloner {
                     lastSize = context.size();
                     return clone;
                 }
+                catch (StackOverflowError e) {
+                    throw tooDeep(e);
+                }
                 finally {
                     context.release();
                 }
             }
         );
+    }
+
+    /**
+     * The graph is nested deeper than the stack of the thread, of the caller or of an executor.
+     */
+    private static ClonerException tooDeep(StackOverflowError e) {
+        return new ClonerException("The graph is too deep for the stack of the thread. In the recursive mode every "
+            + "level of the graph is a level of the stack; in the other modes every level of objects created from "
+            + "their values (records, immutable collections, capturing lambdas, Copyable objects) nested in each "
+            + "other. Clone in a thread with a larger stack: the stackSize of the Thread constructor or -Xss.", e);
     }
 
 }

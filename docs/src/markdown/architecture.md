@@ -276,9 +276,9 @@ Each decision names the forces behind it and what it costs.
 - Context: a record runs its constructor on the copied components, and the constructor may read through them.
 - Decision: before such an object is created, the context completes its values together with what they reference.
   The sequential context runs its queue down to a mark, the parallel one completes the objects the thread met.
-- Consequences: this nesting is real recursion, so a chain of a thousand nested records overflows the stack, and a
-  value shared with the rest of the graph and copied earlier is not completed again. Both are open, see
-  [Known deviations](requirements.md#known-deviations).
+- Consequences: this nesting is real recursion, so a chain of a thousand nested records is too deep for the stack
+  and is refused, and a value shared with the rest of the graph and copied earlier is not completed again. Both are
+  open, see [Known deviations](requirements.md#known-deviations).
 
 ### D-4. `Unsafe` first, reflection behind it, copy constructors ahead
 
