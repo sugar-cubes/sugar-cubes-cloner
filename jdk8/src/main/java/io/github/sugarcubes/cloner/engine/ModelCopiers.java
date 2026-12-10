@@ -21,6 +21,7 @@ import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.IdentityHashMap;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -117,14 +118,16 @@ final class ModelCopiers {
     }
 
     /**
-     * Returns the model of the closest superclass which is a container of the JDK, if it hashes its keys: a subclass
-     * copied by its fields keeps the positions of the original keys, which a key hashed by identity does not keep.
+     * Returns the model of the closest superclass which is a container of the JDK, if it is a hash table: a subclass
+     * copied by its fields keeps the positions of the original keys, which a key hashed by identity does not keep. An
+     * {@link IdentityHashMap} is such a table for every key, though the hash codes of its copied keys are known at
+     * once ({@link ContainerModel#hashesKeys()} is {@code false} for it).
      */
     private static Optional<? extends ContainerModel<?>> hashTableOfSuperclass(Class<?> type) {
         for (Class<?> superclass = type.getSuperclass(); superclass != null; superclass = superclass.getSuperclass()) {
             Optional<? extends ContainerModel<?>> model = JdkPlatform.current().typeModels().containerModel(superclass);
             if (model.isPresent()) {
-                return model.get().hashesKeys() ? model : Optional.empty();
+                return model.get().hashesKeys() || superclass == IdentityHashMap.class ? model : Optional.empty();
             }
         }
         return Optional.empty();

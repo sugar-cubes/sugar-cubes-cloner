@@ -17,9 +17,11 @@ package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Hashtable;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -100,6 +102,31 @@ class HashSubclassesTest {
     @EnumSource(CloningMode.class)
     void subclassOfHashtable(CloningMode mode) {
         assertFindsKeys(mode, () -> new Hashtable<Node, String>() { });
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void subclassOfIdentityHashMap(CloningMode mode) {
+        // the positions of a table of identity hash codes are random: several clones, so a lucky one does not pass
+        for (int k = 0; k < 10; k++) {
+            assertFindsKeys(mode, () -> new IdentityHashMap<Node, String>() { });
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void setOfSubclassOfIdentityHashMap(CloningMode mode) {
+        Set<Node> original = Collections.newSetFromMap(new IdentityHashMap<Node, Boolean>() { });
+        Node a = new Node("a");
+        original.add(a);
+
+        Object[] clone = clone(mode, new Object[] {original, a});
+        @SuppressWarnings("unchecked")
+        Set<Node> set = (Set<Node>) clone[0];
+
+        Assertions.assertTrue(set.contains((Node) clone[1]));
+        Assertions.assertFalse(set.add((Node) clone[1]));
+        Assertions.assertEquals(1, set.size());
     }
 
     @ParameterizedTest
