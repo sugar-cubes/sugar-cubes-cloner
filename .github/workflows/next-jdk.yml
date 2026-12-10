@@ -1,0 +1,50 @@
+name: next-jdk
+
+# the early access build of the next JDK, its changes reach the cloner before its release: on every change and weekly,
+# so a new early access build is tested without a commit
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  next-jdk:
+    # the early access build of the next JDK, its changes reach the cloner before its release; the layers older than
+    # the newest one skip their own tests on it (the jar does not load them there) and run them against the jar, the
+    # TestKit tests run the current Gradle, which may not support it yet
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        id: next
+        with:
+          distribution: temurin
+          java-version: 28-ea
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          # also the JDKs of the toolchains, which the build downloads
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            jdks
+      - name: Tests on JDK 28
+        run: >
+          ./gradlew test jarTest --build-cache -x :sugar-cubes-cloner-tools:test -PtestJdk=28
+          -Porg.gradle.java.installations.paths="$NEXT_JDK"
+        env:
+          NEXT_JDK: ${{ steps.next.outputs.path }}

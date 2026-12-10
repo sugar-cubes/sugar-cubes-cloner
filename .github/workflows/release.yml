@@ -5,18 +5,20 @@ on:
     tags:
       - 'v*'
 
+# the build and its tests run third-party code (libraries, Maven and Gradle distributions, Python packages) without
+# secrets and with a token which only reads; the publish job builds the jars of the same commit again, without the
+# tests, and gets the secrets in the environment "sign & publish"
 permissions:
-  contents: write
-  packages: write
-  # starts the build workflow, which publishes the site
-  actions: write
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
           # the version comes from the Git tags
           fetch-depth: 0
       - name: Validate
@@ -44,34 +46,54 @@ jobs:
             echo "CHANGELOG.md has no section of $base" >&2
             exit 1
           fi
-      - uses: actions/setup-java@v6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes.md
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      # no caches in a release: what it builds and publishes comes from the sources and the repositories, not from
+      # what other workflows have saved
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          # also the JDKs of the toolchains, which the build downloads
-          gradle-home-cache-includes: |
-            caches
-            notifications
-            jdks
-      # what the builds of the tests download, saved by the build workflow
-      - uses: actions/cache/restore@v6
-        with:
-          path: |
-            .gradle/test-caches
-            !.gradle/test-caches/testkit/daemon
-          key: test-caches-${{ hashFiles('gradle/libs.versions.toml') }}
-          restore-keys: test-caches-
+          cache-disabled: true
       # the documentation is built by Zensical in a virtual environment
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: 3.x
-          cache: pip
-          cache-dependency-path: docs/requirements.txt
       - name: Build
         # without the build cache: a release runs all its tasks
         run: ./gradlew build
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: sign & publish
+    permissions:
+      contents: write
+      packages: write
+      # starts the build workflow, which publishes the site
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
+          # the version comes from the Git tags
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-disabled: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: notes
+          path: ${{ runner.temp }}
       - name: Publish
         # Maven Central: the deployment waits for the manual publishing in https://central.sonatype.com
         run: ./gradlew publishAllPublicationsToGitHubPackagesRepository publishAggregationToCentralPortal
@@ -84,7 +106,7 @@ jobs:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       - name: GitHub release
-        # the notes are written by Validate; a pre-release is marked as such
+        # the notes are written by Validate of the build job; a pre-release is marked as such
         run: |
           version="${GITHUB_REF_NAME#v}"
           prerelease=""

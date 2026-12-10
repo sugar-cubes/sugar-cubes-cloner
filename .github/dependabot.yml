@@ -1,0 +1,12 @@
+# Updates of the actions, pinned by commit SHA in the workflows, and of the packages of the site, pinned with hashes in
+# docs/requirements.txt; the libraries of the build are updated by hand in gradle/libs.versions.toml
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /docs
+    schedule:
+      interval: weekly

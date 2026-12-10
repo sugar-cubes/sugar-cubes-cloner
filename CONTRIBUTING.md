@@ -284,10 +284,21 @@ attribute of the jar manifests.
 The modules `sugar-cubes-cloner` and `sugar-cubes-cloner-tools` (with the marker of the Gradle plugin) are published
 to Maven Central through the [Central Portal](https://central.sonatype.com) and to GitHub Packages:
 
-- every push to `main` publishes a snapshot (`build` workflow): `<tag>-<commits since the tag>-SNAPSHOT` to
-  GitHub Packages and to `https://central.sonatype.com/repository/maven-snapshots/`;
+- every push to `main` publishes a snapshot (the job `snapshot` of the `build` workflow, after a green build):
+  `<tag>-<commits since the tag>-SNAPSHOT` to GitHub Packages and to
+  `https://central.sonatype.com/repository/maven-snapshots/`;
 - a tag `v<version>` publishes a release (`release` workflow): signed artifacts to GitHub Packages and a deployment
   to the Central Portal, which is published there by hand, and a GitHub release with the notes from CHANGELOG.md.
+  The job `build` builds and tests without secrets and with a token which only reads; the job `publish`, in the
+  environment `sign & publish`, builds the jars of the commit again without the tests, signs and uploads them. A
+  release uses no caches of the other workflows.
+
+The workflows run with a token which only reads, a job which writes asks for it. The actions are pinned by commit SHA,
+the wrapper by the checksum of the Gradle distribution (`distributionSha256Sum`, set it again when Gradle is updated:
+`./gradlew wrapper --gradle-version <version> --gradle-distribution-sha256-sum <checksum>`), the packages of the site
+by their hashes in `docs/requirements.txt`, generated from `docs/requirements.in` by the command in its header;
+Dependabot proposes the updates of the actions and of the packages of the site. The workflow `next-jdk` tests the
+early access build of the next JDK on every change and weekly.
 
 The secrets of the repository:
 

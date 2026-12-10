@@ -8,23 +8,25 @@ on:
   # publishes the site again, the release workflow runs it for the site of a release
   workflow_dispatch:
 
+# the jobs which need more ask for it
 permissions:
   contents: read
-  packages: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
           # the version comes from the Git tags
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           # also the JDKs of the toolchains, which the build downloads
           gradle-home-cache-includes: |
@@ -33,7 +35,7 @@ jobs:
             jdks
       # what the builds of the tests download: Gradle versions of the TestKit tests, the Maven repository of the
       # functional tests; renewed when the versions change
-      - uses: actions/cache@v6
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: |
             .gradle/test-caches
@@ -41,7 +43,7 @@ jobs:
           key: test-caches-${{ hashFiles('gradle/libs.versions.toml') }}
           restore-keys: test-caches-
       # the documentation is built by Zensical in a virtual environment
-      - uses: actions/setup-python@v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: 3.x
           cache: pip
@@ -53,36 +55,17 @@ jobs:
       - name: Coverage
         # the covered lines and branches of the modules on the page of the run, the HTML reports as an artifact
         run: cat build/reports/coverage/summary.md >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: coverage
           path: build/reports/coverage
       - name: Site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         run: ./gradlew :docs:site
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
           path: docs/build/site
-      - name: Publish snapshot
-        # <tag>-<commits since the tag>-SNAPSHOT to GitHub Packages and the Central snapshots
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          # a tagged commit is published by the release workflow
-          if git describe --tags --exact-match --match 'v[0-9]*' >/dev/null 2>&1; then
-            echo "Tagged commit, no snapshot"
-            exit 0
-          fi
-          tasks=publishAllPublicationsToGitHubPackagesRepository
-          # the Central snapshots need the token of the Central Portal
-          if [ -n "$ORG_GRADLE_PROJECT_centralPortalUsername" ]; then
-            tasks="$tasks publishAggregationToCentralSnapshots"
-          fi
-          ./gradlew $tasks
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ORG_GRADLE_PROJECT_centralPortalUsername: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
-          ORG_GRADLE_PROJECT_centralPortalPassword: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
 
   site:
     # the site of a green build of main, the pages and the Javadoc
@@ -99,7 +82,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/deploy-pages@v5
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
         id: deployment
 
   jar-tests:
@@ -117,14 +100,16 @@ jobs:
             vendor: ibm
     name: jar-tests (JDK ${{ matrix.jdk }}${{ matrix.vendor && format(', {0}', matrix.vendor) || '' }})
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
           # also the JDKs of the toolchains, which the build downloads
           gradle-home-cache-includes: |
@@ -136,32 +121,49 @@ jobs:
           ./gradlew jarTest --build-cache -PtestJdk=${{ matrix.jdk }}
           ${{ matrix.vendor && format('-PtestJdkVendor={0}', matrix.vendor) || '' }}
 
-  next-jdk:
-    # the early access build of the next JDK, its changes reach the cloner before its release; the layers older than
-    # the newest one skip their own tests on it (the jar does not load them there) and run them against the jar, the
-    # TestKit tests run the current Gradle, which may not support it yet
+  snapshot:
+    # a snapshot of a green build of main; the only job which writes packages
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
+          # the version comes from the Git tags
           fetch-depth: 0
-      - uses: actions/setup-java@v6
-        id: next
-        with:
-          distribution: temurin
-          java-version: 28-ea
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
         with:
           distribution: temurin
           java-version: 17
-      - uses: gradle/actions/setup-gradle@v6
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
         with:
-          # also the JDKs of the toolchains, which the build downloads
+          # the build job has saved the cache
+          cache-read-only: true
           gradle-home-cache-includes: |
             caches
             notifications
             jdks
-      - name: Tests on JDK 28
-        run: >
-          ./gradlew test jarTest --build-cache -x :sugar-cubes-cloner-tools:test -PtestJdk=28
-          -Porg.gradle.java.installations.paths=${{ steps.next.outputs.path }}
+      - name: Publish snapshot
+        # <tag>-<commits since the tag>-SNAPSHOT to GitHub Packages and the Central snapshots; the jars come from the
+        # build cache of the build job
+        run: |
+          # a tagged commit is published by the release workflow
+          if git describe --tags --exact-match --match 'v[0-9]*' >/dev/null 2>&1; then
+            echo "Tagged commit, no snapshot"
+            exit 0
+          fi
+          tasks=(publishAllPublicationsToGitHubPackagesRepository)
+          # the Central snapshots need the token of the Central Portal
+          if [ -n "$ORG_GRADLE_PROJECT_centralPortalUsername" ]; then
+            tasks+=(publishAggregationToCentralSnapshots)
+          fi
+          ./gradlew "${tasks[@]}" --build-cache
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_GRADLE_PROJECT_centralPortalUsername: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
+          ORG_GRADLE_PROJECT_centralPortalPassword: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
