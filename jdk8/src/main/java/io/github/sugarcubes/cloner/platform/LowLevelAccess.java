@@ -88,4 +88,12 @@ public interface LowLevelAccess {
      */
     boolean checksFinalFieldMutation();
 
+    /**
+     * Tells whether the stack trace of a throwable which nobody has asked for is kept in a field hidden from
+     * reflection (JDK 8): a copy by fields would have an empty stack trace, unless it is built first.
+     *
+     * @return {@code true} on JDK 8
+     */
+    boolean hidesStackTraces();
+
 }

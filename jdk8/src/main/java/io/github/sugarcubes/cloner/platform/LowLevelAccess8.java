@@ -81,6 +81,12 @@ class LowLevelAccess8 implements LowLevelAccess {
         return CHECKS_FINAL_FIELD_MUTATION;
     }
 
+    @Override
+    public boolean hidesStackTraces() {
+        // Throwable.backtrace is filtered from reflection
+        return true;
+    }
+
     /**
      * Returns the feature version of the running JDK: the specification version is {@code 1.8} on JDK 8, the feature
      * version on JDK 9+.

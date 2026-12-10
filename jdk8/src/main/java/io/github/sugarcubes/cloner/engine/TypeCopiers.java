@@ -29,6 +29,7 @@ import io.github.sugarcubes.cloner.NoopCopier;
 import io.github.sugarcubes.cloner.NullCopier;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.Toolset;
+import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.TypeCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
@@ -100,7 +101,22 @@ final class TypeCopiers {
             return models.hidden(type, shallow);
         }
         ObjectCopier<?> jdkCopier = jdkCopier(type);
-        return jdkCopier != null ? jdkCopier : models.find(type, shallow);
+        return jdkCopier != null ? jdkCopier : withJdkState(type, models.find(type, shallow));
+    }
+
+    /**
+     * Copiers of the JDK types whose state is not all in their fields: the clone of a throwable whose stack trace may
+     * be hidden from reflection gets it explicitly.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static ObjectCopier<?> withJdkState(Class<?> type, ObjectCopier<?> copier) {
+        if (!(copier instanceof TwoPhaseObjectCopier)) {
+            return copier;
+        }
+        if (Throwable.class.isAssignableFrom(type) && JdkPlatform.current().lowLevelAccess().hidesStackTraces()) {
+            return new StackTraceCopier<>((TwoPhaseObjectCopier) copier);
+        }
+        return copier;
     }
 
     /**

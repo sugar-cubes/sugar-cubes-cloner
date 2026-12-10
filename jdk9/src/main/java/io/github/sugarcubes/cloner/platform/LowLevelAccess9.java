@@ -99,4 +99,9 @@ class LowLevelAccess9 extends LowLevelAccess8 {
         return new JdkInternalMiscUnsafeBridge9();
     }
 
+    @Override
+    public boolean hidesStackTraces() {
+        return false;
+    }
+
 }

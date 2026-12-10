@@ -122,4 +122,17 @@ class Jdk8CloningTest {
         Assertions.assertSame(original.trim, clone.trim);
     }
 
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void throwableKeepsItsStackTrace(CloningMode mode) {
+        // the stack trace is not asked for: on JDK 8 it is only in the hidden field backtrace
+        IllegalStateException original = new IllegalStateException("original");
+
+        IllegalStateException clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertArrayEquals(original.getStackTrace(), clone.getStackTrace());
+        Assertions.assertTrue(clone.getStackTrace().length > 0);
+    }
+
 }
