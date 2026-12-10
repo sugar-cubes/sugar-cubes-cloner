@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.util.function.Function;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -47,6 +48,13 @@ final class IdentitySlotMap implements SlotMap {
      * Longest table created for an expected number of slots: a map grows further if needed.
      */
     private static final int MAX_EXPECTED_LENGTH = 1024 * 1024;
+
+    /**
+     * Longest table: the largest power of two which is a length of an array. The check of the load factor overflows at
+     * this length and asks to grow at every insertion, so a map holds at most about 358 million slots, the load of the
+     * table of half this length.
+     */
+    static final int MAX_LENGTH = Integer.highestOneBit(Integer.MAX_VALUE);
 
     /**
      * Shared tables of an empty map, never written: the first insertion always resizes them.
@@ -161,12 +169,27 @@ final class IdentitySlotMap implements SlotMap {
     }
 
     /**
-     * Doubles the tables; the originals are distinct, so they are placed by their hash codes alone.
+     * Grows the tables; the originals are distinct, so they are placed by their hash codes alone.
      */
     private void resize() {
         int[] oldHashes = hashes;
-        resize(oldHashes == EMPTY_HASHES ? initialLength
-            : oldHashes.length * (oldHashes.length < FAST_GROWTH_LIMIT ? FAST_GROWTH : 2));
+        resize(oldHashes == EMPTY_HASHES ? initialLength : grownLength(oldHashes.length, size));
+    }
+
+    /**
+     * Returns the length of a table which replaces a full one: four or two times longer.
+     *
+     * @param length length of the full table
+     * @param size number of slots in it
+     * @return new length
+     * @throws ClonerException if the table cannot grow
+     */
+    static int grownLength(int length, int size) {
+        if (length >= MAX_LENGTH) {
+            throw new ClonerException(String.format("Cannot clone a graph of more than %d objects: the table of "
+                + "copied objects cannot grow beyond %d cells.", size, MAX_LENGTH));
+        }
+        return length * (length < FAST_GROWTH_LIMIT ? FAST_GROWTH : 2);
     }
 
     private void resize(int length) {

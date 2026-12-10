@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.sugarcubes.cloner.ClonerException;
+
 class SlotMapTest {
 
     static SlotMap newMap(String type) {
@@ -201,6 +203,16 @@ class SlotMapTest {
         finally {
             executor.shutdown();
         }
+    }
+
+    @Test
+    void identityMapGrowsUpToTheLongestArray() {
+        Assertions.assertEquals(IdentitySlotMap.MAX_LENGTH,
+            IdentitySlotMap.grownLength(IdentitySlotMap.MAX_LENGTH / 2, 1));
+        // a table of 2^30 cells is full at about 358 million slots: no longer array, a clear failure
+        ClonerException exception = Assertions.assertThrows(ClonerException.class,
+            () -> IdentitySlotMap.grownLength(IdentitySlotMap.MAX_LENGTH, 357_913_942));
+        Assertions.assertTrue(exception.getMessage().contains("357913942"), exception.getMessage());
     }
 
 }
