@@ -12,7 +12,9 @@ The cloner knows how to treat the types of the JDK; your [configuration](configu
 The clone references the same instances: strings, boxed primitives, `BigInteger`, `BigDecimal`, `java.time` values,
 `UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, AWT fonts (`Font`), the
 empty collections of `Collections`, enums and `Class` objects. A font used for text refers to the font of the platform,
-which keeps its glyphs by soft references: a copy would fail.
+which keeps its glyphs by soft references: a copy would fail. The color spaces, color profiles and color models of
+AWT (`ColorSpace`, `ICC_Profile`, `ColorModel`) are shared too: a profile owns native memory, and the JDK compares the
+color space of an image with its own sRGB instance.
 
 Constants which the JDK compares by identity are shared as well, a copy would not equal them: `TextAttribute`,
 `Format.Field`, `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key` and its values, `StyleConstants`,

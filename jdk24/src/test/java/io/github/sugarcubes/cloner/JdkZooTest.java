@@ -943,9 +943,8 @@ class JdkZooTest {
             new FontRenderContext(null, true, true)));
         zoo.uncopyable("Toolkit", Toolkit::getDefaultToolkit);
         zoo.shared("Cursor", () -> Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-        zoo.copied("ColorSpace sRGB", () -> ColorSpace.getInstance(ColorSpace.CS_sRGB));
-        zoo.copied("ICC_Profile", () -> ICC_Profile.getInstance(ColorSpace.CS_sRGB),
-            (c, o) -> Assertions.assertArrayEquals(o.getData(), c.getData()));
+        zoo.shared("ColorSpace sRGB", () -> ColorSpace.getInstance(ColorSpace.CS_sRGB));
+        zoo.shared("ICC_Profile", () -> ICC_Profile.getInstance(ColorSpace.CS_sRGB));
         zoo.copied("ConvolveOp", () -> new ConvolveOp(new Kernel(1, 1, new float[] {1f})));
         zoo.shared("DataFlavor", () -> DataFlavor.stringFlavor);
         zoo.copied("StringSelection", () -> new StringSelection("text"),
