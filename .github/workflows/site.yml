@@ -53,13 +53,16 @@ jobs:
         # a snapshot version: the site of the development version
         run: ./gradlew :docs:site
       - name: Site of the release
-        # the last published release, not a draft and not a pre-release, built by the build of its tag
+        # the last published release, not a draft and not a pre-release, built by the build of its tag. A page added
+        # after the release is published in the root too, as the page of the development version it is, with its
+        # banner: the README of main and other sites link to the root
         run: |
           tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           git worktree add "$RUNNER_TEMP/release" "$tag"
           (cd "$RUNNER_TEMP/release" && ./gradlew :docs:site)
           mkdir "$RUNNER_TEMP/pages"
           cp -R "$RUNNER_TEMP/release/docs/build/site/." "$RUNNER_TEMP/pages/"
+          rsync -a --ignore-existing docs/build/site/ "$RUNNER_TEMP/pages/"
           cp -R docs/build/site "$RUNNER_TEMP/pages/dev"
         env:
           GH_TOKEN: ${{ github.token }}
