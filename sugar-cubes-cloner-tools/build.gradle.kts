@@ -43,7 +43,7 @@ dependencies {
     compileOnly(libs.maven.plugin.api)
     // javac API (com.sun.source) of JDK 8
     compileOnly(files(jdk8.map { it.metadata.installationPath.file("lib/tools.jar") }))
-    // API of Gradle 8, compiled for Java 8 unlike the API of Gradle 9; the plugin works in Gradle 8 and 9
+    // API of Gradle 4.9, the oldest supported version, compiled for Java 8 unlike the API of Gradle 9
     compileOnly(libs.gradle.api)
 
     // the multi-release jar: the classes variant of the aggregating project is empty

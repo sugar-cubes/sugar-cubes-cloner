@@ -45,7 +45,8 @@ configuration share their copiers: the default cloner and `Cloners.clone(object)
 ## Errors
 
 Everything that goes wrong while cloning is a `ClonerException`, an unchecked exception; checked exceptions of
-custom copiers are wrapped into it.
+custom copiers are wrapped into it. In the recursive mode a graph deeper than the thread stack ends in
+`StackOverflowError` instead (see [Modes](modes.md)).
 
 `UncopyableObjectException`, a subclass of it, means that the graph contains an object which cannot be copied
 meaningfully: a thread, a reference, an open file, a socket, a process, an executor. Decide what the clone gets:

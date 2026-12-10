@@ -51,8 +51,8 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
   `-Asugarcubes.cloner.enhance=false` (only check). Without options it reads the masks from the class output, where
   Maven copies resources before compilation.
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
-  compiler. Maven 3.0 and newer, tested with Maven ${versions.maven.oldest}, ${versions.maven.latest} and
-  ${versions.maven.next}.
+  compiler; `-Dsugarcubes.cloner.skip=true` (or `<skip>true</skip>`) skips them. Maven 3.0 and newer, tested with
+  Maven ${versions.maven.oldest}, ${versions.maven.latest} and ${versions.maven.next}.
 * Gradle plugin `io.github.sugar-cubes.cloner`: enhances the classes of every source set after `compileJava`,
   `compileKotlin`, `compileScala` and `compileGroovy` and passes the masks to the processor if it is on the processor
   path. Gradle 4.9 and newer, tested with Gradle ${versions.gradle.api}, ${versions.gradle.kotlin1},

@@ -218,7 +218,12 @@ public class Matrix implements Copyable<Matrix> {
 
     @Override
     public Matrix copy(CopyContext context) {
-        return context.register(new Matrix(cells.clone()));
+        // clone() of a double[][] would share the rows
+        double[][] rows = new double[cells.length][];
+        for (int i = 0; i < rows.length; i++) {
+            rows[i] = cells[i].clone();
+        }
+        return context.register(new Matrix(rows));
     }
 
 }

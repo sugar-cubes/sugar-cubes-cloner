@@ -62,8 +62,9 @@ build: upgrade Gradle to 9.9.1
 ## Tests
 
 `./gradlew build` runs all tests. Gradle runs on JDK 17, see
-[gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties), the tests too; `-PtestJdk=21` runs them on another
-JDK, `-PtestJdkVendor=ibm` on OpenJ9.
+[gradle-daemon-jvm.properties](gradle/gradle-daemon-jvm.properties); the tests of a module run on the JDK of the module
+and on JDK 17, see [Java versions](docs/src/markdown/java-versions.md#tested-versions); `-PtestJdk=21` runs them on
+another JDK, `-PtestJdkVendor=ibm` on OpenJ9.
 
 The modules in `tests/` test the cloner and its build tools with the classes of other JVM languages, one module per
 version of a language (`kotlin-1.9`, `scala-3.3`, `groovy-6`, ...); the sources shared by the versions of a language
@@ -292,8 +293,8 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
 
 ### Releasing
 
-1. Set the release date in the section of the version in CHANGELOG.md and the version in README.md, check that
-   `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line with the changes; commit it to
-   `main`. The documentation takes the version from the tag.
+1. Set the release date in the section of the version in CHANGELOG.md and the version in README.md and
+   examples/README.md, check that `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line
+   with the changes; commit it to `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
 3. Check the deployment in the Central Portal and publish it.
