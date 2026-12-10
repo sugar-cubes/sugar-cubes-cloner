@@ -34,6 +34,10 @@ public final class SamplesAccess {
         return Samples.MASKS;
     }
 
+    public static List<String> skipped() {
+        return Samples.SKIPPED;
+    }
+
     public static void writeMasks(Path root) throws Exception {
         Samples.writeMasks(root);
     }

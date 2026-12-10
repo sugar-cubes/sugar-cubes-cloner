@@ -56,9 +56,10 @@ final class Samples {
     static final List<String> ENHANCED = Arrays.asList("Order", "Line", "DiscountLine", "Customer", "Node");
 
     /**
-     * Listed classes whose superclasses have no copy constructors.
+     * Listed classes which cannot get copy constructors: their superclasses have none, or their serial versions would
+     * change.
      */
-    static final List<String> SKIPPED = Arrays.asList("ExtendsNotListed", "ExtendsArrayList");
+    static final List<String> SKIPPED = Arrays.asList("ExtendsNotListed", "ExtendsArrayList", "InstanceSerialVersion");
 
     private Samples() {
     }

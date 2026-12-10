@@ -44,6 +44,8 @@ class ClassesDirectoryEnhancerTest {
         Assertions.assertEquals(Samples.SKIPPED.size(), warnings.size());
         Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("ExtendsArrayList")
             && w.contains("java.util.ArrayList")), warnings.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("InstanceSerialVersion")
+            && w.contains("serialVersionUID")), warnings.toString());
         Samples.assertEnhanced(dir);
     }
 

@@ -179,9 +179,7 @@ public final class CopyConstructorEnhancer {
             return new Result(Status.SKIPPED, bytes, "class file older than Java 5");
         }
         List<FieldSpec> fields = Collections.emptyList();
-        if (!info.is(AccessFlags.FINAL) && !info.declaresSerialVersionUid()
-            && !Boolean.FALSE.equals(hierarchy.isSerializable(name))) {
-            // the protected constructor would change the computed serial version
+        if (hierarchy.copyConstructorChangesSerialVersion(info)) {
             fields = Collections.singletonList(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL,
                 ClassInfo.SERIAL_VERSION_UID, "J", SerialVersionUid.compute(structure)));
         }

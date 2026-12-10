@@ -31,9 +31,48 @@ import io.github.sugarcubes.cloner.bytecode.ClassStructure;
 public final class ClassInfo {
 
     /**
+     * How a class gives the serial version of its instances.
+     */
+    public enum SerialVersion {
+
+        /**
+         * Computed from the class: it has no field {@code serialVersionUID}.
+         */
+        COMPUTED,
+
+        /**
+         * Declared by the field {@code static final long serialVersionUID}.
+         */
+        DECLARED,
+
+        /**
+         * Computed from the class, which has a field {@code serialVersionUID} ignored by serialization: not static,
+         * not final or not {@code long}. The enhancement cannot add the field with the computed value without a clash.
+         */
+        IGNORED_FIELD;
+
+        /**
+         * Returns the kind of the serial version of a class by the field {@code serialVersionUID}.
+         *
+         * @param declared whether the class has the field
+         * @param used whether serialization uses it: static, final and {@code long}
+         * @return kind of the serial version
+         */
+        public static SerialVersion of(boolean declared, boolean used) {
+            if (used) {
+                return DECLARED;
+            }
+            return declared ? IGNORED_FIELD : COMPUTED;
+        }
+
+    }
+
+    /**
      * Name of the field which overrides the computed serial version.
      */
-    static final String SERIAL_VERSION_UID = "serialVersionUID";
+    public static final String SERIAL_VERSION_UID = "serialVersionUID";
+
+    private static final int STATIC_FINAL = AccessFlags.STATIC | AccessFlags.FINAL;
 
     private final String name;
 
@@ -45,7 +84,7 @@ public final class ClassInfo {
 
     private final boolean copyConstructor;
 
-    private final boolean serialVersionUid;
+    private final SerialVersion serialVersion;
 
     private final LanguageInfo language;
 
@@ -57,11 +96,11 @@ public final class ClassInfo {
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
      * @param copyConstructor whether the class has a copy constructor
-     * @param serialVersionUid whether the class declares its serial version UID
+     * @param serialVersion how the class gives its serial version
      */
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
-        boolean serialVersionUid) {
-        this(name, access, superName, interfaces, copyConstructor, serialVersionUid, LanguageInfo.NONE);
+        SerialVersion serialVersion) {
+        this(name, access, superName, interfaces, copyConstructor, serialVersion, LanguageInfo.NONE);
     }
 
     /**
@@ -72,19 +111,19 @@ public final class ClassInfo {
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
      * @param copyConstructor whether the class has a copy constructor
-     * @param serialVersionUid whether the class declares its serial version UID
+     * @param serialVersion how the class gives its serial version
      * @param language what the class file tells about Kotlin and Scala
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
     public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
-        boolean serialVersionUid, LanguageInfo language) {
+        SerialVersion serialVersion, LanguageInfo language) {
         this.language = language;
         this.name = name;
         this.access = access;
         this.superName = superName;
         this.interfaces = Collections.unmodifiableList(interfaces);
         this.copyConstructor = copyConstructor;
-        this.serialVersionUid = serialVersionUid;
+        this.serialVersion = serialVersion;
     }
 
     /**
@@ -109,10 +148,16 @@ public final class ClassInfo {
         String descriptor = CopyConstructorNames.descriptor(name);
         boolean copyConstructor = structure.getMethods().stream()
             .anyMatch(method -> "<init>".equals(method.getName()) && descriptor.equals(method.getDescriptor()));
-        boolean serialVersionUid = structure.getFields().stream()
-            .anyMatch(field -> SERIAL_VERSION_UID.equals(field.getName()) && field.is(AccessFlags.STATIC));
+        boolean declared = false;
+        boolean used = false;
+        for (ClassStructure.Member field : structure.getFields()) {
+            if (SERIAL_VERSION_UID.equals(field.getName())) {
+                declared = true;
+                used |= (field.getAccess() & STATIC_FINAL) == STATIC_FINAL && "J".equals(field.getDescriptor());
+            }
+        }
         return new ClassInfo(name, structure.getAccess(), structure.getSuperName(), structure.getInterfaces(),
-            copyConstructor, serialVersionUid, LanguageInfo.of(structure));
+            copyConstructor, SerialVersion.of(declared, used), LanguageInfo.of(structure));
     }
 
     /**
@@ -161,12 +206,12 @@ public final class ClassInfo {
     }
 
     /**
-     * Tells whether the class declares {@code serialVersionUID}.
+     * Tells how the class gives its serial version.
      *
-     * @return {@code true} if it declares
+     * @return kind of the serial version
      */
-    public boolean declaresSerialVersionUid() {
-        return serialVersionUid;
+    public SerialVersion getSerialVersion() {
+        return serialVersion;
     }
 
     /**

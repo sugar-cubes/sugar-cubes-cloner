@@ -122,7 +122,7 @@ class CopyConstructorEnhancerTest {
         for (Class<?> type : SAMPLES) {
             ClassStructure structure = backend.read(classFile(type));
             if (type.isInterface() || type.isEnum() || !Serializable.class.isAssignableFrom(type)
-                || ClassInfo.of(structure).declaresSerialVersionUid()) {
+                || ClassInfo.of(structure).getSerialVersion() == ClassInfo.SerialVersion.DECLARED) {
                 // ObjectStreamClass gives 0 or the declared value for them
                 continue;
             }

@@ -21,8 +21,14 @@ com.acme.model.**
 ```
 
 `?` is any character but a dot, `*` any characters within a package, `**` any characters including subpackages,
-`!` excludes. Interfaces, enums and annotations are ignored. A class gets a copy constructor only if its superclass is
-`Object`, `Record` or a class with a copy constructor; other listed classes are reported.
+`!` excludes. Interfaces, enums and annotations are ignored. A listed class gets a copy constructor only if:
+
+- its superclass is `Object`, `Record` or a class with a copy constructor;
+- its field `serialVersionUID`, if any, is `static final long`, when the class is serializable and not final:
+  serialization ignores any other field of that name, and the copy constructor would change the computed serial
+  version (see [the copy constructor](#the-copy-constructor));
+
+Other listed classes are reported.
 
 Kotlin, Scala and Groovy classes get copy constructors from the Maven and Gradle plugins, see
 [Kotlin, Scala, Groovy](languages.md#build-tools). Classes which the

@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
+import io.github.sugarcubes.cloner.enhancement.ClassInfo.SerialVersion;
 
 /**
  * Classes as the build tools or the cloner agent see them: which classes get copy constructors in this enhancement (the
@@ -166,12 +167,29 @@ public abstract class ClassHierarchy {
             return Optional.of("not a class");
         }
         String superName = info.getSuperName();
-        if (superName == null || OBJECT.equals(superName) || RECORD.equals(superName)
-            || hasCopyConstructor(superName)) {
-            return Optional.empty();
+        if (superName != null && !OBJECT.equals(superName) && !RECORD.equals(superName)
+            && !hasCopyConstructor(superName)) {
+            return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
+                + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
         }
-        return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
-            + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
+        if (info.getSerialVersion() == SerialVersion.IGNORED_FIELD && copyConstructorChangesSerialVersion(info)) {
+            return Optional.of(String.format("serialization ignores the field %s, which is not static final long; "
+                + "fix it or exclude this class", ClassInfo.SERIAL_VERSION_UID));
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Tells whether the copy constructor changes the serial version of the class: it is protected in a class which is
+     * not final, and the serial version of a serializable class without {@code static final long serialVersionUID} is
+     * computed from its members. The enhancement keeps the serial version by the field with the computed value.
+     *
+     * @param info class
+     * @return {@code true} if the serial version changes
+     */
+    boolean copyConstructorChangesSerialVersion(ClassInfo info) {
+        return !info.is(AccessFlags.FINAL) && info.getSerialVersion() != SerialVersion.DECLARED
+            && !Boolean.FALSE.equals(isSerializable(info.getName()));
     }
 
     /**

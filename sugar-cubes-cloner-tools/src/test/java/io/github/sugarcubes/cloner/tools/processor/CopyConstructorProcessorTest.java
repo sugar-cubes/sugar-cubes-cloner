@@ -108,8 +108,10 @@ class CopyConstructorProcessorTest {
             .map(diagnostic -> diagnostic.getSource().getName() + ": " + diagnostic.getMessage(Locale.ROOT))
             .filter(message -> message.contains("[sugar-cubes-cloner]"))
             .collect(Collectors.toList());
-        Assertions.assertEquals(2, warnings.size(), warnings.toString());
+        Assertions.assertEquals(SamplesAccess.skipped().size(), warnings.size(), warnings.toString());
         Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("ExtendsNotListed.java")), warnings.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("InstanceSerialVersion.java")
+            && w.contains("serialVersionUID")), warnings.toString());
     }
 
     private static List<Diagnostic<? extends JavaFileObject>> compile(Path out, Processor processor,

@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -189,12 +190,17 @@ final class ElementsHierarchy extends ClassHierarchy {
                 interfaces.add(internalName((TypeElement) ((DeclaredType) mirror).asElement()));
             }
         }
-        boolean serialVersionUid = false;
+        boolean declared = false;
+        boolean used = false;
         for (Element field : ElementFilter.fieldsIn(type.getEnclosedElements())) {
-            serialVersionUid |= field.getSimpleName().contentEquals("serialVersionUID")
-                && field.getModifiers().contains(Modifier.STATIC);
+            if (field.getSimpleName().contentEquals(ClassInfo.SERIAL_VERSION_UID)) {
+                declared = true;
+                used = field.getModifiers().containsAll(EnumSet.of(Modifier.STATIC, Modifier.FINAL))
+                    && field.asType().getKind() == TypeKind.LONG;
+            }
         }
-        return new ClassInfo(name, access, superName, interfaces, copyConstructor, serialVersionUid);
+        return new ClassInfo(name, access, superName, interfaces, copyConstructor,
+            ClassInfo.SerialVersion.of(declared, used));
     }
 
 }
