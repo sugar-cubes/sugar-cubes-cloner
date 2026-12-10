@@ -16,18 +16,12 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.util.Map;
-import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
-import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -38,31 +32,15 @@ import io.github.sugarcubes.cloner.util.HotPath;
 public class ParallelCopyContext extends AbstractCopyContext {
 
     /**
-     * Executor service.
+     * Tasks submitted to the executor.
      */
-    private final ExecutorService executor;
-
-    /**
-     * Queue of the futures.
-     */
-    private final Queue<Future<?>> futures = new ConcurrentLinkedDeque<>();
-
-    /**
-     * Running flag. When set to {@code false} further tasks will not be executed.
-     */
-    private volatile boolean running = true;
+    private final ParallelTasks tasks;
 
     /**
      * Slot whose second phase the thread is running: a thread local of the context, it lives while the clone does.
      */
     @SuppressWarnings("ThreadLocalUsage")
     private final ThreadLocal<CloneSlot> owner = new ThreadLocal<>();
-
-    /**
-     * The first failure which is a cause, not a failure because of another one: the futures report failures in their
-     * order, a copy waiting for a failed object may come first.
-     */
-    private final AtomicReference<Throwable> firstFailure = new AtomicReference<>();
 
     /**
      * Types whose constants are registered as singletons. A type is added after the registration: until then every
@@ -77,9 +55,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private static final long CYCLE_CHECK_INTERVAL_MILLIS = 100;
 
     /**
-     * Slots which threads are waiting for, created on the first wait.
+     * Slots which threads are waiting for.
      */
-    private Map<Thread, CloneSlot> waits;
+    private final Map<Thread, CloneSlot> waits = new ConcurrentHashMap<>();
 
     /**
      * Creates an instance.
@@ -90,14 +68,12 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
-        this.executor = executor;
+        this.tasks = new ParallelTasks(executor);
     }
 
     @Override
     void failure(Throwable e) {
-        if (!(e instanceof DependencyFailedException)) {
-            firstFailure.compareAndSet(null, e);
-        }
+        tasks.failure(e);
     }
 
     @HotPath
@@ -146,40 +122,12 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
-        if (running) {
-            futures.offer(executor.submit(task));
-        }
+        tasks.submit(task);
     }
 
     @Override
-    // the failure of a copier is thrown as it is, not wrapped into ExecutionException
-    @SuppressWarnings("PMD.PreserveStackTrace")
     public void complete() throws Throwable {
-        Queue<Future<?>> futures = this.futures;
-        for (Future<?> future; (future = futures.poll()) != null; ) {
-            try {
-                future.get();
-            }
-            catch (InterruptedException e) {
-                // the clone is incomplete: fail instead of returning it
-                cancel();
-                Thread.currentThread().interrupt();
-                throw new ClonerException("Interrupted while waiting for the copying threads.", e);
-            }
-            catch (ExecutionException e) {
-                cancel();
-                Throwable cause = firstFailure.get();
-                throw cause != null ? cause : e.getCause();
-            }
-        }
-    }
-
-    private void cancel() {
-        running = false;
-        Queue<Future<?>> futures = this.futures;
-        for (Future<?> future; (future = futures.poll()) != null; ) {
-            future.cancel(false);
-        }
+        tasks.awaitAll();
     }
 
     /**
@@ -189,7 +137,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws Exception {
         Thread current = Thread.currentThread();
-        Map<Thread, CloneSlot> waits = waits();
+        Map<Thread, CloneSlot> waits = this.waits;
         waits.put(current, slot);
         try {
             while (!ready.test(slot)) {
@@ -215,13 +163,6 @@ public class ParallelCopyContext extends AbstractCopyContext {
         finally {
             waits.remove(current);
         }
-    }
-
-    private synchronized Map<Thread, CloneSlot> waits() {
-        if (waits == null) {
-            waits = new ConcurrentHashMap<>();
-        }
-        return waits;
     }
 
 }
