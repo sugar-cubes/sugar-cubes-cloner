@@ -16,9 +16,9 @@
 package io.github.sugarcubes.cloner.bytecode;
 
 /**
- * Emitter which counts an upper bound of the length of the code: every instruction in its longest form, as the
- * backends may write it (a load of a local variable as {@code wide}, a constant as {@code ldc_w}, a conditional jump
- * beyond 32 KB as an inverted jump over {@code goto_w}).
+ * Emitter which counts an upper bound of the length of the code: every instruction in the longest form a backend may
+ * write it in (a constant of the pool as {@code ldc_w}, a conditional jump beyond 32 KB as an inverted jump over
+ * {@code goto_w}); the instructions of local variables have the length of their slots.
  *
  * @author Maxim Butov
  */
@@ -32,9 +32,21 @@ final class CodeLengthBound implements CodeEmitter {
     private static final int INDEXED = 3;
 
     /**
+     * The opcode and an 8-bit index of a local variable.
+     */
+    private static final int LOCAL = 2;
+
+    /**
      * {@code wide}, the opcode and a 16-bit index of a local variable.
      */
     private static final int WIDE_LOCAL = 4;
+
+    /**
+     * Local variables with instructions of their own, e.g. {@code aload_0}.
+     */
+    private static final int SHORT_FORM_SLOTS = 4;
+
+    private static final int BYTE_SLOTS = 256;
 
     /**
      * Inverted conditional jump (3 bytes) over {@code goto_w} (5 bytes).
@@ -61,14 +73,21 @@ final class CodeLengthBound implements CodeEmitter {
         return length;
     }
 
+    private static int local(int slot) {
+        if (slot < SHORT_FORM_SLOTS) {
+            return OPCODE;
+        }
+        return slot < BYTE_SLOTS ? LOCAL : WIDE_LOCAL;
+    }
+
     @Override
     public void loadReference(int slot) {
-        length += WIDE_LOCAL;
+        length += local(slot);
     }
 
     @Override
     public void loadInt(int slot) {
-        length += WIDE_LOCAL;
+        length += local(slot);
     }
 
     @Override
@@ -133,7 +152,7 @@ final class CodeLengthBound implements CodeEmitter {
 
     @Override
     public void storeReference(int slot) {
-        length += WIDE_LOCAL;
+        length += local(slot);
     }
 
     @Override

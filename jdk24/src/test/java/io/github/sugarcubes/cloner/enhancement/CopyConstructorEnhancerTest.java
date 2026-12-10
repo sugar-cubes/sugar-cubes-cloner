@@ -165,12 +165,18 @@ class CopyConstructorEnhancerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("engines")
     void classesOfThousandsOfFieldsAreSkipped(String name, BytecodeBackend backend) {
-        Assertions.assertEquals(CopyConstructorEnhancer.Status.ENHANCED, enhanceWide(backend, 1000).getStatus());
-
-        CopyConstructorEnhancer.Result result = enhanceWide(backend, 4000);
+        // every class which the bound of the code length accepts is written by the engine, up to the first refused
+        int fieldCount = 1000;
+        CopyConstructorEnhancer.Result result = enhanceWide(backend, fieldCount);
+        while (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
+            fieldCount += 100;
+            result = enhanceWide(backend, fieldCount);
+        }
 
         Assertions.assertEquals(CopyConstructorEnhancer.Status.SKIPPED, result.getStatus());
         Assertions.assertTrue(result.getProblem().startsWith("too many fields"), result.getProblem());
+        // the bound is not far below the limit of the class file: about 2500 reference fields fit a method
+        Assertions.assertTrue(fieldCount > 1500, String.valueOf(fieldCount));
     }
 
     /**
