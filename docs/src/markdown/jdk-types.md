@@ -92,7 +92,8 @@ are copied, when the hash codes of the copied elements are known. A rebuilt coll
 of the original, so its views copied with it keep working and its copied iterators do not throw
 `ConcurrentModificationException`. A copied iterator is not guaranteed to continue where the original one stands,
 though: an iterator of a hash map keeps its index in a table whose order differs in the clone, and skips or repeats
-elements. Other collections, e.g. `TreeMap`, are copied by their fields.
+elements. Other collections, e.g. `TreeMap`, are copied by their fields. The clone of an `ArrayBlockingQueue` does not
+get the list of the iterators of the original, as a queue which has never had iterators.
 
 ## Records
 

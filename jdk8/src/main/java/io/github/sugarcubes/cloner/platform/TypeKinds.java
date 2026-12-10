@@ -59,6 +59,16 @@ public interface TypeKinds {
     boolean isUncopyable(Class<?> type);
 
     /**
+     * Tells whether instances of the type are bookkeeping of their owner about objects which are not copied with it
+     * (the weak list of the iterators of an {@code ArrayBlockingQueue}): the clone of the owner gets {@code null}, as
+     * an owner which has never had them.
+     *
+     * @param type type
+     * @return {@code true} for discarded types
+     */
+    boolean isDiscarded(Class<?> type);
+
+    /**
      * Tells whether the class is hidden (a hidden class on JDK 15+ or a lambda class): it cannot be found by name, its
      * instances cannot be allocated by name and their final fields are not writable.
      *

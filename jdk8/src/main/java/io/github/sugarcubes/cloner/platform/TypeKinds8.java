@@ -39,6 +39,7 @@ class TypeKinds8 implements TypeKinds {
         CLONEABLE,
         RUNTIME,
         UNCOPYABLE,
+        DISCARDED,
         OTHER,
     }
 
@@ -147,6 +148,14 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
+     * Bookkeeping of a container about its iterators, given by name (private classes): the iterators of the original
+     * are not copied with the container, and a list of weak references to them could not be copied.
+     */
+    private static final Set<String> DISCARDED_TYPE_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "java.util.concurrent.ArrayBlockingQueue$Itrs"
+    )));
+
+    /**
      * Objects of the running JVM with all their subtypes, given by name: they appeared in later JDKs or in modules the
      * cloner does not require. Arenas and scopes of memory segments own native memory: a copy would free it again
      * (double free) and a segment of a copied scope would outlive the memory; with the scope shared, a copied native
@@ -224,6 +233,9 @@ class TypeKinds8 implements TypeKinds {
         if (isListedUncopyable(type)) {
             return Kind.UNCOPYABLE;
         }
+        if (DISCARDED_TYPE_NAMES.contains(type.getName())) {
+            return Kind.DISCARDED;
+        }
         return Kind.OTHER;
     }
 
@@ -299,6 +311,11 @@ class TypeKinds8 implements TypeKinds {
     @Override
     public boolean isUncopyable(Class<?> type) {
         return kinds.get(type) == Kind.UNCOPYABLE;
+    }
+
+    @Override
+    public boolean isDiscarded(Class<?> type) {
+        return kinds.get(type) == Kind.DISCARDED;
     }
 
     @Override

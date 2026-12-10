@@ -170,19 +170,16 @@ final class TypeCopiers {
 
     /**
      * Default copiers of JDK types except hidden classes: immutable objects and objects of the running JVM are
-     * shared, uncopyable types fail, some types are cloned with their {@code clone()} method.
+     * shared, uncopyable types fail, discarded types become {@code null}, some types are cloned with their
+     * {@code clone()} method.
      *
      * @return copier or {@code null} if the type is copied by its model
      */
     private ObjectCopier<?> jdkCopier(Class<?> type) {
         TypeKinds kinds = JdkPlatform.current().typeKinds();
-        if (kinds.isUncopyable(type)) {
-            // neither shared nor copied unless the type policy or a copier says so, even in shallow mode
-            throw new UncopyableObjectException(type);
-        }
-        Optional<String> uncopyable = LanguageTypes.uncopyable(type);
-        if (uncopyable.isPresent()) {
-            throw new UncopyableObjectException(type, uncopyable.get(), null);
+        checkCopyable(type, kinds);
+        if (kinds.isDiscarded(type)) {
+            return ObjectCopier.NULL;
         }
         if (shallows.contains(type)) {
             return null;
@@ -191,6 +188,20 @@ final class TypeCopiers {
             return ObjectCopier.NOOP;
         }
         return kinds.isCloneable(type) ? ObjectCopier.CLONEABLE : null;
+    }
+
+    /**
+     * Fails for the live objects of the JVM and of the languages: neither shared nor copied unless the type policy or a
+     * copier says so, even in shallow mode.
+     */
+    private static void checkCopyable(Class<?> type, TypeKinds kinds) {
+        if (kinds.isUncopyable(type)) {
+            throw new UncopyableObjectException(type);
+        }
+        Optional<String> uncopyable = LanguageTypes.uncopyable(type);
+        if (uncopyable.isPresent()) {
+            throw new UncopyableObjectException(type, uncopyable.get(), null);
+        }
     }
 
     /**

@@ -31,6 +31,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
+import java.util.concurrent.ArrayBlockingQueue;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -119,6 +120,26 @@ class JdkDefaultsTest {
         // other unmodifiable wrappers are copied
         Assertions.assertNotSame(original.get(4), clone.get(4));
         Assertions.assertEquals(original.get(4), clone.get(4));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void queueWithAnUnfinishedIteratorIsCloned(CloningMode mode) {
+        ArrayBlockingQueue<Integer> original = new ArrayBlockingQueue<>(8, false, Arrays.asList(1, 2, 3));
+        // the queue keeps a weak list of its iterators until they are finished or collected
+        for (Integer element : original) {
+            if (element == 2) {
+                break;
+            }
+        }
+
+        ArrayBlockingQueue<Integer> clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(Arrays.asList(1, 2, 3), new ArrayList<>(clone));
+        Assertions.assertEquals(1, clone.poll());
+        clone.add(4);
+        Assertions.assertEquals(Arrays.asList(2, 3, 4), new ArrayList<>(clone));
+        Assertions.assertEquals(Arrays.asList(1, 2, 3), new ArrayList<>(original));
     }
 
 }
