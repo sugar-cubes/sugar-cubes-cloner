@@ -15,10 +15,6 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
-import java.util.ArrayDeque;
-import java.util.Collections;
-import java.util.Deque;
-import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
@@ -191,7 +187,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      * busy threads, holes and waiting threads) has found a reference cycle which cannot be copied.
      */
     @Override
-    boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws InterruptedException {
+    boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws Exception {
         Thread current = Thread.currentThread();
         Map<Thread, CloneSlot> waits = waits();
         waits.put(current, slot);
@@ -203,8 +199,14 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 if (slot.isClaimable()) {
                     return true;
                 }
-                if (dependsOn(slot, current, waits)) {
+                if (SlotDependencies.dependsOn(slot, current, waits)) {
                     return false;
+                }
+                CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
+                if (unstarted != null) {
+                    // its creation is a task queued behind this thread, e.g. in an executor of one thread
+                    copy(unstarted.original);
+                    continue;
                 }
                 slot.awaitChange(ready, CYCLE_CHECK_INTERVAL_MILLIS);
             }
@@ -220,36 +222,6 @@ public class ParallelCopyContext extends AbstractCopyContext {
             waits = new ConcurrentHashMap<>();
         }
         return waits;
-    }
-
-    /**
-     * Tells whether the slot waits, directly or transitively, for the given thread: through the thread busy with a
-     * slot, the holes of a slot and the slot a thread waits for.
-     */
-    private static boolean dependsOn(CloneSlot start, Thread thread, Map<Thread, CloneSlot> waits) {
-        Set<CloneSlot> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        Deque<CloneSlot> pending = new ArrayDeque<>();
-        pending.push(start);
-        while (!pending.isEmpty()) {
-            CloneSlot slot = pending.pop();
-            if (!visited.add(slot)) {
-                continue;
-            }
-            Thread busy = slot.getBusyThread();
-            if (busy == thread) {
-                return true;
-            }
-            if (busy != null) {
-                CloneSlot awaited = waits.get(busy);
-                if (awaited != null) {
-                    pending.push(awaited);
-                }
-            }
-            for (CloneSlot blocker : slot.getBlockers()) {
-                pending.push(blocker);
-            }
-        }
-        return false;
     }
 
 }

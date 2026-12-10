@@ -80,6 +80,11 @@ final class ConcurrentCloneSlot extends CloneSlot {
     }
 
     @Override
+    synchronized boolean isUnstarted() {
+        return super.isUnstarted();
+    }
+
+    @Override
     synchronized Thread getBusyThread() {
         return busyThread;
     }

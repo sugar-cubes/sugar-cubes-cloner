@@ -193,6 +193,15 @@ abstract class CloneSlot {
         return is(CLAIMABLE);
     }
 
+    /**
+     * Tells whether nobody has started to copy the object: its creation may be a task which has not run yet.
+     *
+     * @return {@code true} if the slot is new
+     */
+    boolean isUnstarted() {
+        return clone == null && state == 0;
+    }
+
     boolean isBusy() {
         return is(BUSY);
     }

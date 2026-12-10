@@ -554,9 +554,9 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param original original object of the slot
      * @param ready readiness of the slot
      * @return {@code false} if waiting would never end because of a reference cycle
-     * @throws InterruptedException if the waiting thread is interrupted
+     * @throws Exception if the waiting thread is interrupted, or copying an object it waits for fails
      */
-    abstract boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws InterruptedException;
+    abstract boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws Exception;
 
     /**
      * Exception for an original whose copying has failed in another place.
