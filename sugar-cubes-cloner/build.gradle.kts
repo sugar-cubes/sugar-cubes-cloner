@@ -10,15 +10,6 @@ apiCompatibility {
     packages.addAll("io.github.sugarcubes.cloner", "io.github.sugarcubes.cloner.spi")
 }
 
-val clonerModules = listOf(
-    project(":jdk8"),
-    project(":jdk9"),
-    project(":jdk9-module"),
-    project(":jdk15"),
-    project(":jdk16"),
-    project(":jdk24"),
-)
-
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(8))
@@ -27,60 +18,49 @@ java {
     withSourcesJar()
 }
 
-val jarTasks = listOf(
-    tasks.named<Jar>("jar"),
-    tasks.named<Jar>("sourcesJar"),
+// the layers of the multi-release jar: the base of Java 8 and the versions, as in META-INF/versions/<version>
+val layers = mapOf(
+    0 to listOf(project(":jdk8")),
+    9 to listOf(project(":jdk9"), project(":jdk9-module")),
+    15 to listOf(project(":jdk15")),
+    16 to listOf(project(":jdk16")),
+    24 to listOf(project(":jdk24")),
 )
 
-jarTasks.forEach {
-    it.configure {
+val clonerModules = layers.values.flatten()
 
-        manifest.attributes(
-            mapOf(
-                "Implementation-Title" to project.name,
-                "Implementation-Version" to project.version,
-                "Implementation-Build" to project.extra["gitHash"],
-                "Multi-Release" to true,
-                "Automatic-Module-Name" to "io.github.sugarcubes.cloner",
-                "Created-By" to
-                        System.getProperty("java.version") + " " + System.getProperty("java.specification.vendor"),
-            )
-        )
-
-        clonerModules.forEach {
-            manifest {
-                attributes(it.tasks.jar.get().manifest.attributes)
-            }
-        }
-
-    }
+/**
+ * Puts the files of the layer into the directory of its version.
+ */
+fun CopySpec.layer(version: Int, files: CopySpec.() -> Unit) {
+    if (version == 0) files() else into("META-INF/versions/$version", files)
 }
 
 tasks.named<Jar>("jar") {
 
-    from(project(":jdk8").sourceSets.main.get().output)
+    manifest.attributes(
+        mapOf(
+            "Multi-Release" to true,
+            "Automatic-Module-Name" to "io.github.sugarcubes.cloner",
+        )
+    )
 
-    into("META-INF/versions/9") {
-        from(project(":jdk9-module").sourceSets.main.get().output) {
-            include("module-info.class")
+    layers.forEach { (version, modules) ->
+        layer(version) {
+            modules.forEach { module ->
+                from(module.sourceSets.main.get().output) {
+                    // the module descriptor only, the rest of jdk9-module is a copy of the base for its compilation
+                    if (module.name == "jdk9-module") {
+                        include("module-info.class")
+                    }
+                }
+            }
         }
-        from(project(":jdk9").sourceSets.main.get().output)
-    }
-
-    into("META-INF/versions/15") {
-        from(project(":jdk15").sourceSets.main.get().output)
-    }
-
-    into("META-INF/versions/16") {
-        from(project(":jdk16").sourceSets.main.get().output)
-    }
-
-    into("META-INF/versions/24") {
-        from(project(":jdk24").sourceSets.main.get().output)
     }
 
     clonerModules.forEach {
         dependsOn(it.tasks.named<Jar>("jar"))
+        // the agent: Premain-Class, Agent-Class
         manifest {
             attributes(it.tasks.jar.get().manifest.attributes)
         }
@@ -123,12 +103,19 @@ tasks.withType<Javadoc> {
     include("io/github/sugarcubes/cloner/spi/*.java")
 }
 
+// the sources in the layout of the classes: the base in the root, the versions in META-INF/versions/<version>
 tasks.named<Jar>("sourcesJar") {
-    clonerModules.forEach {
-        from(it.sourceSets.main.get().allSource)
+    layers.forEach { (version, modules) ->
+        layer(version) {
+            modules.forEach { module ->
+                from(module.sourceSets.main.get().allSource) {
+                    if (module.name == "jdk9-module") {
+                        include("module-info.java")
+                    }
+                }
+            }
+        }
     }
-
-    duplicatesStrategy = DuplicatesStrategy.INCLUDE
 
     // exclude placeholder
     exclude("**/$$$.*")

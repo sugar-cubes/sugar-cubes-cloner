@@ -9,6 +9,22 @@ plugins {
     id("com.gradleup.nmcp")
 }
 
+// the jars of a module: the classes, the sources and the Javadoc
+tasks.withType<Jar>().configureEach {
+    manifest.attributes(
+        mapOf(
+            "Implementation-Title" to project.name,
+            "Implementation-Version" to project.version,
+            "Implementation-Build" to project.extra["gitHash"],
+            // not the JDK of the Gradle daemon: the classes come from the toolchains
+            "Created-By" to "Gradle ${gradle.gradleVersion}",
+        )
+    )
+    metaInf {
+        from(rootProject.layout.projectDirectory.file("LICENSE.txt"))
+    }
+}
+
 publishing {
     repositories {
         maven {

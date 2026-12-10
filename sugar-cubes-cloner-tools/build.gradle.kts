@@ -154,17 +154,14 @@ tasks.named("check") {
 }
 
 tasks.named<Jar>("jar") {
-    manifest.attributes(
-        mapOf(
-            "Implementation-Title" to project.name,
-            "Implementation-Version" to project.version,
-            "Implementation-Build" to project.extra["gitHash"],
-            "Automatic-Module-Name" to "io.github.sugarcubes.cloner.tools",
-        )
-    )
+    manifest.attributes(mapOf("Automatic-Module-Name" to "io.github.sugarcubes.cloner.tools"))
 }
 
 tasks.withType<Javadoc> {
+    // disabled by java-conventions
+    enabled = true
+    // the javadoc of JDK 8 does not resolve {@value} of the classes of other packages
+    javadocTool.set(javaToolchains.javadocToolFor { languageVersion.set(jdk17) })
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
 }
 
