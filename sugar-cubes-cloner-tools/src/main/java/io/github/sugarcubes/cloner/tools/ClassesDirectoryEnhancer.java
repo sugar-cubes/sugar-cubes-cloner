@@ -134,6 +134,7 @@ public final class ClassesDirectoryEnhancer {
      * @param warnings receiver of problems of skipped classes
      * @return report
      * @throws IOException if a file cannot be read or written
+     * @throws BuildToolsException if the cloner on the classpath is older than the build tools
      */
     public static Report enhance(Path classes, Collection<File> classpath, List<String> masks, Consumer<String> warnings)
         throws IOException {
@@ -153,6 +154,7 @@ public final class ClassesDirectoryEnhancer {
         }
         try (URLClassLoader loader = new URLClassLoader(urls(classpath), null);
             BuildBytecode bytecode = BuildBytecode.forClasspath(classpath)) {
+            ClonerContract.check(bytecode.getClonerProblem());
             BytecodeBackend backend = bytecode.getBackend();
             ClassHierarchy hierarchy = new FilesHierarchy(ClassMasks.of(masks), local, loader, backend);
             String unsupported = null;

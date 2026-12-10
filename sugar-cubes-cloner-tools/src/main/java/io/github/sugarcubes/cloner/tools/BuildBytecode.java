@@ -28,6 +28,7 @@ import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.zip.ZipFile;
 
 import io.github.sugarcubes.cloner.tools.bytecode.AsmBytecodeBackend;
@@ -67,9 +68,16 @@ public final class BuildBytecode implements Closeable {
 
     private final URLClassLoader loader;
 
-    private BuildBytecode(BytecodeBackend backend, URLClassLoader loader) {
+    /**
+     * Why classes enhanced by these tools would not work with the cloner of the compilation, {@code null} if they
+     * work or no cloner is found.
+     */
+    private final String clonerProblem;
+
+    private BuildBytecode(BytecodeBackend backend, URLClassLoader loader, String clonerProblem) {
         this.backend = backend;
         this.loader = loader;
+        this.clonerProblem = clonerProblem;
     }
 
     /**
@@ -79,16 +87,14 @@ public final class BuildBytecode implements Closeable {
      * @return engine, to close when the build is done with it
      */
     public static BuildBytecode forClasspath(Collection<File> classpath) {
-        if (featureVersion() >= CLASS_FILE_API) {
-            for (File file : classpath) {
-                if (holdsCloner(file)) {
-                    try {
-                        return forCloner(file.toURI().toURL());
-                    }
-                    catch (MalformedURLException e) {
-                        // not a file of the classpath
-                        return asm();
-                    }
+        for (File file : classpath) {
+            if (holdsCloner(file)) {
+                try {
+                    return forCloner(file.toURI().toURL());
+                }
+                catch (MalformedURLException e) {
+                    // not a file of the classpath
+                    return asm();
                 }
             }
         }
@@ -102,8 +108,12 @@ public final class BuildBytecode implements Closeable {
      * @return engine, to close when the build is done with it
      */
     public static BuildBytecode forCloner(URL cloner) {
-        if (cloner == null || featureVersion() < CLASS_FILE_API) {
+        if (cloner == null) {
             return asm();
+        }
+        String problem = ClonerContract.problem(cloner, ASM).orElse(null);
+        if (featureVersion() < CLASS_FILE_API) {
+            return new BuildBytecode(ASM, null, problem);
         }
         URLClassLoader loader = new ClonerLoader(cloner, BuildBytecode.class.getClassLoader());
         try {
@@ -113,14 +123,14 @@ public final class BuildBytecode implements Closeable {
                 Constructor<?> constructor = type.getDeclaredConstructor();
                 constructor.setAccessible(true);
                 BytecodeBackend jvm = (BytecodeBackend) constructor.newInstance();
-                return new BuildBytecode(new FallbackBackend(jvm, ASM), loader);
+                return new BuildBytecode(new FallbackBackend(jvm, ASM), loader, problem);
             }
         }
         catch (ReflectiveOperationException | LinkageError e) {
             // an old cloner, which does not fit
         }
         close(loader);
-        return asm();
+        return new BuildBytecode(ASM, null, problem);
     }
 
     /**
@@ -152,7 +162,17 @@ public final class BuildBytecode implements Closeable {
      * @return engine
      */
     public static BuildBytecode asm() {
-        return new BuildBytecode(ASM, null);
+        return new BuildBytecode(ASM, null, null);
+    }
+
+    /**
+     * Tells why classes enhanced by these tools would not work with the cloner of the compilation: the cloner is
+     * older than the tools.
+     *
+     * @return the problem, empty if there is none or no cloner is found
+     */
+    public Optional<String> getClonerProblem() {
+        return Optional.ofNullable(clonerProblem);
     }
 
     /**

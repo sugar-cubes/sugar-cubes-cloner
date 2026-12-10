@@ -112,6 +112,12 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         Optional<JavacTask> task = enhance ? JavacTasks.of(environment) : Optional.empty();
         if (task.isPresent()) {
             bytecode = clonerBytecode();
+            if (bytecode.getClonerProblem().isPresent()) {
+                environment.getMessager().printMessage(Diagnostic.Kind.ERROR,
+                    PREFIX + bytecode.getClonerProblem().get());
+                bytecode.close();
+                return;
+            }
         }
         ClassMasks targets;
         try {

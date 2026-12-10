@@ -41,6 +41,12 @@ compilation, as it is in a project with copy constructors; otherwise by ASM, whi
 class of a newer Java version is left as it is with a warning, the cloner copies it as usual; a newer JDK or a newer
 version of the tools reads it.
 
+Use the build tools and the cloner of one version. A class with a copy constructor calls the cloner: classes
+enhanced by the tools of a version need the cloner of that version or a newer one, an older cloner fails with
+`NoSuchMethodError` at the first clone. The tools check the cloner of the compilation and fail the build if it is
+older. A library published with enhanced classes requires that cloner of its users too; the reverse is fine, a
+newer cloner copies classes enhanced by older tools.
+
 ## Three ways, use one or combine
 
 The jar `io.github.sugar-cubes:sugar-cubes-cloner-tools` contains an annotation processor, a Maven plugin and a Gradle

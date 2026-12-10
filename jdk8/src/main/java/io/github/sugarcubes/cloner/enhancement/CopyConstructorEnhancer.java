@@ -125,7 +125,11 @@ public final class CopyConstructorEnhancer {
 
     private static final String INIT = "<init>";
 
+    private static final String REGISTER = "register";
+
     private static final String REGISTER_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;)V";
+
+    private static final String COPY = "copy";
 
     private static final String COPY_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;"
         + "Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;";
@@ -199,6 +203,38 @@ public final class CopyConstructorEnhancer {
     }
 
     /**
+     * Returns the internal name of the class of the cloner whose methods the copy constructors call, see
+     * {@link #isCalledClass(ClassStructure)}.
+     *
+     * @return internal name
+     */
+    public static String calledClass() {
+        return COPY_CONSTRUCTORS;
+    }
+
+    /**
+     * Tells whether the class is the one of {@link #calledClass()} of a cloner which the copy constructors written by
+     * this enhancer can call: an older cloner lacks methods, and a class enhanced for a newer one fails to link when
+     * it is cloned.
+     *
+     * @param copyConstructors structure of the class of a cloner
+     * @return {@code true} if it has the methods which the copy constructors call
+     */
+    public static boolean isCalledClass(ClassStructure copyConstructors) {
+        return hasMethod(copyConstructors, REGISTER, REGISTER_DESCRIPTOR)
+            && hasMethod(copyConstructors, COPY, COPY_DESCRIPTOR);
+    }
+
+    private static boolean hasMethod(ClassStructure structure, String name, String descriptor) {
+        for (ClassStructure.Member method : structure.getMethods()) {
+            if (name.equals(method.getName()) && descriptor.equals(method.getDescriptor())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
      * Tells whether a loaded class has the copy constructor, e.g. added by the agent when it was loaded.
      *
      * @param type loaded class
@@ -257,7 +293,7 @@ public final class CopyConstructorEnhancer {
                 code.invokeSpecial(superName, INIT, "()V");
                 code.loadReference(CONTEXT);
                 code.loadReference(THIS);
-                code.invokeStatic(COPY_CONSTRUCTORS, "register", REGISTER_DESCRIPTOR);
+                code.invokeStatic(COPY_CONSTRUCTORS, REGISTER, REGISTER_DESCRIPTOR);
             }
             else {
                 code.loadReference(MARKER);
@@ -292,7 +328,7 @@ public final class CopyConstructorEnhancer {
         code.loadClass(owner);
         code.loadString(name);
         code.loadString(descriptor);
-        code.invokeStatic(COPY_CONSTRUCTORS, "copy", COPY_DESCRIPTOR);
+        code.invokeStatic(COPY_CONSTRUCTORS, COPY, COPY_DESCRIPTOR);
         if (!OBJECT_DESCRIPTOR.equals(descriptor)) {
             // an internal name for classes, the descriptor for arrays
             code.checkCast(sort == 'L' ? descriptor.substring(1, descriptor.length() - 1) : descriptor);

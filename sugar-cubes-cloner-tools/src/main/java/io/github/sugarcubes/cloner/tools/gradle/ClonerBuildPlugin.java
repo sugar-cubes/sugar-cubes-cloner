@@ -40,6 +40,7 @@ import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.process.CommandLineArgumentProvider;
 
+import io.github.sugarcubes.cloner.tools.BuildToolsException;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
@@ -183,15 +184,21 @@ public class ClonerBuildPlugin implements Plugin<Project> {
                     + "constructors.", task.getPath());
                 return;
             }
-            File classes = destination.get();
+            FileCollection files = classpath != null ? classpath : ((AbstractCompile) task).getClasspath();
+            enhance(task, destination.get(), files, lines);
+        }
+
+        private static void enhance(Task task, File classes, FileCollection files, List<String> masks) {
             try {
-                FileCollection files = classpath != null ? classpath : ((AbstractCompile) task).getClasspath();
                 ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(classes.toPath(),
-                    files.getFiles(), lines, task.getLogger()::warn);
+                    files.getFiles(), masks, task.getLogger()::warn);
                 task.getLogger().info("Copy constructors: {}", report);
             }
             catch (IOException e) {
                 throw new UncheckedIOException(e);
+            }
+            catch (BuildToolsException e) {
+                throw new GradleException(e.getMessage(), e);
             }
         }
 

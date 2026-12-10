@@ -24,6 +24,7 @@ import java.util.List;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 
+import io.github.sugarcubes.cloner.tools.BuildToolsException;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
@@ -73,6 +74,9 @@ public class EnhanceMojo extends AbstractMojo {
         }
         catch (IOException e) {
             throw new MojoExecutionException("Cannot add copy constructors to " + classesDirectory, e);
+        }
+        catch (BuildToolsException e) {
+            throw new MojoExecutionException(e.getMessage(), e);
         }
     }
 
