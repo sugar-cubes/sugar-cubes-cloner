@@ -78,6 +78,34 @@ class CopyConstructorTest {
     }
 
     /**
+     * Superclass without a copy constructor: compiled again without the build tools.
+     */
+    static class Plain {
+
+        int inherited;
+
+    }
+
+    /**
+     * Its copy constructor would call the missing copy constructor of {@link Plain}, written by hand it skips it.
+     */
+    static final class ExtendsPlain extends Plain {
+
+        int own;
+
+        ExtendsPlain() {
+        }
+
+        private ExtendsPlain(CopyConstructors marker, ExtendsPlain original, CopyContext context) {
+            super();
+            CopyConstructors.register(context, this);
+            CONSTRUCTED.incrementAndGet();
+            this.own = original.own;
+        }
+
+    }
+
+    /**
      * Cycle through a final field: the clone of the head is being constructed when the tail refers to it.
      */
     static final class Ring {
@@ -157,6 +185,20 @@ class CopyConstructorTest {
             count++;
         }
         Assertions.assertEquals(100_000, count);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void superclassWithoutCopyConstructorFallsBackToFields(CloningMode mode) {
+        ExtendsPlain original = new ExtendsPlain();
+        original.inherited = 1;
+        original.own = 2;
+
+        ExtendsPlain clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(0, CONSTRUCTED.get());
+        Assertions.assertEquals(1, clone.inherited);
+        Assertions.assertEquals(2, clone.own);
     }
 
     @Test

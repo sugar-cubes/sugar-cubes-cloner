@@ -162,14 +162,14 @@ final class ModelCopiers {
     }
 
     /**
-     * Copier by the copy constructor added by the build tools, if the class has it and the field policy copies all
-     * fields of the class and its superclasses by default.
+     * Copier by the copy constructor added by the build tools, if the class and its superclasses have them and the
+     * field policy copies all fields of the class and its superclasses by default.
      */
     private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
         if (!copyConstructors) {
             return Optional.empty();
         }
-        Optional<? extends Constructor<?>> constructor = CopyConstructors.find(type);
+        Optional<? extends Constructor<?>> constructor = CopyConstructors.findCallable(type);
         if (!constructor.isPresent() || !copiesAllFieldsByDefault(type)) {
             return Optional.empty();
         }

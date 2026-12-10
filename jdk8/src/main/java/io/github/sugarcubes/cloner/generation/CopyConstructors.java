@@ -78,6 +78,33 @@ public final class CopyConstructors {
     }
 
     /**
+     * Finds the copy constructor which can run: declared by the class, and by its superclasses up to {@code Object} or
+     * {@code Record}, whose copy constructors it calls. A superclass compiled again without the build tools would fail
+     * the call with {@code NoSuchMethodError}.
+     *
+     * @param <T> type
+     * @param type class
+     * @return constructor or empty if the class or a superclass has none
+     */
+    public static <T> Optional<Constructor<T>> findCallable(Class<T> type) {
+        Optional<Constructor<T>> constructor = find(type);
+        for (Class<?> superclass = type.getSuperclass(); constructor.isPresent() && !isRoot(superclass);
+            superclass = superclass.getSuperclass()) {
+            if (!find(superclass).isPresent()) {
+                return Optional.empty();
+            }
+        }
+        return constructor;
+    }
+
+    /**
+     * Tells whether the copy constructors of the subclasses of the class call its constructor without arguments.
+     */
+    private static boolean isRoot(Class<?> type) {
+        return type == null || type == Object.class || "java.lang.Record".equals(type.getName());
+    }
+
+    /**
      * Registers the clone before its fields are copied, so reference cycles get it. Called by the copy constructor of
      * the topmost class.
      *
