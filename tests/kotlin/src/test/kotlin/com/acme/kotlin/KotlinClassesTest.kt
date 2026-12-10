@@ -147,6 +147,33 @@ class KotlinClassesTest {
         assertSame(Unit, clone.unit)
     }
 
+    /**
+     * A class is not a singleton because another class, or its own companion, keeps one of its instances in a val.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cloners")
+    fun instancesOfOrdinaryClassesKeptInValsAreCopied(name: String, cloner: Cloner) {
+        val format = Report.Format("custom")
+        val options = Defaults.Options(5)
+        val preferences = Preferences(5)
+
+        val clone = cloner.clone(listOf(Report(format), options, preferences))
+
+        assertNotSame(format, (clone[0] as Report).format)
+        assertEquals("custom", (clone[0] as Report).format.name)
+        assertNotSame(options, clone[1])
+        assertEquals(5, (clone[1] as Defaults.Options).level)
+        assertNotSame(preferences, clone[2])
+        assertEquals(5, (clone[2] as Preferences).level)
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cloners")
+    fun classWithoutConstructorForOthersAndWithInstanceIsShared(name: String, cloner: Cloner) {
+        assertSame(Single.INSTANCE, cloner.clone(listOf(Single.INSTANCE))[0])
+        assertSame(Defaults, cloner.clone(listOf(Defaults))[0])
+    }
+
     @ParameterizedTest(name = "{0}")
     @MethodSource("cloners")
     fun constantsOfOrdinaryClassesAreShared(name: String, cloner: Cloner) {

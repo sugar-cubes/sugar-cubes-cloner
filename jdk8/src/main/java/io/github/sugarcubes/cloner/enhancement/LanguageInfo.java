@@ -16,9 +16,8 @@
 package io.github.sugarcubes.cloner.enhancement;
 
 import java.util.Collections;
-import java.util.HashSet;
+import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.ClassStructure;
@@ -36,7 +35,7 @@ public final class LanguageInfo {
     /**
      * Neither a Kotlin class nor a Scala object.
      */
-    public static final LanguageInfo NONE = new LanguageInfo(0, Collections.emptySet(), null, false, false);
+    public static final LanguageInfo NONE = new LanguageInfo(0, Collections.emptyMap(), null, false, false);
 
     /**
      * Kind of {@code kotlin.Metadata} for classes, the default value of {@code k}.
@@ -55,9 +54,9 @@ public final class LanguageInfo {
     private final int kind;
 
     /**
-     * Internal names of the types of the static final fields.
+     * Internal names of the types of the static final fields, by the names of the fields.
      */
-    private final Set<String> constants;
+    private final Map<String, String> constants;
 
     private final String outer;
 
@@ -65,9 +64,10 @@ public final class LanguageInfo {
 
     private final boolean scalaObject;
 
-    private LanguageInfo(int kind, Set<String> constants, String outer, boolean holdsItself, boolean scalaObject) {
+    private LanguageInfo(int kind, Map<String, String> constants, String outer, boolean holdsItself,
+        boolean scalaObject) {
         this.kind = kind;
-        this.constants = Collections.unmodifiableSet(constants);
+        this.constants = Collections.unmodifiableMap(constants);
         this.outer = outer;
         this.holdsItself = holdsItself;
         this.scalaObject = scalaObject;
@@ -112,13 +112,15 @@ public final class LanguageInfo {
     }
 
     /**
-     * Tells whether the class has a static final field of the type: the type is its companion object.
+     * Tells whether the class has a static final field of the name and the type: a nested class held in a field of
+     * its own simple name is the companion object of the class.
      *
+     * @param field name of the field
      * @param type internal name of the type
-     * @return {@code true} if the class holds a constant of the type
+     * @return {@code true} if the class holds such a constant
      */
-    public boolean holdsConstantOf(String type) {
-        return constants.contains(type);
+    public boolean holdsConstant(String field, String type) {
+        return type.equals(constants.get(field));
     }
 
     /**
@@ -139,21 +141,21 @@ public final class LanguageInfo {
     public static LanguageInfo of(ClassStructure structure) {
         String name = structure.getName();
         int kind = kind(structure);
-        Set<String> constants = new HashSet<>();
-        boolean holdsItself = false;
-        boolean scalaObject = false;
+        Map<String, String> constants = new HashMap<>();
         for (ClassStructure.Member field : structure.getFields()) {
             String descriptor = field.getDescriptor();
             if (field.is(AccessFlags.STATIC) && field.is(AccessFlags.FINAL) && descriptor.startsWith("L")) {
-                String type = descriptor.substring(1, descriptor.length() - 1);
-                constants.add(type);
-                holdsItself |= INSTANCE.equals(field.getName()) && name.equals(type);
-                scalaObject |= MODULE.equals(field.getName()) && name.equals(type);
+                constants.put(field.getName(), descriptor.substring(1, descriptor.length() - 1));
             }
         }
+        boolean scalaObject = name.equals(constants.get(MODULE));
         if (kind == 0 && !scalaObject) {
             return NONE;
         }
+        // an object has no constructor for others; a class which keeps one of its instances in INSTANCE is ordinary.
+        // A lambda class capturing nothing is not a class for Kotlin, its constructor is not private
+        boolean holdsItself = name.equals(constants.get(INSTANCE))
+            && (kind != CLASS_KIND || hasOnlyPrivateConstructors(structure));
         // no outer class for local and anonymous classes
         String outer = structure.getInnerClasses().stream()
             .filter(inner -> name.equals(inner.getName()))
@@ -161,6 +163,15 @@ public final class LanguageInfo {
             .map(ClassStructure.InnerClass::getOuterName)
             .orElse(null);
         return new LanguageInfo(kind, constants, outer, holdsItself, scalaObject);
+    }
+
+    private static boolean hasOnlyPrivateConstructors(ClassStructure structure) {
+        for (ClassStructure.Member method : structure.getMethods()) {
+            if ("<init>".equals(method.getName()) && !method.is(AccessFlags.PRIVATE)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

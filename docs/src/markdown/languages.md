@@ -52,9 +52,11 @@ by the fields of their classes. Tested on JDK 8 to 25 and OpenJ9 with:
 so the clone references the same instances, as it does with enum constants. This covers the objects of the standard
 library too, e.g. `emptyList()` or the marker of an uninitialized `lazy`.
 
-The cloner recognizes a Kotlin class by its `kotlin.Metadata` annotation and an object by the static field which holds
-its instance. An ordinary class with a default instance in its companion, e.g. `Config.DEFAULT`, is not a singleton,
-and its instances are copied. To copy an object anyway, set a [custom copier](configuration.md#custom-copiers) for its
+The cloner recognizes a Kotlin class by its `kotlin.Metadata` annotation, an object by its static field `INSTANCE`
+and the absence of a constructor for others, a companion by the field of the outer class which has its name. An
+ordinary class of which the companion, or an enclosing object, keeps an instance (`Config.DEFAULT`, a nested class
+`Report.Format` with `Report.DEFAULT_FORMAT`, `@JvmField val INSTANCE` of a class with a public constructor) is not a
+singleton, and its instances are copied. To copy an object anyway, set a [custom copier](configuration.md#custom-copiers) for its
 class.
 
 ### Coroutines

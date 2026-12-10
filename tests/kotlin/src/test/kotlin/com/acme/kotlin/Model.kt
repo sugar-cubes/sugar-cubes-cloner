@@ -70,6 +70,40 @@ class Registry {
     }
 }
 
+/** A nested class, an instance of which the companion of the outer class keeps: an ordinary class. */
+class Report(var format: Format = DEFAULT_FORMAT) {
+    class Format(var name: String)
+
+    companion object {
+        val DEFAULT_FORMAT = Format("default")
+    }
+}
+
+/** A class nested in an object which keeps an instance of it: an ordinary class. */
+object Defaults {
+    class Options(var level: Int)
+
+    val STANDARD = Options(1)
+}
+
+/** A class with a public constructor which keeps one of its instances in INSTANCE: an ordinary class. */
+class Preferences(var level: Int) {
+    companion object {
+        @JvmField
+        val INSTANCE = Preferences(0)
+    }
+}
+
+/** A class without a constructor for others and with its only instance in INSTANCE: a singleton. */
+class Single private constructor() {
+    val names = mutableListOf<String>()
+
+    companion object {
+        @JvmField
+        val INSTANCE = Single()
+    }
+}
+
 class Usage(
     val config: Config = Config.DEFAULT,
     val companion: Config.Companion = Config,

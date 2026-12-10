@@ -19,6 +19,7 @@ import java.lang.annotation.Annotation;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
@@ -139,11 +140,28 @@ final class LanguageTypes {
 
     /**
      * A Kotlin {@code object}, {@code data object}, {@code companion object} or a lambda class capturing nothing.
+     * An {@code object} holds its instance in {@code INSTANCE} and has no constructor for others; a class which only
+     * keeps one of its instances in a field of this name ({@code @JvmField val INSTANCE} of its companion) is an
+     * ordinary class, whose objects are copied. A lambda class is not a class for Kotlin ({@code k} is not 1).
      */
     private static boolean isKotlinObject(Class<?> type) {
         OptionalInt kind = kotlinKindOf(type);
-        return kind.isPresent() && (holdsItself(type, KOTLIN_INSTANCE)
-            || (kind.getAsInt() == KOTLIN_CLASS_KIND && isKotlinCompanion(type)));
+        if (!kind.isPresent()) {
+            return false;
+        }
+        if (kind.getAsInt() != KOTLIN_CLASS_KIND) {
+            return holdsItself(type, KOTLIN_INSTANCE);
+        }
+        return (holdsItself(type, KOTLIN_INSTANCE) && hasOnlyPrivateConstructors(type)) || isKotlinCompanion(type);
+    }
+
+    private static boolean hasOnlyPrivateConstructors(Class<?> type) {
+        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+            if (!Modifier.isPrivate(constructor.getModifiers())) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**
@@ -186,19 +204,21 @@ final class LanguageTypes {
     }
 
     /**
-     * A Kotlin companion object: a static final field of its type in the enclosing class.
+     * A Kotlin companion object: the enclosing class holds it in a static final field named as the companion,
+     * {@code Companion} or the name given to it. Any other static final field of the type of a nested class is a
+     * property of the companion or of an enclosing object which keeps an instance of an ordinary class.
      */
     private static boolean isKotlinCompanion(Class<?> type) {
         Class<?> enclosing = type.getDeclaringClass();
         if (enclosing == null) {
             return false;
         }
-        for (Field field : enclosing.getDeclaredFields()) {
-            if (isConstantOf(field, type)) {
-                return true;
-            }
+        try {
+            return isConstantOf(enclosing.getDeclaredField(type.getSimpleName()), type);
         }
-        return false;
+        catch (NoSuchFieldException e) {
+            return false;
+        }
     }
 
     private static boolean isConstantOf(Field field, Class<?> type) {

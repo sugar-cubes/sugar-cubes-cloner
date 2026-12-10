@@ -97,7 +97,9 @@ final class NeverCopiedClasses {
             return false;
         }
         ClassInfo outer = hierarchy.find(language.getOuter());
-        return outer != null && outer.getLanguage().holdsConstantOf(name);
+        // the field of a companion has the simple name of its class
+        String simpleName = name.substring(name.lastIndexOf('$') + 1);
+        return outer != null && outer.getLanguage().holdsConstant(simpleName, name);
     }
 
 }
