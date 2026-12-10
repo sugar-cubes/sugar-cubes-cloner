@@ -241,9 +241,11 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 }
                 CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
                 if (unstarted != null) {
-                    // its creation is a task queued behind this thread, e.g. in an executor of one thread
+                    // its creation is a task queued behind this thread, e.g. in an executor of one thread;
+                    // while the thread creates the object, it does not wait: a thread which needs an object
+                    // created here would find this one through the entry and take it for a reference cycle
+                    waits.remove(current);
                     copy(unstarted.original);
-                    // a wait nested in the copy has removed the entry of this thread
                     waits.put(current, slot);
                     continue;
                 }
