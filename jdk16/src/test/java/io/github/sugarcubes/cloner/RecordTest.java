@@ -15,9 +15,16 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.sameInstance;
 
@@ -33,6 +40,49 @@ public class RecordTest {
         public Cat {
         }
 
+    }
+
+    /**
+     * Accessors which compute, hide and wrap the values of the components.
+     */
+    public record Line(int cents, String secret, List<String> tags) {
+
+        @Override
+        public int cents() {
+            return cents * 2;
+        }
+
+        @Override
+        public String secret() {
+            return "***";
+        }
+
+        @Override
+        public List<String> tags() {
+            return Collections.unmodifiableList(tags);
+        }
+
+        String rawSecret() {
+            return secret;
+        }
+
+        List<String> rawTags() {
+            return tags;
+        }
+
+    }
+
+    @Test
+    void componentsAreReadFromTheFieldsNotByTheAccessors() {
+        Line line = new Line(100, "password", new ArrayList<>(List.of("a")));
+
+        Line clone = Cloners.defaults().clone(Cloners.defaults().clone(line));
+
+        assertThat(clone.cents(), is(200));
+        assertThat(clone.rawSecret(), is("password"));
+        assertThat(clone.rawTags(), instanceOf(ArrayList.class));
+        assertThat(clone.rawTags(), contains("a"));
+        assertThat(clone.rawTags(), not(sameInstance(line.rawTags())));
     }
 
     @Test

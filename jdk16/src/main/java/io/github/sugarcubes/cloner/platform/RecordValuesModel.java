@@ -18,7 +18,6 @@ package io.github.sugarcubes.cloner.platform;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Method;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 
@@ -29,8 +28,10 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
- * Values model of a record: components are read with accessors, instances are created with the canonical
- * constructor. Accessors and constructor are made accessible by the reflection, so non-public records work too.
+ * Values model of a record: components are read from their fields, instances are created with the canonical
+ * constructor. Not by the accessors, which a record may override to compute or to hide a value: as Java serialization,
+ * the clone gets the state of the original. Fields and constructor are made accessible by the reflection, so
+ * non-public records work too.
  *
  * @param <T> record type
  * @author Maxim Butov
@@ -42,12 +43,10 @@ final class RecordValuesModel<T extends Record> implements ValuesModel<T> {
 
     private final String[] names;
 
-    private final Method[] accessors;
-
     private final Constructor<T> constructor;
 
     /**
-     * Fields of the components, which carry the field actions of the cloner.
+     * Fields of the components, accessible: the values and the field actions of the cloner.
      */
     private final Field[] fields;
 
@@ -55,13 +54,11 @@ final class RecordValuesModel<T extends Record> implements ValuesModel<T> {
         RecordComponent[] components = type.getRecordComponents();
         this.type = type;
         this.names = Arrays.stream(components).map(RecordComponent::getName).toArray(String[]::new);
-        this.accessors = Arrays.stream(components)
-            .map(component -> reflection.makeAccessible(component.getAccessor()))
-            .toArray(Method[]::new);
         Class<?>[] componentTypes = Arrays.stream(components).map(RecordComponent::getType).toArray(Class<?>[]::new);
         this.constructor = reflection.makeAccessible(reflection.getDeclaredConstructor(type, componentTypes));
         this.fields = Arrays.stream(components)
             .map(component -> ClonerExceptionUtils.replaceException(() -> type.getDeclaredField(component.getName())))
+            .map(reflection::makeAccessible)
             .toArray(Field[]::new);
     }
 
@@ -82,10 +79,14 @@ final class RecordValuesModel<T extends Record> implements ValuesModel<T> {
 
     @Override
     public Object[] read(T object) {
-        Object[] values = new Object[accessors.length];
-        for (int k = 0; k < values.length; k++) {
-            Method accessor = accessors[k];
-            values[k] = ClonerExceptionUtils.replaceException(() -> accessor.invoke(object));
+        Object[] values = new Object[fields.length];
+        try {
+            for (int k = 0; k < values.length; k++) {
+                values[k] = fields[k].get(object);
+            }
+        }
+        catch (IllegalAccessException e) {
+            throw new ClonerException(e);
         }
         return values;
     }
