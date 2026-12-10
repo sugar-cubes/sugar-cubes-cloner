@@ -19,6 +19,31 @@ jobs:
         with:
           # the version comes from the Git tags
           fetch-depth: 0
+      - name: Validate
+        # before anything is built or uploaded: the tag is a version, the build gets the version of the tag (Git
+        # describes the commit by this tag, as git-version.gradle.kts reads it), and CHANGELOG.md has its section,
+        # which becomes the notes of the release; a pre-release (2.0.0-RC1) takes the section of its version (2.0.0)
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "Tag $GITHUB_REF_NAME is not v<major>.<minor>.<patch>[-<suffix>]" >&2
+            exit 1
+          fi
+          described="$(git describe --tags --match 'v[0-9]*' --long --dirty)"
+          if [[ "$described" != "$GITHUB_REF_NAME-0-g"* || "$described" == *-dirty ]]; then
+            echo "The build would get the version of $described, not of the tag $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+          base="${version%%-*}"
+          awk -v heading="## [$base]" '
+            index($0, heading) == 1 { found = 1; next }
+            found && (/^## \[/ || /^\[[^]]+\]: / || /^_Releases before/) { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
+            echo "CHANGELOG.md has no section of $base" >&2
+            exit 1
+          fi
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -59,25 +84,14 @@ jobs:
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       - name: GitHub release
-        # the notes are the section of the version in CHANGELOG.md; a pre-release (2.0.0-RC1) takes the section of
-        # its version (2.0.0) and is marked as a pre-release
+        # the notes are written by Validate; a pre-release is marked as such
         run: |
           version="${GITHUB_REF_NAME#v}"
-          base="${version%%-*}"
-          awk -v heading="## [$base]" '
-            index($0, heading) == 1 { found = 1; next }
-            found && (/^## \[/ || /^\[[^]]+\]: / || /^_Releases before/) { exit }
-            found { print }
-          ' CHANGELOG.md > notes.md
-          if [ ! -s notes.md ]; then
-            echo "CHANGELOG.md has no section of $base" >&2
-            exit 1
-          fi
           prerelease=""
-          if [ "$version" != "$base" ]; then
+          if [ "$version" != "${version%%-*}" ]; then
             prerelease="--prerelease"
           fi
-          gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file notes.md $prerelease
+          gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" $prerelease
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Site
