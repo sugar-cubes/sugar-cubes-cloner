@@ -106,7 +106,7 @@ class ClassFileBackendTest {
             MethodType constructor = MethodType.methodType(void.class, InstanceAllocator.class,
                 TwoPhaseObjectCopier.class, FieldAdapter[].class);
             TwoPhaseObjectCopier<Item> copier = (TwoPhaseObjectCopier<Item>) JdkPlatform.current()
-                .classDefiner().defineNestmate(Item.class, template.write(backend, 59), GeneratedFieldsCopier.class, constructor, null)
+                .classDefiner().defineNestmate(Item.class, template.write(backend, 59).orElseThrow(), GeneratedFieldsCopier.class, constructor, null)
                 .invoke(model.getAllocator().orElseThrow(), null, plan.adapters());
 
             Item clone = Cloners.builder().copier(Item.class, copier).build().clone(original);

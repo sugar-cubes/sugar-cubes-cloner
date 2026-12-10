@@ -27,6 +27,7 @@ com.acme.model.**
 - its field `serialVersionUID`, if any, is `static final long`, when the class is serializable and not final:
   serialization ignores any other field of that name, and the copy constructor would change the computed serial
   version (see [the copy constructor](#the-copy-constructor));
+- the copy constructor fits the limit of 64 KB of the code of a method, which a class of thousands of fields exceeds.
 
 Other listed classes are reported.
 

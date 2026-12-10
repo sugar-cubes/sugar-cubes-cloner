@@ -22,6 +22,7 @@ import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyContext;
@@ -116,9 +117,9 @@ final class CopierTemplate {
      *
      * @param backend bytecode backend
      * @param version class file version
-     * @return class file
+     * @return class file, or empty if a method does not fit a class file (a class of thousands of fields)
      */
-    byte[] write(BytecodeBackend backend, int version) {
+    Optional<byte[]> write(BytecodeBackend backend, int version) {
         String copyFields = Descriptors.method(void.class, Object.class, Object.class, CopyContext.class);
         String setField = Descriptors.method(void.class, int.class, Object.class, Object.class);
         List<MethodSpec> methods = new ArrayList<>(Arrays.asList(
@@ -138,7 +139,10 @@ final class CopierTemplate {
         if (plan.setterCount() > 0) {
             methods.add(new MethodSpec(Modifier.STATIC, "<clinit>", "()V", this::staticInitializer));
         }
-        return backend.write(version, className, SUPER, setterFields, methods);
+        if (!methods.stream().allMatch(MethodSpec::fitsClassFile)) {
+            return Optional.empty();
+        }
+        return Optional.of(backend.write(version, className, SUPER, setterFields, methods));
     }
 
     /**

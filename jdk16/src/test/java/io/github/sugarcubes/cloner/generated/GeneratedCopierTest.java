@@ -16,6 +16,10 @@
 package io.github.sugarcubes.cloner.generated;
 
 import java.lang.ref.WeakReference;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -32,6 +36,9 @@ import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.ReflectionClonerBuilder;
 import io.github.sugarcubes.cloner.Toolsets;
+import io.github.sugarcubes.cloner.bytecode.AsmBytecodeBackend;
+import io.github.sugarcubes.cloner.bytecode.FieldSpec;
+import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 import io.github.sugarcubes.cloner.engine.FieldsCopier;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
 import io.github.sugarcubes.cloner.generated.model.Chain;
@@ -240,6 +247,46 @@ class GeneratedCopierTest {
 
         Assertions.assertNull(generated.get());
         Assertions.assertInstanceOf(GeneratedFieldsCopier.class, copierOf(new Sample(1, null), true));
+    }
+
+    @Test
+    void classOfThousandsOfFieldsIsCopiedByFields() throws Exception {
+        Class<?> wide = wideClass(4000);
+        // the class is not public, the test sees it in another runtime package
+        Constructor<?> constructor = wide.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        Object original = constructor.newInstance();
+        Field last = wide.getField("f3999");
+        last.setAccessible(true);
+        last.set(original, new ArrayList<>(List.of("value")));
+
+        Object clone = generating().build().clone(original);
+
+        Assertions.assertInstanceOf(FieldsCopier.class, copierOf(original, true));
+        Assertions.assertEquals(last.get(original), last.get(clone));
+        Assertions.assertNotSame(last.get(original), last.get(clone));
+    }
+
+    /**
+     * Defines a class with the public reference fields, as many as given: no single method can copy them.
+     */
+    private static Class<?> wideClass(int fieldCount) {
+        String name = "io/github/sugarcubes/cloner/generated/Wide";
+        List<FieldSpec> fields = new ArrayList<>();
+        for (int k = 0; k < fieldCount; k++) {
+            fields.add(new FieldSpec(Modifier.PUBLIC, "f" + k, "Ljava/lang/Object;"));
+        }
+        MethodSpec constructor = new MethodSpec(Modifier.PUBLIC, "<init>", "()V", code -> {
+            code.loadReference(0);
+            code.invokeSpecial("java/lang/Object", "<init>", "()V");
+            code.returnVoid();
+        });
+        byte[] bytes = new AsmBytecodeBackend().write(52, name, "java/lang/Object", fields, List.of(constructor));
+        return new ClassLoader(GeneratedCopierTest.class.getClassLoader()) {
+            Class<?> define() {
+                return defineClass(name.replace('/', '.'), bytes, 0, bytes.length);
+            }
+        }.define();
     }
 
 }

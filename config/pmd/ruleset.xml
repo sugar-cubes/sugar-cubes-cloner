@@ -91,7 +91,7 @@
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
                 (: accepted, hot :) 'AbstractCopyContext', 'CloneSlot', 'ConcurrentCloneSlot',
                 (: accepted, API :) 'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder', 'UnsafeBridge',
-                'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter', 'Emitter',
+                'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter', 'Emitter', 'CodeLengthBound',
                 (: accepted, a method per member of the generated class and per kind of field :) 'CopierTemplate')]"/>
         </properties>
     </rule>

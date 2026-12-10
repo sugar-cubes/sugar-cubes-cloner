@@ -24,6 +24,11 @@ import java.util.function.Consumer;
  */
 public final class MethodSpec {
 
+    /**
+     * Largest length of the code of a method allowed by the class file format.
+     */
+    public static final int MAX_CODE_LENGTH = 65535;
+
     private final int access;
 
     private final String name;
@@ -81,6 +86,19 @@ public final class MethodSpec {
      */
     public void emit(CodeEmitter code) {
         body.accept(code);
+    }
+
+    /**
+     * Tells whether the code of the method fits a class file: an upper bound of its length, with the longest form of
+     * every instruction, is at most {@link #MAX_CODE_LENGTH}. A method of thousands of fields does not fit, and a
+     * backend would fail to write it.
+     *
+     * @return {@code true} if the code fits
+     */
+    public boolean fitsClassFile() {
+        CodeLengthBound bound = new CodeLengthBound();
+        emit(bound);
+        return bound.length() <= MAX_CODE_LENGTH;
     }
 
 }

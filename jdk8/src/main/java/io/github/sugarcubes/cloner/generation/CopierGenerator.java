@@ -179,10 +179,14 @@ public final class CopierGenerator {
             return Optional.empty();
         }
         try {
+            Optional<byte[]> bytes = new CopierTemplate(plan).write(backend, definer.classVersion());
+            if (!bytes.isPresent()) {
+                // too many fields: copied by the fields copier
+                return Optional.empty();
+            }
             List<MethodHandle> setters = plan.setters();
-            byte[] bytes = new CopierTemplate(plan).write(backend, definer.classVersion());
-            return Optional.of(definer.defineNestmate(type, bytes, GeneratedFieldsCopier.class, CopierTemplate.CONSTRUCTOR_TYPE,
-                setters.isEmpty() ? null : Collections.unmodifiableList(setters)));
+            return Optional.of(definer.defineNestmate(type, bytes.get(), GeneratedFieldsCopier.class,
+                CopierTemplate.CONSTRUCTOR_TYPE, setters.isEmpty() ? null : Collections.unmodifiableList(setters)));
         }
         catch (ClonerException | LinkageError | IllegalAccessException e) {
             return Optional.empty();

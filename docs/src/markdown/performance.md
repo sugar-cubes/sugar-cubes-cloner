@@ -29,7 +29,8 @@ fields directly, without reflection and without a loop over field adapters. Fina
     ```
 
 Generated copiers are enabled by default and shared by the cloners with the same field policies; classes which cannot
-get one (e.g. JDK classes, or classes whose class loader does not see the cloner) are copied as usual.
+get one (e.g. JDK classes, classes whose class loader does not see the cloner, or classes of thousands of fields,
+whose copier would exceed the 64 KB limit of the code of a method) are copied as usual.
 `Cloners.builder().generatedCopiers(false)` disables them.
 
 In the benchmark of the project (`MechanismsBenchmark`, a list of 1000 orders with 10 lines each, JDK 25) a clone

@@ -178,12 +178,17 @@ public final class CopyConstructorEnhancer {
         if (structure.getMajorVersion() < MIN_VERSION) {
             return new Result(Status.SKIPPED, bytes, "class file older than Java 5");
         }
+        MethodSpec constructor = constructor(structure);
+        if (!constructor.fitsClassFile()) {
+            return new Result(Status.SKIPPED, bytes, String.format("too many fields: the copy constructor would exceed "
+                + "%d bytes of code", MethodSpec.MAX_CODE_LENGTH));
+        }
         List<FieldSpec> fields = Collections.emptyList();
         if (hierarchy.copyConstructorChangesSerialVersion(info)) {
             fields = Collections.singletonList(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL,
                 ClassInfo.SERIAL_VERSION_UID, "J", SerialVersionUid.compute(structure)));
         }
-        byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor(structure)));
+        byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
         return new Result(Status.ENHANCED, enhanced, null);
     }
 

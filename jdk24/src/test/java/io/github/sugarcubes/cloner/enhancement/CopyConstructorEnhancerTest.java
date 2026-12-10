@@ -21,6 +21,7 @@ import java.io.ObjectStreamClass;
 import java.io.Serializable;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -39,6 +40,8 @@ import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.bytecode.AsmBytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.ClassStructure;
+import io.github.sugarcubes.cloner.bytecode.FieldSpec;
+import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 import io.github.sugarcubes.cloner.enhancement.model.Account;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
@@ -157,6 +160,46 @@ class CopyConstructorEnhancerTest {
         Assertions.assertEquals("ann", account.getMethod("getOwner").invoke(clone));
         Assertions.assertEquals(5L, account.getMethod("getBalance").invoke(clone));
         Assertions.assertTrue(Modifier.isProtected(CopyConstructors.find(account).orElseThrow().getModifiers()));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("engines")
+    void classesOfThousandsOfFieldsAreSkipped(String name, BytecodeBackend backend) {
+        Assertions.assertEquals(CopyConstructorEnhancer.Status.ENHANCED, enhanceWide(backend, 1000).getStatus());
+
+        CopyConstructorEnhancer.Result result = enhanceWide(backend, 4000);
+
+        Assertions.assertEquals(CopyConstructorEnhancer.Status.SKIPPED, result.getStatus());
+        Assertions.assertTrue(result.getProblem().startsWith("too many fields"), result.getProblem());
+    }
+
+    /**
+     * Enhances a class with the reference fields, as many as given.
+     */
+    private static CopyConstructorEnhancer.Result enhanceWide(BytecodeBackend backend, int fieldCount) {
+        String wide = "p/Wide";
+        List<FieldSpec> fields = new ArrayList<>();
+        for (int k = 0; k < fieldCount; k++) {
+            fields.add(new FieldSpec(Modifier.PUBLIC, "f" + k, "Ljava/lang/Object;"));
+        }
+        MethodSpec constructor = new MethodSpec(Modifier.PUBLIC, "<init>", "()V", code -> {
+            code.loadReference(0);
+            code.invokeSpecial(ClassHierarchy.OBJECT, "<init>", "()V");
+            code.returnVoid();
+        });
+        byte[] bytes = backend.write(52, wide, ClassHierarchy.OBJECT, fields, List.of(constructor));
+        ClassHierarchy hierarchy = new ClassHierarchy(ClassMasks.of(List.of("p.**"))) {
+            @Override
+            protected ClassInfo find(String internalName) {
+                return wide.equals(internalName) ? ClassInfo.read(bytes, backend) : null;
+            }
+
+            @Override
+            protected boolean isLocal(String internalName) {
+                return wide.equals(internalName);
+            }
+        };
+        return CopyConstructorEnhancer.enhance(bytes, hierarchy, backend);
     }
 
     /**
