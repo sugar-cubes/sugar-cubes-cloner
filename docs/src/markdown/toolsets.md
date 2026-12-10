@@ -41,7 +41,7 @@ Cloner cloner = Cloners.builder()
 | `Toolsets.defaults()`      | chosen for the running JVM, see above                                                |
 | `Toolsets.conservative()`  | reflection, `Unsafe` only for fields reflection cannot access, `ReflectionFactory` (`Unsafe` for classes it refuses on JDK 28+), no module opening; the same on every JVM |
 | `Toolsets.reflection()`    | reflection for fields: fields of closed packages cannot be copied; on JDK 26+ final fields need `--enable-final-field-mutation` if the JVM denies their mutation |
-| `Toolsets.unsafe()`        | `Unsafe` for allocation and fields                                                   |
+| `Toolsets.unsafe()`        | `Unsafe` for allocation and fields; a capturing lambda of a closed package (`Comparator.comparing(...)` of the JDK) needs its package open, `Unsafe` does not read the fields of hidden classes |
 | `Toolsets.narcissus()`     | the [Narcissus](https://github.com/toolfactory/narcissus) library for fields         |
 
 ## A custom toolset
@@ -54,6 +54,10 @@ Toolset toolset = Toolsets.builder()
     .noConstructorFallback()
     .build();
 ```
+
+This toolset needs the JVM started with the cloner [agent](agent.md) (`-javaagent:/path/to/sugar-cubes-cloner.jar`)
+for `ModuleOpening.INSTRUMENTATION` and with `--add-opens java.base/java.lang.invoke=ALL-UNNAMED` for
+`FieldAccess.VAR_HANDLE`, which works through the trusted lookup of the JVM.
 
 Mechanisms are tried in the order of adding; for every type or field the first one which supports it is used. A
 mechanism not available in the JVM fails the build with an explanation; `Toolsets.isAvailable(...)` checks it
@@ -78,3 +82,6 @@ openers:
 | `UNSAFE`          | `Unsafe`, needs its memory access allowed                                                 |
 | `NARCISSUS`       | the Narcissus library on the classpath (`io.github.toolfactory:narcissus:${versions.narcissus}`); since JDK 24 it needs `--enable-native-access=ALL-UNNAMED` to avoid a warning |
 | `NONE`            | only what the JVM options open                                                            |
+
+An opened package stays open for the whole JVM: after a cloner with module opening has copied a graph, a toolset
+without it copies such graphs too, while it fails in a fresh JVM. Test a toolset in a JVM of its own.

@@ -27,8 +27,9 @@ the package by `--add-opens`, or choose a module opening, see [Toolsets](toolset
 
 ## `Cannot access field ...`
 
-No field access mechanism of the toolset can access the field. The same remedies as above; `Toolsets.unsafe()` reaches
-any field of a normal class.
+No field access mechanism of the toolset can access the field. The same remedies as above, or the cloner
+[agent](agent.md), which opens the packages; `Toolsets.unsafe()` reaches any field of a normal class, unless the JVM
+denies the memory access of `Unsafe` (`--sun-misc-unsafe-memory-access=deny`): then only opening the package helps.
 
 ## `The JVM denies writing the final field ... by reflection ...`
 

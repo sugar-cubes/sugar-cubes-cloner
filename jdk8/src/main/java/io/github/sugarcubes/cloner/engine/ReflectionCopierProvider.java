@@ -165,8 +165,8 @@ public final class ReflectionCopierProvider implements CopierProvider {
     public Object staticValue(Field field) {
         FieldAdapter adapter = toolset.getFieldAdapterFactory().newAdapter(field)
             .orElseThrow(() -> new ClonerException(String.format("Cannot read field %s: open its package to the cloner "
-            + "with --add-opens JVM option or use a toolset with Unsafe field access, which reads static fields.",
-            field)));
+            + "with --add-opens JVM option, start the JVM with the cloner agent (-javaagent), which opens it, or use "
+            + "a toolset with Unsafe field access, if the JVM allows the memory access of Unsafe.", field)));
         ClassUtils.initialize(field.getDeclaringClass());
         return ClonerExceptionUtils.replaceException(() -> adapter.getObject(null));
     }

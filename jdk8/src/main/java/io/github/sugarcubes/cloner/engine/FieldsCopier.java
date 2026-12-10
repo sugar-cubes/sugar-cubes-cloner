@@ -203,8 +203,9 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
 
         private static FieldAdapter adapter(FieldsModel<?> model, Field field) {
             return model.adapter(field).orElseThrow(() -> new ClonerException(String.format("Cannot access field %s: "
-                + "open its package to the cloner with --add-opens JVM option or use a toolset with Unsafe field "
-                + "access.", field)));
+                + "open its package to the cloner with --add-opens JVM option, start the JVM with the cloner agent "
+                + "(-javaagent), which opens it, or use a toolset with Unsafe field access, if the JVM allows the "
+                + "memory access of Unsafe.", field)));
         }
 
         private static int primitiveKind(Class<?> type) {

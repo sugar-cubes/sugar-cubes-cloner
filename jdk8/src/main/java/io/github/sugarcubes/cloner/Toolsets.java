@@ -70,8 +70,10 @@ public final class Toolsets {
     }
 
     /**
-     * {@code Unsafe} for creating instances and accessing fields: works for any package. Since JDK 24 the JVM warns when
-     * {@code Unsafe} is used for the first time.
+     * {@code Unsafe} for creating instances and accessing fields: works for the fields of any package, but not for the
+     * values captured by a lambda of a closed package, such as {@code Comparator.comparing(...)} of the JDK:
+     * {@code Unsafe} does not reach the fields of hidden classes, such a lambda needs its package open. Since JDK 24 the
+     * JVM warns when {@code Unsafe} is used for the first time.
      *
      * @return Unsafe toolset
      */
