@@ -103,8 +103,10 @@ class Report {
 ```
 
 A copy of the constant would make the clone `customized()`. So the constants of a class are shared: before the first
-`Report` is copied, the values of the `static final` reference fields of `Report` and its superclasses become
-singletons, and every reference to them in the graph, not only from `Report`, references the original. Arrays and the
+`Report` is copied, the values of the `static final` reference fields of `Report`, its superclasses and the classes
+they are nested in become singletons, and every reference to them in the graph, not only from `Report`, references
+the original. The classes of the JDK are no exception: their sentinels and canonical instances (`TreeSet.PRESENT`,
+`EnumMap.NULL`, `Proxy.NO_PROXY`, `JapaneseEra.HEISEI`) are compared by identity too. Arrays and the
 immutable collections of the JDK (`List.of()`, `Set.of()`, `Map.of()`) are constants together with their elements, a
 table of constants:
 
@@ -114,8 +116,8 @@ private static final Object[] PRESETS = {List.of(1), Set.of(1, 2)};   // obj == 
 
 Not constants: values shared anyway (immutable values, enums, empty arrays, loggers, ...), values whose copying is
 configured (an action of the type or of the object, a copier of the type, `clone()`), collections and maps which may
-change (caches, registries; an unmodifiable view is a constant, its elements are not), classes of the JDK, static
-fields which are not final.
+change (caches, registries; an unmodifiable view is a constant, its elements are not), static fields which are not
+final.
 
 A constant met before the first object of its class is copied, and so are the references to it later in the same
 call: the graph keeps one clone per original. Name the class to share its constants from the start, also of a class

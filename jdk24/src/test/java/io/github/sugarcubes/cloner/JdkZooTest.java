@@ -399,7 +399,8 @@ class JdkZooTest {
                 return type.getSimpleName();
             }
         });
-        zoo.copied("StackWalker", StackWalker::getInstance);
+        // constants of their classes, see "Shared: constants of the JDK" in jdk-types.md
+        zoo.shared("StackWalker", StackWalker::getInstance);
         zoo.shared("ProcessHandle.current()", ProcessHandle::current);
         zoo.copied("ProcessBuilder", () -> new ProcessBuilder("true"),
             (c, o) -> Assertions.assertEquals(o.command(), c.command()));
@@ -571,7 +572,7 @@ class JdkZooTest {
                 Assertions.assertEquals("1", o.toString());
             });
         zoo.copied("HexFormat", () -> HexFormat.ofDelimiter(":"));
-        zoo.copied("Base64.Encoder", Base64::getEncoder);
+        zoo.shared("Base64.Encoder", Base64::getEncoder);
         zoo.uncopyable("Timer", () -> new Timer(true), Timer::cancel);
     }
 
@@ -684,7 +685,7 @@ class JdkZooTest {
         zoo.shared("ZoneId", () -> ZoneId.of("Europe/Minsk"));
         zoo.copied("ZoneRules", () -> ZoneId.of("Europe/Minsk").getRules());
         zoo.shared("Duration", () -> Duration.ofSeconds(5));
-        zoo.copied("Clock.systemUTC()", Clock::systemUTC);
+        zoo.shared("Clock.systemUTC()", Clock::systemUTC);
         zoo.copied("Clock.fixed()", () -> Clock.fixed(Instant.EPOCH, ZoneId.of("UTC")));
         zoo.shared("DateTimeFormatter", () -> DateTimeFormatter.ofPattern("yyyy-MM-dd"));
         zoo.shared("TemporalAdjuster", TemporalAdjusters::lastDayOfMonth);
@@ -895,7 +896,7 @@ class JdkZooTest {
     private static void awt(JdkZoo zoo) {
         zoo.section("AWT, headless");
         zoo.copied("Color", () -> new Color(10, 20, 30, 40));
-        zoo.copied("Color.RED", () -> Color.RED);
+        zoo.shared("Color.RED", () -> Color.RED);
         zoo.shared("Font", () -> new Font("Dialog", Font.BOLD, 12));
         zoo.shared("Font with attributes", () -> new Font(Map.of(TextAttribute.WEIGHT, TextAttribute.WEIGHT_BOLD,
             TextAttribute.SIZE, 14f)));
@@ -914,7 +915,7 @@ class JdkZooTest {
             (c, o) -> Assertions.assertTrue(c.contains(1, 1)));
         zoo.copied("BasicStroke", () -> new BasicStroke(2f));
         zoo.copied("GradientPaint", () -> new GradientPaint(0, 0, Color.RED, 10, 10, Color.BLUE));
-        zoo.copied("AlphaComposite", () -> AlphaComposite.SrcOver);
+        zoo.shared("AlphaComposite", () -> AlphaComposite.SrcOver);
         zoo.copied("AffineTransform", () -> AffineTransform.getRotateInstance(1));
         zoo.copied("GeneralPath", () -> {
             GeneralPath path = new GeneralPath();
@@ -941,12 +942,12 @@ class JdkZooTest {
         zoo.uncopyable("TextLayout", () -> new TextLayout("text", new Font("Dialog", Font.PLAIN, 12),
             new FontRenderContext(null, true, true)));
         zoo.uncopyable("Toolkit", Toolkit::getDefaultToolkit);
-        zoo.copied("Cursor", () -> Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        zoo.shared("Cursor", () -> Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         zoo.copied("ColorSpace sRGB", () -> ColorSpace.getInstance(ColorSpace.CS_sRGB));
         zoo.copied("ICC_Profile", () -> ICC_Profile.getInstance(ColorSpace.CS_sRGB),
             (c, o) -> Assertions.assertArrayEquals(o.getData(), c.getData()));
         zoo.copied("ConvolveOp", () -> new ConvolveOp(new Kernel(1, 1, new float[] {1f})));
-        zoo.copied("DataFlavor", () -> DataFlavor.stringFlavor);
+        zoo.shared("DataFlavor", () -> DataFlavor.stringFlavor);
         zoo.copied("StringSelection", () -> new StringSelection("text"),
             (c, o) -> Assertions.assertEquals("text", c.getTransferData(DataFlavor.stringFlavor)));
         zoo.copied("GridBagConstraints", GridBagConstraints::new);

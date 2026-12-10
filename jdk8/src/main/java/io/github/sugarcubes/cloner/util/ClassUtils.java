@@ -28,6 +28,8 @@ import static io.github.sugarcubes.cloner.util.ClonerExceptionUtils.replaceExcep
  */
 public final class ClassUtils {
 
+    private static final String SERIAL_PERSISTENT_FIELDS = "serialPersistentFields";
+
     /**
      * The platform class loader (JDK 9+) or the extension class loader (JDK 8).
      */
@@ -63,7 +65,8 @@ public final class ClassUtils {
 
     /**
      * Checks whether the field is a {@code static final} reference field and not synthetic: a field whose value may
-     * be a constant of its class.
+     * be a constant of its class. Not {@code serialPersistentFields}: the description of the serial form, which the
+     * objects never reference.
      *
      * @param field field
      * @return {@code true} if the field is a static final reference field
@@ -71,7 +74,7 @@ public final class ClassUtils {
     public static boolean isStaticReference(Field field) {
         int modifiers = field.getModifiers();
         return Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers) && !field.isSynthetic()
-            && !field.getType().isPrimitive();
+            && !field.getType().isPrimitive() && !SERIAL_PERSISTENT_FIELDS.equals(field.getName());
     }
 
     /**

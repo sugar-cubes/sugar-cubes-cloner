@@ -40,6 +40,15 @@ Also shared, though they have state:
 Kotlin and Scala singletons (`object` declarations) are shared too, see [Kotlin](languages.md#kotlin-objects) and
 [Scala](languages.md#scala-objects), and so are [Groovy meta classes](languages.md#meta-classes).
 
+## Shared: constants of the JDK
+
+The values of the `static final` fields of the classes of the JDK are shared as the [constants of
+classes](configuration.md#constants-of-classes) are: the sentinels which collections compare by identity
+(`TreeSet.PRESENT`, `HashSet.PRESENT`, `EnumMap.NULL`, `IdentityHashMap.NULL_KEY`, the empty marker of `Set.of(x)`),
+the canonical instances (`Proxy.NO_PROXY`, `ProcessBuilder.Redirect.INHERIT`, `JapaneseEra.HEISEI`,
+`Collections.reverseOrder()`) and the eras of the Japanese calendar. A toolset which cannot read the private fields of
+the JDK (no `Unsafe`, packages not opened) skips them; then such objects are copied as before.
+
 ## Lambdas
 
 A lambda or a method reference which captures nothing (`String::trim`, `x -> x + 1`) has no state and is shared. A

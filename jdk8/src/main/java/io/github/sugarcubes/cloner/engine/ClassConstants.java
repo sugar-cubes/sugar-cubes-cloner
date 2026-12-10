@@ -16,10 +16,13 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -47,8 +50,10 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  *
  * <p>The values are those of the generated copier of the class, which reads them directly, or else read by the field
  * adapters of the toolset; a field the toolset cannot read is skipped. The constants of a type are the constants of
- * the class and of its superclasses up to the first class of the JDK: the constants of the JDK compared by identity
- * are known to the platform, reading the fields of the JDK would open its packages.</p>
+ * the class, of its superclasses and of the classes they are nested in: a nested class uses the private constants of
+ * its outer class, e.g. the sentinel of {@code ImmutableCollections} in {@code Set.of(x)}. The classes of the JDK are
+ * no exception: their sentinels ({@code TreeSet.PRESENT}, {@code EnumMap.NULL}) and canonical instances
+ * ({@code Proxy.NO_PROXY}) are compared by identity.</p>
  *
  * @author Maxim Butov
  */
@@ -93,11 +98,11 @@ final class ClassConstants {
         this.generated = generated;
         this.excluded = excluded;
         this.declared = caches.create(this::declaredBy);
-        this.constants = caches.create(type -> ClassUtils.isJdkClass(type) ? NONE : collect(type));
+        this.constants = caches.create(this::collect);
     }
 
     /**
-     * Returns the constants of the type: of the class and its superclasses, not of the JDK.
+     * Returns the constants of the type: of the class, its superclasses and the classes they are nested in.
      *
      * @param type type
      * @return constants, {@link #NONE} if none
@@ -107,8 +112,7 @@ final class ClassConstants {
     }
 
     /**
-     * Returns the constants of a class named by the configuration: of the class, even of the JDK, and of its
-     * superclasses, not of the JDK.
+     * Returns the constants of a class named by the configuration, as {@link #of(Class)}.
      *
      * @param type class
      * @return constants
@@ -128,22 +132,25 @@ final class ClassConstants {
     }
 
     private Object[] collect(Class<?> type) {
-        Set<Object> result = Collections.newSetFromMap(new IdentityHashMap<>());
-        Collections.addAll(result, declared.get(type));
-        for (Class<?> current = type.getSuperclass(); current != null && !ClassUtils.isJdkClass(current);
-            current = current.getSuperclass()) {
-            Collections.addAll(result, declared.get(current));
+        Values result = new Values();
+        Set<Class<?>> classes = new HashSet<>();
+        for (Class<?> current = type; current != null; current = current.getSuperclass()) {
+            for (Class<?> outer = current; outer != null && classes.add(outer); outer = outer.getEnclosingClass()) {
+                for (Object value : declared.get(outer)) {
+                    result.add(value);
+                }
+            }
         }
-        return result.isEmpty() ? NONE : result.toArray();
+        return result.toArray();
     }
 
     private Object[] declaredBy(Class<?> type) {
         Object[] values = generated.apply(type).orElseGet(() -> readDeclared(type));
-        Set<Object> result = Collections.newSetFromMap(new IdentityHashMap<>());
+        Values result = new Values();
         for (Object value : values) {
             add(value, result);
         }
-        return result.isEmpty() ? NONE : result.toArray();
+        return result.toArray();
     }
 
     private Object[] readDeclared(Class<?> type) {
@@ -159,7 +166,7 @@ final class ClassConstants {
     /**
      * Adds the value if it is a constant, and the constants among its elements if it is a table of constants.
      */
-    private void add(Object value, Set<Object> result) {
+    private void add(Object value, Values result) {
         if (value == null || result.contains(value) || excluded.test(value)) {
             return;
         }
@@ -182,7 +189,7 @@ final class ClassConstants {
     /**
      * Adds an immutable collection with its elements, an unmodifiable view without them, skips other collections.
      */
-    private void addCollection(Object collection, Set<Object> result) {
+    private void addCollection(Object collection, Values result) {
         String name = collection.getClass().getName();
         if (name.startsWith(IMMUTABLE_COLLECTIONS)) {
             result.add(collection);
@@ -199,6 +206,32 @@ final class ClassConstants {
         else if (name.startsWith(UNMODIFIABLE_VIEWS)) {
             result.add(collection);
         }
+    }
+
+    /**
+     * Distinct objects in the order of addition. Not a set of an {@code IdentityHashMap}: it gives its own sentinel
+     * {@code IdentityHashMap.NULL_KEY}, a constant of the JDK itself, back as {@code null}.
+     */
+    private static final class Values {
+
+        private final List<Object> ordered = new ArrayList<>();
+
+        private final Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+
+        boolean contains(Object value) {
+            return seen.contains(value);
+        }
+
+        void add(Object value) {
+            if (seen.add(value)) {
+                ordered.add(value);
+            }
+        }
+
+        Object[] toArray() {
+            return ordered.isEmpty() ? NONE : ordered.toArray();
+        }
+
     }
 
 }
