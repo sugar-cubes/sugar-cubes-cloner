@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import org.junit.jupiter.api.Assertions;
@@ -65,6 +66,36 @@ class ImmutableCollectionSentinelTest {
         List<Name> elements = new ArrayList<>(clone);
         Assertions.assertEquals("a", elements.get(0).value);
         Assertions.assertTrue(clone.contains(new Name("a")));
+    }
+
+    /**
+     * Hashed by identity.
+     */
+    static final class Node {
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void keysHashedByStateWhichHoldObjectsHashedByIdentity(CloningMode mode) {
+        Node a = new Node();
+        Node b = new Node();
+        Node c = new Node();
+        // a list is hashed by its elements, the nodes by identity
+        Map<List<Node>, String> map = Map.of(List.of(a), "a", List.of(b), "b", List.of(c), "c");
+        Set<List<Node>> set = Set.of(List.of(a), List.of(b), List.of(c));
+
+        Object[] clone = clone(mode, new Object[] {map, set, a, b, c});
+        @SuppressWarnings("unchecked")
+        Map<List<Node>, String> mapClone = (Map<List<Node>, String>) clone[0];
+        @SuppressWarnings("unchecked")
+        Set<List<Node>> setClone = (Set<List<Node>>) clone[1];
+
+        for (int k = 2; k < 5; k++) {
+            List<Node> key = List.of((Node) clone[k]);
+            Assertions.assertTrue(mapClone.containsKey(key), String.valueOf(k));
+            Assertions.assertTrue(setClone.contains(key), String.valueOf(k));
+        }
+        Assertions.assertEquals("b", mapClone.get(List.of((Node) clone[3])));
     }
 
 }

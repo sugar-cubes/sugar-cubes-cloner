@@ -166,7 +166,7 @@ final class ModelCopiers {
         if (!model.hashesKeys()) {
             return new ValuesCopier<>(model, fieldPolicy, fieldValues, shallow);
         }
-        return new HashValuesCopier<>(model, fieldsCopiers.lazy(type, shallow), shallow);
+        return new HashValuesCopier<>(model, fieldsCopiers.lazy(type, shallow), fieldsCopiers.lazy(type, true), shallow);
     }
 
     /**
