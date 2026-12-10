@@ -89,8 +89,10 @@ The full list, the objects which fail because they hold one of these, and what t
 `Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`, `EnumMap` and the immutable collections of `List.of()`,
 `Set.of()`, `Map.of()` are rebuilt from the copied elements. Hash-based collections are rebuilt after their elements
 are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
-of the original, so its views and iterators copied with it keep working. Other collections, e.g. `TreeMap`, are copied
-by their fields.
+of the original, so its views copied with it keep working and its copied iterators do not throw
+`ConcurrentModificationException`. A copied iterator is not guaranteed to continue where the original one stands,
+though: an iterator of a hash map keeps its index in a table whose order differs in the clone, and skips or repeats
+elements. Other collections, e.g. `TreeMap`, are copied by their fields.
 
 ## Records
 
