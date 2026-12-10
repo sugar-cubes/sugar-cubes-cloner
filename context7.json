@@ -31,6 +31,6 @@
     "Build a configured cloner once with Cloners.builder()...build() and keep it in a static field or a bean: cloners are thread safe and cache their copiers.",
     "The copied classes need no Cloneable, Serializable, copy constructors or annotations; their constructors are not called (records are created by their canonical constructors).",
     "This is not the library cloning (com.rits.cloning): there is no new Cloner() and no deepClone(); its methods and their equivalents are on the page Migrating from cloning.",
-    "UncopyableObjectException means a live object in the graph (thread, executor, stream, socket, JDBC connection): share it with typeAction(Type.class, CopyAction.ORIGINAL) or drop it with CopyAction.CLEAR for its type or field; keep the default toolset."
+    "UncopyableObjectException means a live object in the graph (thread, executor, stream, socket, JDBC connection): share it with typeAction(Predicates.subclass(Type.class), CopyAction.ORIGINAL) (typeAction(Type.class, ...) matches the exact class only) or drop it with CopyAction.CLEAR for its type or field; keep the default toolset."
   ]
 }

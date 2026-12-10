@@ -120,8 +120,9 @@ public class UncopyableObjectException extends ClonerException {
             shown++;
         }
         return message.append(": ").append(reason).append(". "
-            + "Choose CopyAction.ORIGINAL to share it or CopyAction.CLEAR for the type (typeAction), the field "
-            + "(fieldAction) or the object (objectAction), or set a copier for the type.").toString();
+            + "Choose CopyAction.ORIGINAL to share it or CopyAction.CLEAR for the type (typeAction, with "
+            + "Predicates.subclass() for its supertype), the field (fieldAction) or the object (objectAction), or set "
+            + "a copier for the type.").toString();
     }
 
 }

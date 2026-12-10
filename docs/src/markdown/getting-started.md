@@ -52,8 +52,8 @@ meaningfully: a thread, a reference, an open file, a socket, a process, an execu
 
 ```java
 Cloner cloner = Cloners.builder()
-    // the clone works with the same executor
-    .typeAction(ExecutorService.class, CopyAction.ORIGINAL)
+    // the clone works with the same executor, of any class which implements ExecutorService
+    .typeAction(Predicates.subclass(ExecutorService.class), CopyAction.ORIGINAL)
     // the clone has no worker thread
     .fieldAction(Task.class, "worker", CopyAction.CLEAR)
     .build();
