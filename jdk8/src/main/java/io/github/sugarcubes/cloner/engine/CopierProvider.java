@@ -62,10 +62,11 @@ public interface CopierProvider {
      *
      * @param declaringClass class declaring the field
      * @param field name of the field
+     * @param descriptor descriptor of the type of the field, {@code null} if not known
      * @return field adapter
      * @throws ClonerException if the field cannot be accessed
      */
-    default FieldAdapter fieldAdapter(Class<?> declaringClass, String field) {
+    default FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
         throw new ClonerException(String.format("%s does not support copy constructors.", getClass().getName()));
     }
 

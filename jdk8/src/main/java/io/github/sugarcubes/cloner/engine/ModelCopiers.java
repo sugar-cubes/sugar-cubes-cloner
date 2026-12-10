@@ -180,8 +180,8 @@ final class ModelCopiers {
     }
 
     /**
-     * Copier by the copy constructor added by the build tools, if the class and its superclasses have them and the
-     * field policy copies all fields of the class and its superclasses by default.
+     * Copier by the copy constructor added by the build tools, if the class and its superclasses have them, they copy
+     * all the fields which the classes declare now, and the field policy copies all fields by default.
      */
     private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
         if (!copyConstructors) {
@@ -200,14 +200,43 @@ final class ModelCopiers {
 
     private boolean copiesAllFieldsByDefault(Class<?> type) {
         for (Class<?> declaring = type; declaring != null; declaring = declaring.getSuperclass()) {
-            for (Field field : declaring.getDeclaredFields()) {
-                if (!Modifier.isStatic(field.getModifiers())
-                    && (fieldPolicy.getAction(field) != CopyAction.DEFAULT || fieldValues.valueOf(field) != null)) {
-                    return false;
-                }
+            if (!copiesDeclaredFieldsByDefault(declaring)) {
+                return false;
             }
         }
         return true;
+    }
+
+    /**
+     * Tells whether the field policy copies the instance fields declared by the class by default, and its copy
+     * constructor, if any, copies all of them.
+     */
+    private boolean copiesDeclaredFieldsByDefault(Class<?> declaring) {
+        int instanceFields = 0;
+        Field copiedCount = null;
+        for (Field field : declaring.getDeclaredFields()) {
+            if (Modifier.isStatic(field.getModifiers())) {
+                copiedCount = CopyConstructors.FIELD_COUNT.equals(field.getName()) ? field : copiedCount;
+            }
+            else if (fieldPolicy.getAction(field) != CopyAction.DEFAULT || fieldValues.valueOf(field) != null) {
+                return false;
+            }
+            else {
+                instanceFields++;
+            }
+        }
+        return copiedCount == null || isCount(copiedCount, instanceFields);
+    }
+
+    /**
+     * Tells whether the copy constructor copies as many fields as the class declares, see
+     * {@link CopyConstructors#FIELD_COUNT}: a field added after the build tools, e.g. by another agent, would not be
+     * copied. A count which the toolset cannot read is trusted.
+     */
+    private boolean isCount(Field copiedCount, int instanceFields) {
+        return toolset.getReflection().tryMakeAccessible(copiedCount)
+            .map(field -> ClonerExceptionUtils.replaceException(() -> field.getInt(null)) == instanceFields)
+            .orElse(true);
     }
 
 }

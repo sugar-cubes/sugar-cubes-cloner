@@ -21,7 +21,6 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -77,7 +76,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
     /**
      * Adapters of the fields written by holes of copy constructors, by the declaring classes.
      */
-    private final TypeCache<Map<Field, FieldAdapter>> holeAdapters;
+    private final HoleFields holeFields;
 
     /**
      * Constants of classes.
@@ -103,7 +102,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
             type -> processAction(typePolicy.getAction(type), () -> typeCopiers.find(type)));
         builder.copiers.forEach(this.copiers::putIfAbsent);
         this.customCopierTypes = new HashSet<>(builder.copiers.keySet());
-        this.holeAdapters = builder.caches.create(type -> new ConcurrentHashMap<>());
+        this.holeFields = new HoleFields(toolset.getFieldAdapterFactory(), builder.caches);
         this.classConstants = new ClassConstants(toolset.getFieldAdapterFactory(), fieldsCopiers::generatedStaticValues,
             value -> !isConstant(value), builder.caches);
         this.sharedConstants = builder.sharedConstants;
@@ -251,11 +250,8 @@ public final class ReflectionCopierProvider implements CopierProvider {
     }
 
     @Override
-    public FieldAdapter fieldAdapter(Class<?> declaringClass, String field) {
-        Field declared = ClonerExceptionUtils.replaceException(() -> declaringClass.getDeclaredField(field));
-        return holeAdapters.get(declaringClass).computeIfAbsent(declared, key -> toolset.getFieldAdapterFactory().newAdapter(key)
-            .orElseThrow(() -> new ClonerException(String.format("Cannot write field %s of a reference cycle: use a "
-                + "toolset with Unsafe field access.", key))));
+    public FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
+        return holeFields.adapter(declaringClass, field, descriptor);
     }
 
     /**

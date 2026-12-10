@@ -108,8 +108,8 @@ public final class RegistrationContext implements PendingFieldContext {
     }
 
     @Override
-    public void subscribeField(Object value, Object target, Class<?> declaringClass, String field) {
-        FieldAdapter adapter = context.fieldAdapter(declaringClass, field);
+    public void subscribeField(Object value, Object target, Class<?> declaringClass, String field, String descriptor) {
+        FieldAdapter adapter = context.fieldAdapter(declaringClass, field, descriptor);
         if (holes == null) {
             holes = new ArrayList<>();
         }

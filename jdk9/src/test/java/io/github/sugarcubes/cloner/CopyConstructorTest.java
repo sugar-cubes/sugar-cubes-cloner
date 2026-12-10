@@ -78,6 +78,30 @@ class CopyConstructorTest {
     }
 
     /**
+     * A field added after the copy constructor, e.g. by another agent: the count of the copied fields is 1.
+     */
+    static final class Woven {
+
+        @SuppressWarnings("unused")
+        private static final int $copiedFields = 1;
+
+        int own;
+
+        Object added;
+
+        Woven() {
+        }
+
+        private Woven(CopyConstructors marker, Woven original, CopyContext context) {
+            super();
+            CopyConstructors.register(context, this);
+            CONSTRUCTED.incrementAndGet();
+            this.own = original.own;
+        }
+
+    }
+
+    /**
      * Superclass without a copy constructor: compiled again without the build tools.
      */
     static class Plain {
@@ -199,6 +223,21 @@ class CopyConstructorTest {
         Assertions.assertEquals(0, CONSTRUCTED.get());
         Assertions.assertEquals(1, clone.inherited);
         Assertions.assertEquals(2, clone.own);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void fieldAddedAfterTheCopyConstructorFallsBackToFields(CloningMode mode) {
+        Woven original = new Woven();
+        original.own = 1;
+        original.added = new ArrayList<>(List.of("a"));
+
+        Woven clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertEquals(0, CONSTRUCTED.get());
+        Assertions.assertEquals(1, clone.own);
+        Assertions.assertEquals(original.added, clone.added);
+        Assertions.assertNotSame(original.added, clone.added);
     }
 
     @Test

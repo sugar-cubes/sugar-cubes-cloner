@@ -89,6 +89,7 @@ class CopyConstructorEnhancerTest {
     void namesAreThoseOfTheCloner() {
         Assertions.assertEquals(CopyConstructors.INTERNAL_NAME, CopyConstructorNames.COPY_CONSTRUCTORS);
         Assertions.assertEquals(CopyContext.class.getName().replace('.', '/'), CopyConstructorNames.COPY_CONTEXT);
+        Assertions.assertEquals(CopyConstructors.FIELD_COUNT, CopyConstructorNames.FIELD_COUNT);
         Assertions.assertEquals(CopyConstructors.descriptor("com/acme/Order"),
             CopyConstructorNames.descriptor("com/acme/Order"));
     }

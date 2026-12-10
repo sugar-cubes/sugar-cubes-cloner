@@ -34,7 +34,8 @@ public interface PendingFieldContext extends CopyContext {
      * @param target clone holding the field
      * @param declaringClass class declaring the field
      * @param field name of the field
+     * @param descriptor descriptor of the type of the field, {@code null} if not known
      */
-    void subscribeField(Object value, Object target, Class<?> declaringClass, String field);
+    void subscribeField(Object value, Object target, Class<?> declaringClass, String field, String descriptor);
 
 }

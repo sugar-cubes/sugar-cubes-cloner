@@ -130,5 +130,7 @@ dependencies {
 
 `C(CopyConstructors marker, C original, CopyContext context)`, synthetic, private in final classes and protected in
 the others (a serializable class without `serialVersionUID` gets the value computed for the original class, so the
-serial form does not change). The cloner uses it when the field policy copies all fields of the class by default;
+serial form does not change). The class also gets `private static final int $copiedFields`, the number of the fields
+which the constructor copies: if another tool or agent adds fields to the class afterwards, the cloner copies it by
+its fields instead. Run such tools, and obfuscators, before the copy constructors are added. The cloner uses it when the field policy copies all fields of the class by default;
 `Cloners.builder().copyConstructors(false)` disables it.

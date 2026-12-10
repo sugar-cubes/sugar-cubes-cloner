@@ -35,6 +35,11 @@ final class CopyConstructorNames {
      */
     static final String COPY_CONTEXT = "io/github/sugarcubes/cloner/CopyContext";
 
+    /**
+     * Name of the field with the number of the instance fields copied by the copy constructor.
+     */
+    static final String FIELD_COUNT = "$copiedFields";
+
     private CopyConstructorNames() {
     }
 

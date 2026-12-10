@@ -32,7 +32,8 @@ import io.github.sugarcubes.cloner.util.HotPath;
  * in final classes and protected in the others, so constructors of subclasses can call it. It calls the copy
  * constructor of the superclass, or the constructor without arguments of {@code Object} or {@code Record} and then
  * {@link #register(CopyContext, Object)}; then copies the fields declared by {@code C}: primitive values as they are,
- * references by {@link #copy(CopyContext, Object, Object, Class, String)}.</p>
+ * references by {@link #copy(CopyContext, Object, Object, Class, String, String)}. The class also gets the field
+ * {@value #FIELD_COUNT}, the number of the fields copied.</p>
  *
  * <p>The constructor writes final fields directly and creates the clone without {@code ReflectionFactory} or
  * {@code Unsafe}. The cloner uses it when the field policy copies all fields of the class by default.</p>
@@ -45,6 +46,13 @@ public final class CopyConstructors {
      * Internal name of this class, for the generated code.
      */
     public static final String INTERNAL_NAME = "io/github/sugarcubes/cloner/generation/CopyConstructors";
+
+    /**
+     * Name of the {@code private static final int} field which the build tools add with the copy constructor: the
+     * number of the instance fields which it copies. A field added to the class later, e.g. by another agent, would
+     * not be copied, so the cloner does not use the constructor then. Classes enhanced by older versions have none.
+     */
+    public static final String FIELD_COUNT = "$copiedFields";
 
     private CopyConstructors() {
     }
@@ -131,6 +139,26 @@ public final class CopyConstructors {
     @HotPath("called by copy constructors for every reference field")
     public static Object copy(CopyContext context, Object value, Object target, Class<?> declaringClass, String field)
         throws Exception {
+        return copy(context, value, target, declaringClass, field, null);
+    }
+
+    /**
+     * Copies the value of a reference field, as {@link #copy(CopyContext, Object, Object, Class, String)}; the field
+     * is also identified by its descriptor, so two fields of one name (written by obfuscators) are told apart. Called
+     * by the copy constructors of the build tools of this version, the older ones call the method without it.
+     *
+     * @param context copy context
+     * @param value original value of the field
+     * @param target clone being constructed
+     * @param declaringClass class declaring the field
+     * @param field name of the field
+     * @param descriptor descriptor of the type of the field
+     * @return clone of the value, or {@code null} if it is set later
+     * @throws Exception if copying fails
+     */
+    @HotPath("called by copy constructors for every reference field")
+    public static Object copy(CopyContext context, Object value, Object target, Class<?> declaringClass, String field,
+        String descriptor) throws Exception {
         if (value == null) {
             return null;
         }
@@ -142,7 +170,7 @@ public final class CopyConstructors {
             throw new ClonerException(String.format("Copy constructor of %s called outside of the cloner.",
                 declaringClass.getName()));
         }
-        ((PendingFieldContext) context).subscribeField(value, target, declaringClass, field);
+        ((PendingFieldContext) context).subscribeField(value, target, declaringClass, field, descriptor);
         return null;
     }
 

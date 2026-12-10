@@ -128,7 +128,7 @@ public final class CopyConstructorEnhancer {
     private static final String REGISTER_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;)V";
 
     private static final String COPY_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;"
-        + "Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;)Ljava/lang/Object;";
+        + "Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;";
 
     private static final String OBJECT_DESCRIPTOR = "Ljava/lang/Object;";
 
@@ -185,11 +185,15 @@ public final class CopyConstructorEnhancer {
             return new Result(Status.SKIPPED, bytes, String.format("too many fields: the copy constructor would exceed "
                 + "%d bytes of code", MethodSpec.MAX_CODE_LENGTH));
         }
-        List<FieldSpec> fields = Collections.emptyList();
+        List<FieldSpec> fields = new ArrayList<>();
         if (hierarchy.copyConstructorChangesSerialVersion(info)) {
-            fields = Collections.singletonList(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL,
-                ClassInfo.SERIAL_VERSION_UID, "J", SerialVersionUid.compute(structure)));
+            // computed before the members are added
+            fields.add(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL, ClassInfo.SERIAL_VERSION_UID, "J",
+                SerialVersionUid.compute(structure)));
         }
+        // private static, so not a part of the computed serial version
+        fields.add(new FieldSpec(AccessFlags.PRIVATE | AccessFlags.STATIC | AccessFlags.FINAL | AccessFlags.SYNTHETIC,
+            CopyConstructorNames.FIELD_COUNT, "I", instanceFields(structure).size()));
         byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
         return new Result(Status.ENHANCED, enhanced, null);
     }
@@ -224,6 +228,19 @@ public final class CopyConstructorEnhancer {
     }
 
     /**
+     * The instance fields declared by the class, which the copy constructor copies.
+     */
+    private static List<ClassStructure.Member> instanceFields(ClassStructure structure) {
+        List<ClassStructure.Member> fields = new ArrayList<>();
+        for (ClassStructure.Member field : structure.getFields()) {
+            if (!field.is(AccessFlags.STATIC)) {
+                fields.add(field);
+            }
+        }
+        return fields;
+    }
+
+    /**
      * The copy constructor: calls the copy constructor of the superclass, or the constructor of {@code Object} or
      * {@code Record} and registers the clone, then copies the instance fields declared by the class.
      */
@@ -231,12 +248,7 @@ public final class CopyConstructorEnhancer {
         String owner = structure.getName();
         String superName = structure.getSuperName();
         boolean top = ClassHierarchy.OBJECT.equals(superName) || ClassHierarchy.RECORD.equals(superName);
-        List<ClassStructure.Member> fields = new ArrayList<>();
-        for (ClassStructure.Member field : structure.getFields()) {
-            if (!field.is(AccessFlags.STATIC)) {
-                fields.add(field);
-            }
-        }
+        List<ClassStructure.Member> fields = instanceFields(structure);
         int access = (structure.is(AccessFlags.FINAL) ? AccessFlags.PRIVATE : AccessFlags.PROTECTED)
             | AccessFlags.SYNTHETIC;
         return new MethodSpec(access, INIT, CopyConstructorNames.descriptor(owner), code -> {
@@ -262,7 +274,7 @@ public final class CopyConstructorEnhancer {
 
     /**
      * {@code this.f = original.f} for primitives,
-     * {@code this.f = (T) CopyConstructors.copy(context, original.f, this, Owner.class, "f")} for references.
+     * {@code this.f = (T) CopyConstructors.copy(context, original.f, this, Owner.class, "f", "LT;")} for references.
      */
     private static void copyField(CodeEmitter code, String owner, String name, String descriptor) {
         code.loadReference(THIS);
@@ -279,6 +291,7 @@ public final class CopyConstructorEnhancer {
         code.loadReference(THIS);
         code.loadClass(owner);
         code.loadString(name);
+        code.loadString(descriptor);
         code.invokeStatic(COPY_CONSTRUCTORS, "copy", COPY_DESCRIPTOR);
         if (!OBJECT_DESCRIPTOR.equals(descriptor)) {
             // an internal name for classes, the descriptor for arrays

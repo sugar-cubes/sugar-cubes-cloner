@@ -141,10 +141,11 @@ public abstract class AbstractCopyContext implements CopyContext {
      *
      * @param declaringClass class declaring the field
      * @param field name of the field
+     * @param descriptor descriptor of the type of the field, {@code null} if not known
      * @return field adapter
      */
-    FieldAdapter fieldAdapter(Class<?> declaringClass, String field) {
-        return copierProvider.fieldAdapter(declaringClass, field);
+    FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
+        return copierProvider.fieldAdapter(declaringClass, field, descriptor);
     }
 
     @Override
