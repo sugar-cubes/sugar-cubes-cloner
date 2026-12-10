@@ -115,7 +115,9 @@ in the graph is not copied, as the live objects are.
 
 Records are created by their canonical constructors from the copied components, so the checks of the constructor run
 for the clone too. The components are read from the fields of the record, as Java serialization reads them, not by
-the accessors: an accessor which computes, hides or wraps a value does not change the clone. The components are
+the accessors: an accessor which computes, hides or wraps a value does not change the clone. Only a record whose
+package is not open to the cloner, e.g. a public record of an exported package of a named module with a toolset
+without module opening, is read by its accessors. The components are
 complete together with what they reference: a constructor may read through them, e.g. check the elements of a list or
 copy them into a set. A record in a reference cycle which needs itself ready is reported, see
 [Modes](modes.md#shared-references-and-cycles).

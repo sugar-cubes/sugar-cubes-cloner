@@ -22,4 +22,6 @@ module com.acme.modular {
 
     opens com.acme.modular.open to io.github.sugarcubes.cloner;
 
+    exports com.acme.modular.exported;
+
 }

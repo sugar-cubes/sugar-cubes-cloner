@@ -40,8 +40,10 @@ fun JavaExec.modulePathCheck(vararg expected: String) {
 
 // without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments,
 // fields are reached by reflection in open packages only
-val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails")
-val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true")
+val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails",
+    "exported.record=true")
+val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
+    "exported.record=true")
 
 val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
     description = "Runs the application on the module path: the optional modules of the cloner are not resolved."

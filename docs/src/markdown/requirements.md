@@ -105,7 +105,8 @@ Rules:
 - The other collections of the JDK are copied by their fields or by their own `clone()`, as the page names them.
 - An immutable collection (`List.of()`, `Set.of()`, `Map.of()`) is created from the copies of its elements.
 - A record is created by its canonical constructor from the copies of its components. The components are read from
-  the fields of the record, not by its accessors.
+  the fields of the record, not by its accessors. A record whose fields the cloner cannot access is read by its
+  accessors.
 - A capturing lambda is created again with the copies of the captured values. A lambda which captures nothing is
   shared.
 - An array is copied with the copies of its elements. An empty array is shared.

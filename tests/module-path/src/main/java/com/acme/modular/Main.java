@@ -15,7 +15,9 @@
  */
 package com.acme.modular;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 
@@ -23,6 +25,7 @@ import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.Toolsets;
 
+import com.acme.modular.exported.Point;
 import com.acme.modular.open.Line;
 
 /**
@@ -49,6 +52,8 @@ public final class Main {
         results.put("open.noArgs", check("open.noArgs", () -> Cloners.clone(line).isCopyOf(line)));
         com.acme.modular.closed.Order closed = new com.acme.modular.closed.Order("o-2", "sugar");
         results.put("closed", check("closed", () -> Cloners.clone(closed).isCopyOf(closed)));
+        Point point = new Point(1, new ArrayList<>(List.of("a")));
+        results.put("exported.record", check("exported.record", () -> Cloners.clone(point).isCopyOf(point)));
         System.out.println(Toolsets.defaults());
         results.forEach((name, value) -> System.out.println(name + "=" + value));
         for (String arg : args) {
