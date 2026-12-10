@@ -151,7 +151,9 @@ public interface CopyContext {
 
     /**
      * Registers a task which is invoked when the whole object graph is copied, e.g. to rebuild a container whose
-     * structure depends on hash codes of copied objects. Tasks are invoked in a single thread.
+     * structure depends on hash codes of copied objects. Tasks are invoked in a single thread, in the order of their
+     * registration. A task may copy objects and register other tasks: the copies are completed and the other tasks
+     * are invoked before the cloning ends.
      *
      * @param task task
      */

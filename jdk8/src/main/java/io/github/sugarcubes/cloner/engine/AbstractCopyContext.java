@@ -600,21 +600,25 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
-     * Invokes the tasks registered with {@link #afterCopy(Callable)}. Must be called after {@link #complete()}.
+     * Invokes the tasks registered with {@link #afterCopy(Callable)}. Must be called after {@link #complete()}. The
+     * tasks may copy objects and register other tasks: the copies are completed and the tasks are invoked until no
+     * task remains.
      *
-     * @throws Exception if something went wrong
+     * @throws Throwable if something went wrong
      */
-    public void runAfterCopy() throws Exception {
-        List<Callable<?>> tasks;
-        synchronized (this) {
-            tasks = afterCopy;
-            afterCopy = null;
-        }
-        if (tasks != null) {
+    public void runAfterCopy() throws Throwable {
+        for (List<Callable<?>> tasks = takeAfterCopy(); tasks != null; tasks = takeAfterCopy()) {
             for (Callable<?> task : tasks) {
                 task.call();
             }
+            complete();
         }
+    }
+
+    private synchronized List<Callable<?>> takeAfterCopy() {
+        List<Callable<?>> tasks = afterCopy;
+        afterCopy = null;
+        return tasks;
     }
 
     /**
