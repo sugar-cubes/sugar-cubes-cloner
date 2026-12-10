@@ -136,6 +136,17 @@ final class TypeCopiers {
     }
 
     /**
+     * Tells whether the copying of the type is configured by the annotation {@link TypeCopier} of the type or by the
+     * shallow mode: its instances are not constants of classes.
+     *
+     * @param type type
+     * @return {@code true} if configured
+     */
+    boolean hasConfiguredCopying(Class<?> type) {
+        return shallows.contains(type) || type.getDeclaredAnnotation(TypeCopier.class) != null;
+    }
+
+    /**
      * Tells whether values of the declared type are of this very class: a final class or an enum whose constants
      * have no bodies.
      *

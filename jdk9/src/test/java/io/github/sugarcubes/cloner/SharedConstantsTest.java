@@ -61,6 +61,39 @@ public class SharedConstantsTest {
 
     }
 
+    /**
+     * Copied by the copier of its annotation.
+     */
+    @TypeCopier(MoneyCopier.class)
+    static final class Money {
+
+        int cents;
+
+    }
+
+    public static final class MoneyCopier implements ObjectCopier<Money> {
+
+        @Override
+        public Money copy(Money original, CopyContext context) {
+            Money clone = context.register(new Money());
+            clone.cents = original.cents;
+            return clone;
+        }
+
+    }
+
+    static final class Price {
+
+        static final Money ZERO = new Money();
+
+        static final Options DEFAULTS = new Options();
+
+        Money money = ZERO;
+
+        Options options = DEFAULTS;
+
+    }
+
     static class Base {
 
         static final Options BASE_DEFAULTS = new Options();
@@ -277,6 +310,23 @@ public class SharedConstantsTest {
             .build();
 
         Assertions.assertSame(replacement, cloner.clone(new Settings()).options);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void annotatedCopierOfTheTypeWins(CloningMode mode) {
+        Price clone = cloner(mode).clone(new Price());
+
+        Assertions.assertNotSame(Price.ZERO, clone.money);
+        Assertions.assertSame(Price.DEFAULTS, clone.options);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void shallowTypeIsNotShared(CloningMode mode) {
+        Settings clone = Cloners.builder().mode(mode).shallow(Options.class).build().clone(new Settings());
+
+        Assertions.assertNotSame(Settings.DEFAULTS, clone.options);
     }
 
     @ParameterizedTest

@@ -170,6 +170,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
             return false;
         }
         return typePolicy.getAction(type) == CopyAction.DEFAULT && !customCopierTypes.contains(type)
+            && !typeCopiers.hasConfiguredCopying(type)
             && (objectPolicy == null || objectPolicy.getAction(value) == CopyAction.DEFAULT);
     }
 
