@@ -16,6 +16,9 @@ which keeps its glyphs by soft references: a copy would fail. The color spaces, 
 AWT (`ColorSpace`, `ICC_Profile`, `ColorModel`) are shared too: a profile owns native memory, and the JDK compares the
 color space of an image with its own sRGB instance.
 
+A `BufferedImage` is copied with its pixels. The surfaces which the JDK caches for drawing are not copied, the clone
+builds its own: drawing on the clone does not touch the original.
+
 Constants which the JDK compares by identity are shared as well, a copy would not equal them: `TextAttribute`,
 `Format.Field`, `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key` and its values, `StyleConstants`,
 `HTML.Tag`, `HTML.Attribute`, `CSS.Attribute`, the attributes of `javax.print` and logging `Level`s.

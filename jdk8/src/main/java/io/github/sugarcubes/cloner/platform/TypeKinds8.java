@@ -176,6 +176,15 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
+     * Caches of an object which it builds again, with all their subtypes, given by name. The surface manager of an
+     * image caches native surfaces over the pixels of the image: with a copy of it drawing on the clone would paint
+     * the original.
+     */
+    private static final List<String> DISCARDED_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "sun.awt.image.SurfaceManager"
+    ));
+
+    /**
      * Objects of the running JVM with all their subtypes, given by name: they appeared in later JDKs or in modules the
      * cloner does not require. Arenas and scopes of memory segments own native memory: a copy would free it again
      * (double free) and a segment of a copied scope would outlive the memory; with the scope shared, a copied native
@@ -211,10 +220,12 @@ class TypeKinds8 implements TypeKinds {
     /**
      * Connections of databases and what runs on them, with all their subtypes, given by name: the cloner does not
      * require the module {@code java.sql}. A copy would work in the session of the original, free the same native
-     * database twice (SQLite) or copy the whole database (HSQLDB in memory).
+     * database twice (SQLite) or copy the whole database (HSQLDB in memory). Also the drawing contexts and the native
+     * surfaces of the module {@code java.desktop}: a copy would draw on the surface of the original.
      */
     private static final List<String> UNCOPYABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
-        "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet", "javax.sql.PooledConnection"
+        "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet", "javax.sql.PooledConnection",
+        "java.awt.Graphics", "sun.java2d.SurfaceData"
     ));
 
     /**
@@ -256,7 +267,7 @@ class TypeKinds8 implements TypeKinds {
         if (isListedUncopyable(type)) {
             return Kind.UNCOPYABLE;
         }
-        if (DISCARDED_TYPE_NAMES.contains(type.getName())) {
+        if (DISCARDED_TYPE_NAMES.contains(type.getName()) || isSubtypeByName(type, DISCARDED_SUPER_TYPE_NAMES)) {
             return Kind.DISCARDED;
         }
         return Kind.OTHER;
