@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
@@ -59,14 +60,23 @@ final class TypeCopiers {
     private final ModelCopiers models;
 
     /**
+     * Tells whether the copier of an object of the type is chosen per object: by an object policy or by a predefined
+     * clone.
+     */
+    private final Predicate<Class<?>> chosenPerObject;
+
+    /**
      * Creates the copiers.
      *
      * @param toolset low-level tools
      * @param typePolicy type policy
      * @param shallows shallow-mode types, copied: later changes of the set do not change the copiers
      * @param models copiers by the models of the types
+     * @param chosenPerObject tells whether the copier of an object of the type is chosen per object
      */
-    TypeCopiers(Toolset toolset, CopyPolicy<Class<?>> typePolicy, Set<Class<?>> shallows, ModelCopiers models) {
+    TypeCopiers(Toolset toolset, CopyPolicy<Class<?>> typePolicy, Set<Class<?>> shallows, ModelCopiers models,
+        Predicate<Class<?>> chosenPerObject) {
+        this.chosenPerObject = chosenPerObject;
         this.toolset = toolset;
         this.typePolicy = typePolicy;
         this.shallows = new HashSet<>(shallows);
@@ -233,8 +243,8 @@ final class TypeCopiers {
             return ObjectCopier.CLONEABLE;
         }
         if (Modifier.isFinal(componentType.getModifiers())
-            && typePolicy.getAction(componentType) == CopyAction.ORIGINAL) {
-            // there is no mutable subtype of componentType, so, we can shallow clone array
+            && typePolicy.getAction(componentType) == CopyAction.ORIGINAL && !chosenPerObject.test(componentType)) {
+            // every element is of this type and is shared, whatever the object: the array is cloned shallowly
             return ObjectCopier.CLONEABLE;
         }
         return ObjectCopier.OBJECT_ARRAY;

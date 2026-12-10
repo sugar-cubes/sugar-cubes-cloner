@@ -136,14 +136,16 @@ Rules:
 - The annotations `@TypePolicy`, `@FieldPolicy` and `@TypeCopier` on a class or a field set the same in the code of
   the class.
 - A type in the shallow mode is copied with its fields referencing the original values.
-- Two different settings for one type make the building of the cloner fail, whatever the order of the calls.
+- A type gets one setting: an action, a copier or the shallow mode. A second setting for the same type fails in the
+  builder, whatever the order of the calls. The same holds for the settings of one object.
 - A built cloner does not change when its builder is changed afterwards.
 
 Acceptance criteria:
 
 - Each setting of the builder has a test which shows its effect on a clone (`CopyPolicyTest`,
   `PredicateActionsTest`, `ReflectionClonerBuilderTest`, `ShallowCloneTest`, `FieldValuesTest`).
-- A conflict of settings is reported when the cloner is built, with a message which names the type.
+- A conflict of settings is reported by the call of the builder which makes it, with a message which names the
+  type or the object (`SettingsPrecedenceTest`).
 
 ### Modes (F-modes) { #F-modes }
 
@@ -359,8 +361,5 @@ The cloner does not meet these requirements yet. Each has an issue.
   ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
 - [F-errors](#F-errors): after a failure in the parallel mode the running tasks are not awaited
   ([#25](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/25)).
-- [F-configuration](#F-configuration): conflicting settings for one type depend on the order of the calls, and a
-  predefined clone of an object of a shared type is ignored
-  ([#30](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/30)).
 - [F-jdk-types](#F-jdk-types): a constant read while its class is being initialized is taken for `null`
   ([#31](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/31)).

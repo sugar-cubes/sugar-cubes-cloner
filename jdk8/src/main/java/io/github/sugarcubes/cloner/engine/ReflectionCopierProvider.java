@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Array;
 import java.lang.reflect.Field;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.Map;
@@ -52,6 +53,17 @@ public final class ReflectionCopierProvider implements CopierProvider {
      * Object policy.
      */
     private final CopyPolicy<Object> objectPolicy;
+
+    /**
+     * The types whose copiers are chosen per object.
+     */
+    private final ObjectChoices objectChoices;
+
+    /**
+     * Whether some objects have predefined clones which have priority over their types, see {@link ObjectChoices}:
+     * not so in most cloners.
+     */
+    private final boolean predefined;
 
     /**
      * Type policy.
@@ -91,13 +103,15 @@ public final class ReflectionCopierProvider implements CopierProvider {
     private ReflectionCopierProvider(Builder builder) {
         this.toolset = builder.toolset;
         this.objectPolicy = builder.objectPolicy;
+        this.objectChoices = new ObjectChoices(objectPolicy != null, builder.predefined);
+        this.predefined = objectChoices.hasPredefined();
         this.typePolicy = builder.typePolicy;
         // the copiers by fields ask whether values are shared (the cache of copiers) only when they are created
         FieldsCopiers fieldsCopiers = new FieldsCopiers(toolset, builder.fieldPolicy, builder.fieldValues,
             this::sharesValues, builder.generatedCopiers, builder.caches);
         ModelCopiers models = new ModelCopiers(toolset, builder.fieldPolicy, builder.fieldValues,
             builder.copyConstructors, fieldsCopiers, builder.caches);
-        this.typeCopiers = new TypeCopiers(toolset, typePolicy, builder.shallows, models);
+        this.typeCopiers = new TypeCopiers(toolset, typePolicy, builder.shallows, models, objectChoices::appliesTo);
         this.copiers = builder.caches.create(
             type -> processAction(typePolicy.getAction(type), () -> typeCopiers.find(type)));
         builder.copiers.forEach(this.copiers::putIfAbsent);
@@ -187,7 +201,11 @@ public final class ReflectionCopierProvider implements CopierProvider {
 
     @HotPath("every object in the parallel and the recursive modes and with an object policy")
     @Override
+    @SuppressWarnings("unchecked")
     public <T> ObjectCopier<T> getCopier(T original) {
+        if (predefined && objectChoices.isPredefined(original)) {
+            return (ObjectCopier<T>) ObjectChoices.PREDEFINED;
+        }
         if (objectPolicy != null) {
             return ChoosingCopier.chooseFor(original,
                 processAction(objectPolicy.getAction(original), () -> copiers.get(original.getClass())));
@@ -203,7 +221,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
      */
     @Override
     public ObjectCopier<?> typeCopier(Class<?> type) {
-        return objectPolicy != null ? null : copiers.get(type);
+        return objectChoices.appliesTo(type) ? null : copiers.get(type);
     }
 
     /**
@@ -238,7 +256,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
      * @return {@code true} if the values are always shared
      */
     private boolean sharesValues(Class<?> type) {
-        if (objectPolicy != null || type.isPrimitive() || !TypeCopiers.isExact(type)) {
+        if (objectChoices.appliesTo(type) || type.isPrimitive() || !TypeCopiers.isExact(type)) {
             return false;
         }
         ObjectCopier<?> known = copiers.getIfPresent(type);
@@ -264,6 +282,8 @@ public final class ReflectionCopierProvider implements CopierProvider {
         private final Toolset toolset;
 
         private CopyPolicy<Object> objectPolicy;
+
+        private Collection<Object> predefined = Collections.emptyList();
 
         private CopyPolicy<Class<?>> typePolicy = CopyPolicy.defaultPolicy();
 
@@ -300,6 +320,18 @@ public final class ReflectionCopierProvider implements CopierProvider {
             this.objectPolicy = objectPolicy;
             this.typePolicy = typePolicy;
             this.fieldPolicy = fieldPolicy;
+            return this;
+        }
+
+        /**
+         * Sets the originals whose predefined clones have priority over their types and over the object policy: the
+         * objects which the provider would share or clear otherwise.
+         *
+         * @param originals originals
+         * @return this builder
+         */
+        Builder predefined(Collection<Object> originals) {
+            this.predefined = originals;
             return this;
         }
 

@@ -37,6 +37,10 @@ Cloner cloner = Cloners.builder()
 `typeAction(String, ...)` matches the class by its name in any class loader, without loading it: an absent class is
 not an error.
 
+A class gets one setting: an action, a [copier](#custom-copiers) or the [shallow mode](#shallow-mode-of-a-type). A
+second one for the same class fails with `IllegalArgumentException`, whatever the order of the calls. Predicates and
+policies are not checked against it: they match classes the builder does not know.
+
 ## Fields
 
 ```java
@@ -84,8 +88,14 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
+A setting of an object has priority over the setting of its type. The predefined clone is used also for an object
+which its type shares or clears, a `String` or an instance of a type with `CopyAction.ORIGINAL`: in fields, in arrays
+and in collections. An object gets one setting: an action, a predefined clone or `singleton()`. A second one fails
+with `IllegalArgumentException`.
+
 Object actions and object policies are asked for every copied object, which slows cloning down; prefer type and field
-actions. `singleton()` and `clone()` cost nothing per object.
+actions. `singleton()` and `clone()` cost nothing per object, unless the type of the object is shared or cleared
+otherwise: then the objects of that class are looked up one by one.
 
 ## Constants of classes
 

@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -104,6 +105,12 @@ public final class ReflectionClonerBuilder {
      * Names of the classes with actions, see {@link #typeAction(String, CopyAction)}.
      */
     private final Set<String> typeNames = new HashSet<>();
+
+    /**
+     * What is set for a type, by the name of its class: an action, a copier or the shallow mode. A type gets one of
+     * them, whatever the order of the calls.
+     */
+    private final Map<String, String> typeSettings = new HashMap<>();
 
     /**
      * Custom field copy policy.
@@ -233,17 +240,19 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers action for object. Usage of object actions significantly slows down cloning process, thus,
-     * type and field policies should be used if possible.
+     * Registers action for object. It has priority over the settings of the type of the object. Usage of object
+     * actions significantly slows down cloning process, thus, type and field policies should be used if possible.
      *
      * @param original original object
      * @param action action
      * @return same builder instance
+     * @throws IllegalArgumentException if an action or a clone is set for the object already
      */
     public ReflectionClonerBuilder objectAction(Object original, CopyAction action) {
         Checks.argNotNull(original, "Original");
         Checks.argNotNull(action, "Action");
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
+        Checks.illegalArg(clones.containsKey(original), "Clone for %s already set.", original);
         if (action != CopyAction.DEFAULT) {
             objectActions.put(original, action);
         }
@@ -262,19 +271,20 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers action for type.
+     * Registers action for type. A type gets one of an action, a copier ({@link #copier(Class, ObjectCopier)}) and the
+     * shallow mode ({@link #shallow(Class)}), whatever the order of the calls.
      *
      * @param type object type
      * @param action action
      * @return same builder instance
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder typeAction(Class<?> type, CopyAction action) {
         Checks.argNotNull(type, "Type");
         Checks.argNotNull(action, "Action");
-        Checks.illegalArg(typeActions.containsKey(type), "Action for %s already set.", type);
+        set(type, "an action");
         if (action != CopyAction.DEFAULT) {
             typeActions.put(type, action);
-            copiers.remove(type);
         }
         return this;
     }
@@ -291,6 +301,7 @@ public final class ReflectionClonerBuilder {
         Checks.argNotNull(type, "Type");
         Checks.argNotNull(action, "Action");
         Checks.illegalArg(!typeNames.add(type), "Action for %s already set.", type);
+        Checks.illegalArg(typeSettings.containsKey(type), "%s already has %s.", type, typeSettings.get(type));
         return typeAction(new TypeName(type), action);
     }
 
@@ -432,31 +443,36 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers copier for type.
+     * Registers copier for type. A type gets one of an action ({@link #typeAction(Class, CopyAction)}), a copier and
+     * the shallow mode ({@link #shallow(Class)}), whatever the order of the calls.
      *
      * @param type object type
      * @param copier copier
      * @return same builder instance
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder copier(Class<?> type, ObjectCopier<?> copier) {
         Checks.argNotNull(type, "Type");
         Checks.argNotNull(copier, "Copier");
-        Checks.illegalArg(copiers.containsKey(type), "Copier for %s already set.", type);
+        set(type, "a copier");
         copiers.put(type, copier);
         return this;
     }
 
     /**
-     * Registers clone for the object.
+     * Registers clone for the object. It has priority over the settings of the type of the object: the clone is used
+     * also for an object of a type which is shared or cleared, such as a string.
      *
      * @param original original object
      * @param clone clone
      * @return same builder instance
+     * @throws IllegalArgumentException if a clone or an action is set for the object already
      */
     public ReflectionClonerBuilder clone(Object original, Object clone) {
         Checks.argNotNull(original, "Original");
         Checks.argNotNull(clone, "Clone");
         Checks.illegalArg(clones.get(original) != null, "Clone for %s already set.", original);
+        Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
         clones.put(original, clone);
         return this;
     }
@@ -470,6 +486,7 @@ public final class ReflectionClonerBuilder {
     public ReflectionClonerBuilder singleton(Object singleton) {
         Checks.argNotNull(singleton, "Singleton");
         Checks.illegalArg(clones.get(singleton) != null, "Singleton %s already registered.", singleton);
+        Checks.illegalArg(objectActions.containsKey(singleton), "Action for %s already set.", singleton);
         clones.put(singleton, singleton);
         return this;
     }
@@ -560,19 +577,32 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers type to be copied in shallow mode, i.e. field values won't be cloned.
+     * Registers type to be copied in shallow mode, i.e. field values won't be cloned. A type gets one of an action
+     * ({@link #typeAction(Class, CopyAction)}), a copier ({@link #copier(Class, ObjectCopier)}) and the shallow mode,
+     * whatever the order of the calls.
      *
      * @param type type
      * @return same builder instance
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder shallow(Class<?> type) {
         Checks.argNotNull(type, "Type");
-        Checks.illegalArg(typeActions.containsKey(type), "Action for %s already set.", type);
-        Checks.illegalArg(copiers.containsKey(type), "Copier for %s already set.", type);
-        Checks.illegalArg(shallows.contains(type), "Shallow mode already enabled for %s.", type);
-        copiers.remove(type);
+        set(type, "the shallow mode");
         shallows.add(type);
         return this;
+    }
+
+    /**
+     * Remembers what is set for the type: an action, a copier or the shallow mode.
+     *
+     * @throws IllegalArgumentException if something is set for the type already
+     */
+    private void set(Class<?> type, String setting) {
+        String name = type.getName();
+        Checks.illegalArg(typeSettings.containsKey(name), "%s already has %s: a type gets one of an action, a copier "
+            + "and the shallow mode.", type, typeSettings.get(name));
+        Checks.illegalArg(typeNames.contains(name), "%s already has an action by its name.", type);
+        typeSettings.put(name, setting);
     }
 
     /**
@@ -614,9 +644,12 @@ public final class ReflectionClonerBuilder {
      */
     private ReflectionCopierProvider provider() {
         Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
-        if (copiesByDefault(toolset)) {
-            return ClonerAssembly.defaultProvider();
-        }
+        ReflectionCopierProvider provider = copiesByDefault(toolset) ? ClonerAssembly.defaultProvider()
+            : providerBuilder(toolset).build();
+        return ClonerAssembly.withPredefined(provider, () -> providerBuilder(toolset), clones.keySet());
+    }
+
+    private ReflectionCopierProvider.Builder providerBuilder(Toolset toolset) {
         return ReflectionCopierProvider.builder(toolset)
             .policies(CopyPolicies.objectPolicy(objectPolicy, objectActions),
                 CopyPolicies.typePolicy(typePolicy, typeActions, typePredicateActions),
@@ -626,8 +659,7 @@ public final class ReflectionClonerBuilder {
             .shallows(shallows)
             .generatedCopiers(generatedCopiers)
             .copyConstructors(copyConstructors)
-            .sharedConstants(sharedConstants)
-            .build();
+            .sharedConstants(sharedConstants);
     }
 
     /**

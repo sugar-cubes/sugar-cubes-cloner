@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -67,6 +68,22 @@ public final class ClonerAssembly {
      */
     public static ReflectionCopierProvider defaultProvider() {
         return DEFAULT_PROVIDER.get();
+    }
+
+    /**
+     * Returns the provider of copiers of a cloner with predefined clones. A predefined clone of an object has priority
+     * over what its type or the object policy says: if the provider shares or clears some of the originals, another
+     * provider of the same settings is built, which chooses the copiers of such objects per object.
+     *
+     * @param provider provider of copiers of the settings
+     * @param settings builder of a provider of the same settings
+     * @param originals objects with predefined clones
+     * @return the provider, or the one which looks the originals up
+     */
+    public static ReflectionCopierProvider withPredefined(ReflectionCopierProvider provider,
+        Supplier<ReflectionCopierProvider.Builder> settings, Collection<Object> originals) {
+        List<Object> overridden = ObjectChoices.copiedTrivially(provider, originals);
+        return overridden.isEmpty() ? provider : settings.get().predefined(overridden).build();
     }
 
     /**
