@@ -15,10 +15,7 @@
  */
 package io.github.sugarcubes.cloner.agent;
 
-import java.util.Collections;
-import java.util.Map;
 import java.util.Optional;
-import java.util.WeakHashMap;
 
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
@@ -40,9 +37,17 @@ final class BytecodeEngines {
     private final Optional<BytecodeBackend> common = commonEngine();
 
     /**
-     * Engines on the ASM of other class loaders, by the class loader of ASM.
+     * Engines on the ASM of other class loaders, by the class of ASM. The engine refers to the class loader of ASM:
+     * kept by the class, it lives as long as that loader and does not hold it, as a value of a weak map would.
      */
-    private final Map<ClassLoader, BytecodeBackend> bridged = Collections.synchronizedMap(new WeakHashMap<>());
+    private final ClassValue<BytecodeBackend> bridged = new ClassValue<BytecodeBackend>() {
+
+        @Override
+        protected BytecodeBackend computeValue(Class<?> asm) {
+            return newBackend(new AsmBridgeLoader(BytecodeEngines.class.getClassLoader(), asm.getClassLoader()));
+        }
+
+    };
 
     private static Optional<BytecodeBackend> commonEngine() {
         Optional<BytecodeBackend> jvm = JdkPlatform.current().classDefiner().classFileBackend();
@@ -65,16 +70,15 @@ final class BytecodeEngines {
         if (common.isPresent()) {
             return common;
         }
-        ClassLoader asm;
+        Class<?> asm;
         try {
-            asm = Class.forName(ASM_CLASS, false, loader).getClassLoader();
+            asm = Class.forName(ASM_CLASS, false, loader);
         }
         catch (ClassNotFoundException | LinkageError e) {
             // no ASM
             return Optional.empty();
         }
-        return Optional.of(bridged.computeIfAbsent(asm,
-            key -> newBackend(new AsmBridgeLoader(BytecodeEngines.class.getClassLoader(), key))));
+        return Optional.of(bridged.get(asm));
     }
 
     private static BytecodeBackend newBackend(ClassLoader loader) {

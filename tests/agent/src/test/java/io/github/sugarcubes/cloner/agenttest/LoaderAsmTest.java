@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.agenttest;
 
 import java.io.File;
+import java.lang.ref.WeakReference;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
@@ -49,6 +50,33 @@ class LoaderAsmTest {
             Assertions.assertNotSame(type.getMethod("getTags").invoke(item), type.getMethod("getTags").invoke(clone));
             Assertions.assertEquals(type.getMethod("getTags").invoke(item), type.getMethod("getTags").invoke(clone));
         }
+    }
+
+    /**
+     * The agent keeps the engine made for the ASM of a class loader as long as that loader lives, not longer: an
+     * application which is deployed again leaves no class loader behind.
+     */
+    @Test
+    void closedLoadersWithAsmAreCollected() throws Exception {
+        List<WeakReference<ClassLoader>> loaders = new ArrayList<>();
+        for (int k = 0; k < 5; k++) {
+            try (URLClassLoader loader = new URLClassLoader(urls(System.getProperty("loader.classpath")),
+                ClassLoader.getSystemClassLoader())) {
+                Assertions.assertTrue(CopyConstructorChecks.hasCopyConstructor(loader.loadClass("com.acme.loaded.Item")));
+                loaders.add(new WeakReference<>(loader));
+            }
+        }
+
+        for (int attempt = 0; attempt < 50 && alive(loaders) > 0; attempt++) {
+            System.gc();
+            Thread.sleep(100);
+        }
+
+        Assertions.assertEquals(0, alive(loaders));
+    }
+
+    private static long alive(List<WeakReference<ClassLoader>> loaders) {
+        return loaders.stream().filter(loader -> loader.get() != null).count();
     }
 
     private static URL[] urls(String classpath) throws MalformedURLException {
