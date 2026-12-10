@@ -18,8 +18,11 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.CopyAction;
@@ -44,7 +47,9 @@ public final class CopyPolicies {
      * @return policy, {@code null} if there is neither a policy nor actions: the copiers do not depend on the objects
      */
     public static CopyPolicy<Object> objectPolicy(CopyPolicy<Object> policy, Map<Object, CopyAction> actions) {
-        return policy != null || !actions.isEmpty() ? compound(policy, actions, Collections.emptyMap(), null) : null;
+        // by identity: objects of the graph are matched without calling their equals() and hashCode()
+        return policy != null || !actions.isEmpty()
+            ? compound(policy, actions, IdentityHashMap::new, Collections.emptyMap(), null) : null;
     }
 
     /**
@@ -57,7 +62,7 @@ public final class CopyPolicies {
      */
     public static CopyPolicy<Class<?>> typePolicy(CopyPolicy<Class<?>> policy, Map<Class<?>, CopyAction> actions,
         Map<Predicate<Class<?>>, CopyAction> predicateActions) {
-        return compound(policy, actions, predicateActions, new AnnotatedTypeCopyPolicy());
+        return compound(policy, actions, LinkedHashMap::new, predicateActions, new AnnotatedTypeCopyPolicy());
     }
 
     /**
@@ -70,17 +75,18 @@ public final class CopyPolicies {
      */
     public static CopyPolicy<Field> fieldPolicy(CopyPolicy<Field> policy, Map<Field, CopyAction> actions,
         Map<Predicate<Field>, CopyAction> predicateActions) {
-        return compound(policy, actions, predicateActions, new AnnotatedFieldCopyPolicy());
+        return compound(policy, actions, LinkedHashMap::new, predicateActions, new AnnotatedFieldCopyPolicy());
     }
 
     private static <I> CopyPolicy<I> compound(CopyPolicy<I> policy, Map<I, CopyAction> actions,
+        Function<Map<I, CopyAction>, Map<I, CopyAction>> mapCopyConstructor,
         Map<Predicate<I>, CopyAction> predicateActions, CopyPolicy<I> fallback) {
         List<CopyPolicy<I>> policies = new ArrayList<>();
         if (policy != null) {
             policies.add(policy);
         }
         if (!actions.isEmpty()) {
-            policies.add(new ExactPolicy<>(actions));
+            policies.add(new ExactPolicy<>(actions, mapCopyConstructor));
         }
         if (!predicateActions.isEmpty()) {
             policies.add(new PredicatePolicy<>(predicateActions));
