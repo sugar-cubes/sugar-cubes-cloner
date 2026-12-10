@@ -45,10 +45,10 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 class CopyConstructorProcessorTest {
 

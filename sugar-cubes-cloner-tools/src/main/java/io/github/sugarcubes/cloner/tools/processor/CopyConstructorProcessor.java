@@ -37,8 +37,8 @@ import javax.tools.StandardLocation;
 
 import com.sun.source.util.JavacTask;
 
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 /**
  * Annotation processor which adds copy constructors (see {@code io.github.sugarcubes.cloner.generation.CopyConstructors})

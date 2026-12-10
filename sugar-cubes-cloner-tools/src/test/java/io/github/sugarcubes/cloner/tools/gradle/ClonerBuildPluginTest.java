@@ -34,10 +34,10 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 class ClonerBuildPluginTest {
 

@@ -15,11 +15,16 @@
  */
 package io.github.sugarcubes.cloner.tools;
 
+import java.io.File;
 import java.io.IOException;
+import java.lang.module.Configuration;
+import java.lang.module.ModuleFinder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -33,8 +38,8 @@ import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 
 /**
- * The classes of the cloner copied into the build tools: Java 8 class files, which reference only the JDK, ASM and
- * each other, so the build tools need no other class of the cloner.
+ * The classes of the cloner compiled into the build tools: Java 8 class files in the packages of the build tools, which
+ * reference only the JDK, ASM and each other, so the build tools need no other class of the cloner.
  */
 class ClonerClassesTest {
 
@@ -48,21 +53,26 @@ class ClonerClassesTest {
 
     private static final Pattern TYPE_IN_DESCRIPTOR = Pattern.compile("L([\\w/$]+);");
 
-    private static final List<String> ALLOWED = List.of("java/", "org/objectweb/asm/",
-        "io/github/sugarcubes/cloner/bytecode/", "io/github/sugarcubes/cloner/enhancement/");
+    private static final List<String> PACKAGES = List.of("io/github/sugarcubes/cloner/tools/bytecode/",
+        "io/github/sugarcubes/cloner/tools/enhancement/");
+
+    private static final List<String> ALLOWED = Stream.concat(Stream.of("java/", "org/objectweb/asm/"),
+        PACKAGES.stream()).collect(Collectors.toList());
 
     @Test
     void copiedClassesNeedOnlyTheJdkAsmAndEachOther() throws IOException {
-        Path root = Paths.get(System.getProperty("cloner.classes"));
-        List<Path> files;
-        try (Stream<Path> walk = Files.walk(root)) {
-            files = walk.filter(file -> file.toString().endsWith(".class")).collect(Collectors.toList());
+        Path root = Paths.get(System.getProperty("tools.classes"));
+        List<Path> files = new ArrayList<>();
+        for (String name : PACKAGES) {
+            try (Stream<Path> walk = Files.walk(root.resolve(name))) {
+                walk.filter(file -> file.toString().endsWith(".class")).forEach(files::add);
+            }
         }
         Set<String> names = files.stream()
             .map(file -> root.relativize(file).toString().replace('\\', '/').replaceAll("\\.class$", ""))
             .collect(Collectors.toSet());
-        Assertions.assertTrue(names.contains("io/github/sugarcubes/cloner/enhancement/CopyConstructorEnhancer"));
-        Assertions.assertTrue(names.contains("io/github/sugarcubes/cloner/bytecode/AsmBytecodeBackend"));
+        Assertions.assertTrue(names.contains("io/github/sugarcubes/cloner/tools/enhancement/CopyConstructorEnhancer"));
+        Assertions.assertTrue(names.contains("io/github/sugarcubes/cloner/tools/bytecode/AsmBytecodeBackend"));
 
         for (Path file : files) {
             byte[] bytes = Files.readAllBytes(file);
@@ -72,6 +82,21 @@ class ClonerClassesTest {
                     String.format("%s references %s", file, type));
             }
         }
+    }
+
+    @Test
+    void buildToolsAndClonerShareAModulePath() {
+        // the jar of the build tools and ASM, the jar of the cloner
+        Path[] jars = Stream.concat(Arrays.stream(System.getProperty("processor.classpath").split(File.pathSeparator)),
+            Stream.of(System.getProperty("cloner.jar"))).map(Paths::get).toArray(Path[]::new);
+        Configuration configuration = ModuleLayer.boot().configuration().resolve(ModuleFinder.of(jars),
+            ModuleFinder.of(), List.of("io.github.sugarcubes.cloner.tools", "io.github.sugarcubes.cloner"));
+
+        // as the launcher does with --module-path: one class loader, where a package of two modules fails
+        ModuleLayer layer = ModuleLayer.boot().defineModulesWithOneLoader(configuration,
+            ClassLoader.getPlatformClassLoader());
+
+        Assertions.assertTrue(layer.findModule("io.github.sugarcubes.cloner.tools").isPresent());
     }
 
     /**

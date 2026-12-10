@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer.Status;
+import io.github.sugarcubes.cloner.tools.enhancement.CopyConstructorEnhancer.Status;
 
 class ClassesDirectoryEnhancerTest {
 

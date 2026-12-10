@@ -41,11 +41,11 @@ import javax.tools.StandardLocation;
 
 import org.objectweb.asm.Opcodes;
 
-import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
-import io.github.sugarcubes.cloner.enhancement.ClassFiles;
-import io.github.sugarcubes.cloner.enhancement.ClassHierarchy;
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassHierarchy;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 /**
  * Classes as the processor sees them: types of the compilation and of the classpath by the language model; whether a

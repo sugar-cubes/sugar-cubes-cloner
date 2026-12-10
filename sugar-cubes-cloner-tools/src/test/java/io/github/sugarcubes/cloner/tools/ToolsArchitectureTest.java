@@ -17,7 +17,6 @@ package io.github.sugarcubes.cloner.tools;
 
 import static com.tngtech.archunit.base.DescribedPredicate.not;
 import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAPackage;
-import static com.tngtech.archunit.core.domain.JavaClass.Predicates.resideInAnyPackage;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
@@ -28,7 +27,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * The rules of the architecture of the build tools: the common part in {@code tools}, the annotation processor, the
- * Maven and the Gradle plugins on it; of the cloner they use only the classes copied into their jar.
+ * Maven and the Gradle plugins on it; of the cloner they use only the classes compiled into their jar, in their own
+ * packages.
  *
  * @author Maxim Butov
  */
@@ -43,10 +43,11 @@ class ToolsArchitectureTest {
         .importPackages(TOOLS);
 
     @Test
-    void usesOnlyCopiedClassesOfCloner() {
-        // see ClonerClassesTest: the jar has the packages bytecode and enhancement of the cloner
-        noClasses().should().dependOnClassesThat(resideInAPackage(CLONER + "..")
-                .and(not(resideInAnyPackage(TOOLS + "..", CLONER + ".bytecode..", CLONER + ".enhancement.."))))
+    void usesNoClassOfCloner() {
+        // see ClonerClassesTest: the packages bytecode and enhancement of the cloner are tools.bytecode and
+        // tools.enhancement in the jar
+        noClasses().should()
+            .dependOnClassesThat(resideInAPackage(CLONER + "..").and(not(resideInAPackage(TOOLS + ".."))))
             .check(CLASSES);
     }
 

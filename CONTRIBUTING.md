@@ -215,7 +215,7 @@ The dependencies of the packages are tests of [ArchUnit](https://www.archunit.or
 [ArchitectureTest](jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java) checks the classes of all
 `jdk*` modules (no cycles between the packages, the layers of the implementation, the API independent of it except a
 few entry points), [ToolsArchitectureTest](sugar-cubes-cloner-tools/src/test/java/io/github/sugarcubes/cloner/tools/ToolsArchitectureTest.java)
-the build tools (they use only the classes of the cloner copied into their jar).
+the build tools (they use only the classes of the cloner compiled into their jar under their own packages).
 
 ## API compatibility
 

@@ -37,8 +37,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
 
 /**
  * The processor in compilations which differ from the usual one: masks written by hand, no class output directory,

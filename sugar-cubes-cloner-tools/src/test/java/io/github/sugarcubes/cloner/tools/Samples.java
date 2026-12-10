@@ -35,8 +35,8 @@ import org.junit.jupiter.api.Assertions;
 import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.samples.Order;
 
 /**

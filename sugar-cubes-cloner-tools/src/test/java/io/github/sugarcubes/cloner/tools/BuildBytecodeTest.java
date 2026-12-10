@@ -36,8 +36,8 @@ import org.objectweb.asm.MethodVisitor;
 import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.Type;
 
-import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
-import io.github.sugarcubes.cloner.bytecode.ClassStructure;
+import io.github.sugarcubes.cloner.tools.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.tools.bytecode.ClassStructure;
 
 /**
  * The engine of a build: the ClassFile API of the cloner on the classpath on JDK 24+, ASM otherwise or if the engine of
@@ -108,20 +108,22 @@ class BuildBytecodeTest {
 
     private static byte[] classFile(Class<?> type) throws IOException {
         try (InputStream in = type.getResourceAsStream(type.getSimpleName() + ".class")) {
-            return io.github.sugarcubes.cloner.enhancement.ClassFiles.readAll(in);
+            return io.github.sugarcubes.cloner.tools.enhancement.ClassFiles.readAll(in);
         }
     }
 
     /**
-     * A public class named as the engine of the cloner, implementing the engine of the build tools whose methods throw
-     * {@link NoSuchMethodError}, or implementing nothing.
+     * A class named as the engine of the cloner, not public as in the cloner, implementing the engine of the cloner
+     * (the build tools hold it under their name) whose methods throw {@link NoSuchMethodError}, or implementing
+     * nothing.
      */
     private static byte[] engine(boolean implementing) {
         ClassWriter writer = new ClassWriter(ClassWriter.COMPUTE_MAXS);
-        String[] interfaces = implementing ? new String[] {Type.getInternalName(BytecodeBackend.class)} : null;
-        writer.visit(Opcodes.V1_8, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, CLASS_FILE_BACKEND, null,
+        String[] interfaces = implementing ? new String[] {clonerName(Type.getInternalName(BytecodeBackend.class))}
+            : null;
+        writer.visit(Opcodes.V1_8, Opcodes.ACC_FINAL | Opcodes.ACC_SUPER, CLASS_FILE_BACKEND, null,
             "java/lang/Object", interfaces);
-        MethodVisitor constructor = writer.visitMethod(Opcodes.ACC_PUBLIC, "<init>", "()V", null, null);
+        MethodVisitor constructor = writer.visitMethod(0, "<init>", "()V", null, null);
         constructor.visitCode();
         constructor.visitVarInsn(Opcodes.ALOAD, 0);
         constructor.visitMethodInsn(Opcodes.INVOKESPECIAL, "java/lang/Object", "<init>", "()V", false);
@@ -131,7 +133,7 @@ class BuildBytecodeTest {
         if (implementing) {
             for (java.lang.reflect.Method method : BytecodeBackend.class.getMethods()) {
                 MethodVisitor code = writer.visitMethod(Opcodes.ACC_PUBLIC, method.getName(),
-                    Type.getMethodDescriptor(method), null, null);
+                    clonerName(Type.getMethodDescriptor(method)), null, null);
                 code.visitCode();
                 code.visitTypeInsn(Opcodes.NEW, "java/lang/NoSuchMethodError");
                 code.visitInsn(Opcodes.DUP);
@@ -143,6 +145,14 @@ class BuildBytecodeTest {
         }
         writer.visitEnd();
         return writer.toByteArray();
+    }
+
+    /**
+     * Returns the name or the descriptor with the package {@code bytecode} of the cloner instead of the one of the
+     * build tools.
+     */
+    private static String clonerName(String name) {
+        return name.replace(ClonerLoader.TOOLS_BYTECODE, ClonerLoader.CLONER_BYTECODE);
     }
 
     private static File jar(Path dir, byte[] engine) throws IOException {

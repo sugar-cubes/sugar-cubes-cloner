@@ -1,10 +1,10 @@
 package com.acme.groovy
 
 import io.github.sugarcubes.cloner.Cloners
-import io.github.sugarcubes.cloner.enhancement.ClassHierarchy
-import io.github.sugarcubes.cloner.enhancement.ClassInfo
-import io.github.sugarcubes.cloner.enhancement.ClassMasks
 import io.github.sugarcubes.cloner.tools.BuildBytecode
+import io.github.sugarcubes.cloner.tools.enhancement.ClassHierarchy
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks
 import org.junit.jupiter.api.Test
 
 import static org.junit.jupiter.api.Assertions.*

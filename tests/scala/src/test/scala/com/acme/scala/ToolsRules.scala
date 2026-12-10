@@ -1,6 +1,6 @@
 package com.acme.scala
 
-import io.github.sugarcubes.cloner.enhancement.{ClassHierarchy, ClassInfo, ClassMasks}
+import io.github.sugarcubes.cloner.tools.enhancement.{ClassHierarchy, ClassInfo, ClassMasks}
 import io.github.sugarcubes.cloner.tools.BuildBytecode
 
 import java.util.Optional

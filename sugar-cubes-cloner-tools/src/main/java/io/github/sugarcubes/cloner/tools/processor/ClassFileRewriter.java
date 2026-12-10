@@ -33,9 +33,9 @@ import javax.tools.StandardLocation;
 import com.sun.source.util.TaskEvent;
 import com.sun.source.util.TaskListener;
 
-import io.github.sugarcubes.cloner.enhancement.ClassFiles;
-import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassFiles;
+import io.github.sugarcubes.cloner.tools.enhancement.CopyConstructorEnhancer;
 
 /**
  * Listener of the javac task which adds copy constructors to the class files of the target types right after javac

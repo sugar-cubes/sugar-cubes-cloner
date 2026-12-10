@@ -32,9 +32,9 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
-import io.github.sugarcubes.cloner.enhancement.ClassInfo;
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 /**
  * The goals of the Maven plugin in Maven builds of a sample project, with the cloner and the plugin of the current

@@ -40,8 +40,8 @@ import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
 import org.gradle.process.CommandLineArgumentProvider;
 
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
 
 /**

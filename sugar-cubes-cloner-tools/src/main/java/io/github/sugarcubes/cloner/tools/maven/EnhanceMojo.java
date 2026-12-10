@@ -24,8 +24,8 @@ import java.util.List;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
 
-import io.github.sugarcubes.cloner.enhancement.ClassMasks;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
 /**
  * Goals {@code enhance} and {@code enhance-test}: add copy constructors to the compiled classes listed by masks in

@@ -14,31 +14,38 @@ description = "Build tools of the cloner: copy constructors by an annotation pro
 // the processor runs in javac 8+, the Maven goals on JDK 8+: compiled by JDK 8, which checks the API
 val jdk8 = javaToolchains.compilerFor { languageVersion.set(JavaLanguageVersion.of(8)) }
 
-// The packages bytecode and enhancement of the cloner, which add copy constructors, are copied into the classes of the
-// build tools in the same packages; they depend only on the JDK and ASM. No dependency on the cloner: some Gradle
-// versions cannot read the classes of new Java versions in its multi-release jar on the classpath of the Gradle plugin.
-val clonerClasses = configurations.create("clonerClasses") {
-    isCanBeConsumed = false
-    isTransitive = false
-}
+// The packages bytecode and enhancement of the cloner, which add copy constructors, are compiled into the build tools
+// from the sources of the cloner, renamed to io.github.sugarcubes.cloner.tools.bytecode and ...tools.enhancement; they
+// depend only on the JDK and ASM. No dependency on the cloner: some Gradle versions cannot read the classes of new Java
+// versions in its multi-release jar on the classpath of the Gradle plugin. Under the names of the cloner the build
+// tools and the cloner could not be modules of one module path, and the first jar on a classpath would decide the
+// version of both.
+val clonerPackages = listOf("bytecode", "enhancement")
 
-val clonerPackages = listOf("io/github/sugarcubes/cloner/bytecode/**", "io/github/sugarcubes/cloner/enhancement/**")
-
-val copyClonerClasses = tasks.register<Sync>("copyClonerClasses") {
-    description = "Copies the classes of the cloner which the build tools use."
-    from(clonerClasses.elements.map { jars -> jars.map { zipTree(it) } }) {
-        include(clonerPackages)
+val clonerSources = tasks.register<Sync>("clonerSources") {
+    description = "Copies the sources of the cloner which the build tools use, in the packages of the build tools."
+    from(rootProject.layout.projectDirectory.dir("jdk8/src/main/java/io/github/sugarcubes/cloner")) {
+        include(clonerPackages.map { "$it/**" })
     }
-    into(layout.buildDirectory.dir("cloner-classes"))
+    into(layout.buildDirectory.dir("generated/sources/cloner/java/io/github/sugarcubes/cloner/tools"))
+    val clonerPackage = Regex("""io\.github\.sugarcubes\.cloner\.(${clonerPackages.joinToString("|")})\b""")
+    filter { line -> line.replace(clonerPackage, "io.github.sugarcubes.cloner.tools.$1") }
 }
 
 sourceSets.main {
-    output.dir(mapOf("builtBy" to copyClonerClasses), layout.buildDirectory.dir("cloner-classes"))
+    java.srcDir(clonerSources.map { layout.buildDirectory.dir("generated/sources/cloner/java") })
+}
+
+// Checkstyle and PMD check the sources of the cloner in jdk8
+tasks.withType<Checkstyle>().configureEach {
+    exclude(clonerPackages.map { "io/github/sugarcubes/cloner/tools/$it/**" })
+}
+
+tasks.withType<Pmd>().configureEach {
+    exclude(clonerPackages.map { "io/github/sugarcubes/cloner/tools/$it/**" })
 }
 
 dependencies {
-    clonerClasses(project(":jdk8"))
-    compileOnly(project(":jdk8"))
     implementation(libs.asm)
     compileOnly(libs.maven.plugin.api)
     // javac API (com.sun.source) of JDK 8
@@ -85,10 +92,9 @@ tasks.named<ProcessResources>("processResources") {
 }
 
 fun Test.toolsTest() {
-    // the classes of the cloner copied into the build tools
-    val clonerClassesDir = layout.buildDirectory.dir("cloner-classes")
-    inputs.files(copyClonerClasses).withPropertyName("clonerClasses")
-    systemProperty("cloner.classes", clonerClassesDir.get().asFile.absolutePath)
+    // the classes of the build tools, among them the ones compiled from the sources of the cloner
+    val toolsClasses = sourceSets.main.get().java.classesDirectory
+    systemProperty("tools.classes", toolsClasses.get().asFile.absolutePath)
     val samples = file("src/test/java")
     val processorPath = files(tasks.named("jar"), configurations.runtimeClasspath)
     inputs.files(processorPath).withPropertyName("processorPath").withNormalizer(ClasspathNormalizer::class)

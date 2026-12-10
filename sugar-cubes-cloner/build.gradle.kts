@@ -146,3 +146,24 @@ publishing {
         }
     }
 }
+
+// strict repackagers and verifiers reject a multi-release jar which jar --validate rejects: a public class in a version
+// and not in the base, a public API which differs between the versions
+val validateJar = tasks.register<JavaExec>("validateJar") {
+    description = "Checks the multi-release jar by jar --validate."
+    group = "verification"
+    val jar = tasks.named<Jar>("jar").flatMap { it.archiveFile }
+    inputs.file(jar).withPropertyName("jar")
+    // the JDK of the newest version of the jar reads its classes
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
+    mainModule.set("jdk.jartool")
+    mainClass.set("sun.tools.jar.Main")
+    argumentProviders.add(CommandLineArgumentProvider { listOf("--validate", "--file", jar.get().asFile.path) })
+    val done = layout.buildDirectory.file("validate-jar/done")
+    outputs.file(done).withPropertyName("done")
+    doLast { done.get().asFile.writeText("") }
+}
+
+tasks.named("check") {
+    dependsOn(validateJar)
+}

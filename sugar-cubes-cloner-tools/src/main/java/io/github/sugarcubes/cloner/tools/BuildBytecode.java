@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.tools;
 import java.io.Closeable;
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.net.MalformedURLException;
@@ -29,20 +30,20 @@ import java.util.Collection;
 import java.util.List;
 import java.util.zip.ZipFile;
 
-import io.github.sugarcubes.cloner.bytecode.AsmBytecodeBackend;
-import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
-import io.github.sugarcubes.cloner.bytecode.ClassStructure;
-import io.github.sugarcubes.cloner.bytecode.FieldSpec;
-import io.github.sugarcubes.cloner.bytecode.MethodSpec;
+import io.github.sugarcubes.cloner.tools.bytecode.AsmBytecodeBackend;
+import io.github.sugarcubes.cloner.tools.bytecode.BytecodeBackend;
+import io.github.sugarcubes.cloner.tools.bytecode.ClassStructure;
+import io.github.sugarcubes.cloner.tools.bytecode.FieldSpec;
+import io.github.sugarcubes.cloner.tools.bytecode.MethodSpec;
 
 /**
  * Bytecode engine of a build: the ClassFile API of the JVM on JDK 24+, otherwise ASM, which the build tools depend on.
  *
  * <p>The build tools hold no classes of Java 24: some Gradle versions cannot read them on the classpath of a plugin. The
  * engine on the ClassFile API is the one of the cloner on the classpath of the compilation, which a project with copy
- * constructors depends on: its multi-release jar is opened by a class loader whose parent is the one of the build
- * tools, so the engine implements the interface of the build tools. An engine of another version of the cloner which
- * does not fit gives way to ASM.</p>
+ * constructors depends on: its multi-release jar is opened by a {@link ClonerLoader}, which moves the engine to the
+ * package {@code bytecode} of the build tools, so the engine implements the interface of the build tools. An engine of
+ * another version of the cloner which does not fit gives way to ASM.</p>
  *
  * @author Maxim Butov
  */
@@ -58,12 +59,7 @@ public final class BuildBytecode implements Closeable {
      */
     static final String CLONER_CLASS = "io/github/sugarcubes/cloner/Cloners.class";
 
-    /**
-     * Classes of the engine on the ClassFile API: the engine and its emitter, with their nested classes.
-     */
-    private static final String CLASS_FILE_CLASSES = "io.github.sugarcubes.cloner.platform.ClassFile";
-
-    private static final String CLASS_FILE_BACKEND = CLASS_FILE_CLASSES + "BytecodeBackend";
+    private static final String CLASS_FILE_BACKEND = ClonerLoader.CLASS_FILE_CLASSES + "BytecodeBackend";
 
     private static final int CLASS_FILE_API = 24;
 
@@ -113,7 +109,10 @@ public final class BuildBytecode implements Closeable {
         try {
             Class<?> type = loader.loadClass(CLASS_FILE_BACKEND);
             if (BytecodeBackend.class.isAssignableFrom(type) && implementsAll(type)) {
-                BytecodeBackend jvm = (BytecodeBackend) type.getConstructor().newInstance();
+                // a class of the package of the cloner, not public since 2.4.0
+                Constructor<?> constructor = type.getDeclaredConstructor();
+                constructor.setAccessible(true);
+                BytecodeBackend jvm = (BytecodeBackend) constructor.newInstance();
                 return new BuildBytecode(new FallbackBackend(jvm, ASM), loader);
             }
         }
@@ -230,40 +229,6 @@ public final class BuildBytecode implements Closeable {
     private static int featureVersion() {
         String version = System.getProperty("java.specification.version");
         return version.startsWith("1.") ? Integer.parseInt(version.substring(2)) : Integer.parseInt(version);
-    }
-
-    /**
-     * Class loader of the cloner of a build: the classes of the engine (see {@link #CLASS_FILE_CLASSES}) come from the
-     * cloner, even if the parent sees another one; the rest, among them the package {@code bytecode}, from the parent,
-     * the build tools.
-     */
-    private static final class ClonerLoader extends URLClassLoader {
-
-        static {
-            registerAsParallelCapable();
-        }
-
-        ClonerLoader(URL cloner, ClassLoader parent) {
-            super(new URL[] {cloner}, parent);
-        }
-
-        @Override
-        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
-            if (!name.startsWith(CLASS_FILE_CLASSES)) {
-                return super.loadClass(name, resolve);
-            }
-            synchronized (getClassLoadingLock(name)) {
-                Class<?> type = findLoadedClass(name);
-                if (type == null) {
-                    type = findClass(name);
-                }
-                if (resolve) {
-                    resolveClass(type);
-                }
-                return type;
-            }
-        }
-
     }
 
     /**

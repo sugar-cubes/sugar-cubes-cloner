@@ -26,8 +26,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import io.github.sugarcubes.cloner.enhancement.ClassFiles;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
+import io.github.sugarcubes.cloner.tools.enhancement.ClassFiles;
 
 class EnhanceMojoTest {
 

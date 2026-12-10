@@ -43,13 +43,14 @@ import io.github.sugarcubes.cloner.bytecode.FieldSpec;
 import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 
 /**
- * Backend on the ClassFile API of JDK 24+, with the emitter of the instructions {@link ClassFileEmitter}. Public and
- * dependent only on the JDK and the package {@code bytecode}: on JDK 24+ the build tools load the classes
- * {@code platform.ClassFile*} from the cloner on the classpath of a compilation.
+ * Backend on the ClassFile API of JDK 24+, with the emitter of the instructions {@link ClassFileEmitter}. Dependent
+ * only on the JDK and the package {@code bytecode}: on JDK 24+ the build tools load the classes
+ * {@code platform.ClassFile*} from the cloner on the classpath of a compilation and create the backend by reflection.
+ * Not public: a public class of a version of the multi-release jar needs one in the base.
  *
  * @author Maxim Butov
  */
-public final class ClassFileBytecodeBackend implements BytecodeBackend {
+final class ClassFileBytecodeBackend implements BytecodeBackend {
 
     private static final int MAJOR_VERSION_OFFSET = 6;
 
