@@ -113,10 +113,12 @@ class Report {
 ```
 
 A copy of the constant would make the clone `customized()`. So the constants of a class are shared: before the first
-`Report` is copied, the values of the `static final` reference fields of `Report`, its superclasses and the classes
-they are nested in become singletons, and every reference to them in the graph, not only from `Report`, references
-the original. The classes of the JDK are no exception: their sentinels and canonical instances (`TreeSet.PRESENT`,
-`EnumMap.NULL`, `Proxy.NO_PROXY`, `JapaneseEra.HEISEI`) are compared by identity too. Arrays and the
+`Report` is copied, the values of the `static final` reference fields of `Report` and its superclasses become
+singletons, and every reference to them in the graph, not only from `Report`, references the original. The constants
+of an outer class are not taken with those of a class nested in it: name the outer class by `constants()` if its
+nested classes use its private constants. The classes of the JDK are no exception: their sentinels and canonical
+instances (`TreeSet.PRESENT`, `EnumMap.NULL`, `Proxy.NO_PROXY`, `JapaneseEra.HEISEI`) are compared by identity too.
+Arrays and the
 immutable collections of the JDK (`List.of()`, `Set.of()`, `Map.of()`) are constants together with their elements, a
 table of constants:
 

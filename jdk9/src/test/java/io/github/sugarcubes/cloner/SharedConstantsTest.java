@@ -161,6 +161,45 @@ public class SharedConstantsTest {
 
     }
 
+    /**
+     * Set by the static initializer of {@link Lazy}: a field of the class itself would initialize it when read.
+     */
+    private static volatile boolean lazyInitialized;
+
+    /**
+     * An outer class which the copying of an object of its nested class must not initialize.
+     */
+    static final class Lazy {
+
+        static final Item SAMPLE = new Item();
+
+        static {
+            lazyInitialized = true;
+        }
+
+        static final class Item {
+
+            int value = 1;
+
+        }
+
+    }
+
+    /**
+     * An outer class with objects of its nested class in constants, as a class of tests with its fixtures.
+     */
+    static final class Fixtures {
+
+        static final Order ORDER = new Order();
+
+        static final class Order {
+
+            List<String> lines = new ArrayList<>(List.of("a"));
+
+        }
+
+    }
+
     private static Cloner cloner(CloningMode mode) {
         return Cloners.builder().mode(mode).build();
     }
@@ -260,6 +299,32 @@ public class SharedConstantsTest {
             Assertions.assertSame(Settings.DEFAULTS, clone.options, "copy " + k);
             Assertions.assertSame(Base.BASE_DEFAULTS, clone.base, "copy " + k);
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void outerClassIsNotInitializedByAnObjectOfItsNestedClass(CloningMode mode) {
+        Lazy.Item clone = cloner(mode).clone(new Lazy.Item());
+
+        Assertions.assertEquals(1, clone.value);
+        Assertions.assertFalse(lazyInitialized);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantOfTheOuterClassIsCopied(CloningMode mode) {
+        Fixtures.Order clone = cloner(mode).clone(Fixtures.ORDER);
+
+        Assertions.assertNotSame(Fixtures.ORDER, clone);
+        Assertions.assertNotSame(Fixtures.ORDER.lines, clone.lines);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantsOfANamedOuterClassAreShared(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).constants(Fixtures.class).build();
+
+        Assertions.assertSame(Fixtures.ORDER, cloner.clone(Fixtures.ORDER));
     }
 
     @ParameterizedTest

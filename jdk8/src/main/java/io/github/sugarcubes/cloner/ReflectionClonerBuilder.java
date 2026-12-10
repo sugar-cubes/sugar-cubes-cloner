@@ -512,9 +512,9 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Registers the constants of the classes as singletons, e.g. of a class which only holds constants, whose
-     * instances are never copied. The constants of a class are the values of its {@code static final} reference
-     * fields and of its superclasses, chosen as in {@link #sharedConstants(boolean)}; for a class of the JDK, of the
-     * class itself. They are read when the cloner is built.
+     * instances are never copied, or of an outer class whose private constants its nested classes use. The constants
+     * of a class are the values of its {@code static final} reference fields and of its superclasses, chosen as in
+     * {@link #sharedConstants(boolean)}. They are read when the cloner is built.
      *
      * @param types classes
      * @return same builder instance

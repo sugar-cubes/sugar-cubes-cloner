@@ -50,10 +50,12 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  *
  * <p>The values are those of the generated copier of the class, which reads them directly, or else read by the field
  * adapters of the toolset; a field the toolset cannot read is skipped. The constants of a type are the constants of
- * the class, of its superclasses and of the classes they are nested in: a nested class uses the private constants of
- * its outer class, e.g. the sentinel of {@code ImmutableCollections} in {@code Set.of(x)}. The classes of the JDK are
- * no exception: their sentinels ({@code TreeSet.PRESENT}, {@code EnumMap.NULL}) and canonical instances
- * ({@code Proxy.NO_PROXY}) are compared by identity.</p>
+ * the class and of its superclasses. The classes of the JDK are no exception: their sentinels
+ * ({@code TreeSet.PRESENT}, {@code EnumMap.NULL}) and canonical instances ({@code Proxy.NO_PROXY}) are compared by
+ * identity. For a class of the JDK the constants of the classes it is nested in are taken too: a nested class of the
+ * JDK uses the private constants of its outer class, e.g. the sentinel of {@code ImmutableCollections} in
+ * {@code Set.of(x)}. Not for other classes: an outer class would be initialized by the copying of an object which
+ * does not need it, and all its constants would be registered for every such object.</p>
  *
  * @author Maxim Butov
  */
@@ -85,6 +87,11 @@ final class ClassConstants {
     private final TypeCache<Object[]> constants;
 
     /**
+     * Constants of the classes of the JDK among the class and its superclasses.
+     */
+    private final TypeCache<Object[]> jdkConstants;
+
+    /**
      * Creates the constants.
      *
      * @param adapters field adapters of the toolset
@@ -98,11 +105,13 @@ final class ClassConstants {
         this.generated = generated;
         this.excluded = excluded;
         this.declared = caches.create(this::declaredBy);
-        this.constants = caches.create(this::collect);
+        this.constants = caches.create(type -> collect(type, false));
+        this.jdkConstants = caches.create(type -> collect(type, true));
     }
 
     /**
-     * Returns the constants of the type: of the class, its superclasses and the classes they are nested in.
+     * Returns the constants of the type: of the class and its superclasses, for the classes of the JDK among them
+     * also of the classes they are nested in.
      *
      * @param type type
      * @return constants, {@link #NONE} if none
@@ -112,13 +121,25 @@ final class ClassConstants {
     }
 
     /**
+     * Returns the constants which the classes of the JDK among the class and its superclasses declare, with the
+     * classes they are nested in: the JDK compares them by identity, so they are shared whatever the configuration
+     * says about the constants of classes.
+     *
+     * @param type type
+     * @return constants, {@link #NONE} if none
+     */
+    Object[] ofJdk(Class<?> type) {
+        return jdkConstants.get(type);
+    }
+
+    /**
      * Returns the constants of a class named by the configuration, as {@link #of(Class)}.
      *
      * @param type class
      * @return constants
      */
     Object[] ofNamed(Class<?> type) {
-        return collect(type);
+        return collect(type, false);
     }
 
     /**
@@ -131,11 +152,17 @@ final class ClassConstants {
         return adapters.newAdapter(field).map(adapter -> ClonerExceptionUtils.replaceException(() -> adapter.getObject(null)));
     }
 
-    private Object[] collect(Class<?> type) {
+    private Object[] collect(Class<?> type, boolean jdkOnly) {
         Values result = new Values();
         Set<Class<?>> classes = new HashSet<>();
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
-            for (Class<?> outer = current; outer != null && classes.add(outer); outer = outer.getEnclosingClass()) {
+            boolean jdk = ClassUtils.isJdkClass(current);
+            if (jdkOnly && !jdk) {
+                continue;
+            }
+            // the classes a class of the JDK is nested in; the outer classes of other classes are left alone
+            for (Class<?> outer = current; outer != null && classes.add(outer);
+                outer = jdk ? outer.getEnclosingClass() : null) {
                 for (Object value : declared.get(outer)) {
                     result.add(value);
                 }
