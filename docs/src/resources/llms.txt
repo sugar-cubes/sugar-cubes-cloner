@@ -88,8 +88,8 @@ Order clone = cloner.clone(order);
 - Capturing lambdas are recreated with copied captured values; non-capturing ones are shared.
 - Constants of classes are shared: before the first object of a class is copied, the values of the `static final`
   fields of the class and its superclasses (with the elements of arrays and of `List.of()`-like collections; not
-  mutable collections, not the JDK) become singletons. `constants(Class...)` and `singleton(Class, "FIELD")` share
-  constants from the start, `sharedConstants(false)` disables.
+  mutable collections) become singletons. `constants(Class...)` and `singleton(Class, "FIELD")` share constants from
+  the start, `sharedConstants(false)` disables it for your classes; the sentinels of the JDK stay shared.
 - `readResolve()`, `readObject()` and `writeObject()` are not called: share canonical instances by
   `CopyAction.ORIGINAL`.
 - Fails with `UncopyableObjectException` until configured: threads, executors, futures (`CompletableFuture`),

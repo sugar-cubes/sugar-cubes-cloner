@@ -133,21 +133,19 @@ public final class ReflectionCopierProvider implements CopierProvider {
     }
 
     /**
-     * Returns the constants of the type which clones share, if enabled: the values of the {@code static final}
-     * reference fields of the class, its superclasses and the classes they are nested in, except values shared anyway
-     * (immutable values, enums, empty arrays, ...), values copied as the configuration says (an action of the type or
-     * of the object, a copier of the type) and collections which may change, see {@link ClassConstants}. A class of
-     * the JDK whose objects are rebuilt by their API or cloned by their {@code clone()} has none: the JDK gives the
-     * clones its sentinels itself.
+     * Returns the constants of the type which clones share: the values of the {@code static final} reference fields
+     * of the class and its superclasses, except values shared anyway (immutable values, enums, empty arrays, ...),
+     * values copied as the configuration says (an action of the type or of the object, a copier of the type) and
+     * collections which may change, see {@link ClassConstants}. A class of the JDK whose objects are rebuilt by their
+     * API or cloned by their {@code clone()} has none: the JDK gives the clones its sentinels itself. If the sharing
+     * of constants is disabled, the constants of the classes of the JDK remain: the JDK compares them by identity,
+     * a copy of a sentinel breaks the clone.
      *
      * @param type type of an object being copied
      * @return constants
      */
     @Override
     public Object[] constantsOf(Class<?> type) {
-        if (!sharedConstants) {
-            return ClassConstants.NONE;
-        }
         if (ClassUtils.isJdkClass(type)) {
             ObjectCopier<?> copier = copiers.get(type);
             if (copier instanceof ContainerCopier || copier instanceof ValuesCopier || copier == ObjectCopier.CLONEABLE) {
@@ -155,7 +153,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
                 return ClassConstants.NONE;
             }
         }
-        return classConstants.of(type);
+        return sharedConstants ? classConstants.of(type) : classConstants.ofJdk(type);
     }
 
     /**

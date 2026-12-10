@@ -537,8 +537,11 @@ public final class ReflectionClonerBuilder {
      * <p>The constants are the values of the {@code static final} reference fields, except values shared anyway
      * (immutable values, enums, empty arrays, loggers, ...), values whose copying is configured (an action of the type
      * or of the object, a copier of the type, a predefined clone) and collections which may change; the elements of
-     * arrays and of the immutable collections of the JDK ({@code List.of()}, ...) are constants too. Classes of the JDK
-     * are skipped, see {@link #constants(Class[])}.</p>
+     * arrays and of the immutable collections of the JDK ({@code List.of()}, ...) are constants too.</p>
+     *
+     * <p>The constants of the classes of the JDK are shared in the same way, and whatever this setting says: they are
+     * sentinels and canonical instances which the JDK compares by identity ({@code TreeSet.PRESENT},
+     * {@code Proxy.NO_PROXY}), a copy of one breaks the clone.</p>
      *
      * @param enabled whether clones share the constants of classes
      * @return same builder instance

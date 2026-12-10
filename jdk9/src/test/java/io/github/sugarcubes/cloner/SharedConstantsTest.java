@@ -16,11 +16,14 @@
 package io.github.sugarcubes.cloner;
 
 import java.lang.reflect.Field;
+import java.net.Proxy;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -200,6 +203,15 @@ public class SharedConstantsTest {
 
     }
 
+    /**
+     * A subclass of a class of the JDK which compares a sentinel by identity.
+     */
+    static final class Names extends TreeSet<String> {
+
+        private static final long serialVersionUID = 1L;
+
+    }
+
     private static Cloner cloner(CloningMode mode) {
         return Cloners.builder().mode(mode).build();
     }
@@ -325,6 +337,20 @@ public class SharedConstantsTest {
         Cloner cloner = Cloners.builder().mode(mode).constants(Fixtures.class).build();
 
         Assertions.assertSame(Fixtures.ORDER, cloner.clone(Fixtures.ORDER));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantsOfTheJdkAreSharedWhenSharingIsDisabled(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).sharedConstants(false).build();
+        Names names = new Names();
+        names.add("a");
+
+        // the sentinel which a tree set keeps for its elements, the marker of the empty slot of Set.of(x)
+        Assertions.assertTrue(cloner.clone(new TreeSet<>(List.of("a"))).remove("a"));
+        Assertions.assertTrue(cloner.clone(names).remove("a"));
+        Assertions.assertEquals(1, cloner.clone(Set.of(new Options())).size());
+        Assertions.assertSame(Proxy.NO_PROXY, cloner.clone(new Object[] {Proxy.NO_PROXY})[0]);
     }
 
     @ParameterizedTest
