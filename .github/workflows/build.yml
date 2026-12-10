@@ -5,7 +5,6 @@ on:
   push:
     branches:
       - main
-  # publishes the site again, the release workflow runs it for the site of a release
   workflow_dispatch:
 
 # the jobs which need more ask for it
@@ -59,31 +58,17 @@ jobs:
         with:
           name: coverage
           path: build/reports/coverage
-      - name: Site
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        run: ./gradlew :docs:site
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-        with:
-          path: docs/build/site
 
   site:
-    # the site of a green build of main, the pages and the Javadoc
+    # the site of a green build of main
     needs: build
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
+      contents: read
+      actions: write
       pages: write
       id-token: write
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
-        id: deployment
+    uses: ./.github/workflows/site.yml
 
   jar-tests:
     # the tests of the layers against the multi-release jar on the JDKs between the JDKs of the layers, HotSpot and

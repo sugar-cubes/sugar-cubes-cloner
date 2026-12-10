@@ -1,0 +1,84 @@
+name: site
+
+# The documentation site on GitHub Pages: the site of the last published release at the root, built from its tag, and
+# the site of main in dev/. The build workflow calls it after a green build of main; a published release runs it again
+# on main, as Pages takes the deployments of main only.
+on:
+  workflow_call:
+  release:
+    types:
+      - published
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    # a pre-release keeps the site of the last release
+    if: github.event_name == 'release' && !github.event.release.prerelease
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Site of main
+        run: gh workflow run site.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name != 'release' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # no token in .git/config of the workspace
+          persist-credentials: false
+          ref: main
+          # the version comes from the Git tags, the site of the release from its tag
+          fetch-depth: 0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 17
+      # no caches: what the site publishes comes from the sources and the repositories
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+        with:
+          cache-disabled: true
+      # the documentation is built by Zensical in a virtual environment
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: 3.x
+      - name: Site of main
+        # a snapshot version: the site of the development version
+        run: ./gradlew :docs:site
+      - name: Site of the release
+        # the last published release, not a draft and not a pre-release, built by the build of its tag
+        run: |
+          tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          git worktree add "$RUNNER_TEMP/release" "$tag"
+          (cd "$RUNNER_TEMP/release" && ./gradlew :docs:site)
+          mkdir "$RUNNER_TEMP/pages"
+          cp -R "$RUNNER_TEMP/release/docs/build/site/." "$RUNNER_TEMP/pages/"
+          cp -R docs/build/site "$RUNNER_TEMP/pages/dev"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
+        with:
+          path: ${{ runner.temp }}/pages
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        id: deployment

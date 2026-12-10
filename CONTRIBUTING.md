@@ -263,8 +263,10 @@ placeholder fails the build. `./gradlew :docs:site` builds the site with the Jav
 `docs/build/site`; Zensical runs in a Python virtual environment of the build, `python3` must be installed
 (`-Ppython=...` for another command). `./gradlew build` builds the pages in the strict mode: a broken link fails it.
 
-The `build` workflow publishes the site of every green build of `main` to GitHub Pages. The `release` workflow runs
-it on `main` once more, so the site shows the version of the release: Pages ignores deployments from a tag.
+The `site` workflow publishes to GitHub Pages the site of the last published release at the root, built by the build
+of its tag, and the site of `main` in `dev/`: the build of a snapshot version is the site of the development version,
+with a banner to the site of the release and not indexed by search engines. The `build` workflow runs it after every
+green build of `main`, publishing a GitHub release runs it again: a draft or a pre-release does not change the root.
 
 ## Changelog
 

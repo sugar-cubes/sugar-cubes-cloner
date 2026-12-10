@@ -4,8 +4,12 @@
 // release, ${gradle.version} the Gradle of this build, which the tests of the Gradle plugin run as the current one,
 // ${versions.<alias>} a version of gradle/libs.versions.toml with dots for dashes, e.g. ${versions.maven.oldest}.
 //
-// site    builds build/site, which the CI publishes to GitHub Pages
+// site    builds build/site, which the CI publishes to GitHub Pages: the site of the last release at the root, built
+//         from its tag, the site of main in dev/
 // check   builds the pages in the strict mode: a broken link fails the build
+//
+// A build of a snapshot version is the site of the development version: its URL ends with dev/, a banner leads to
+// the site of the release, search engines do not index it.
 
 import javax.inject.Inject
 
@@ -103,25 +107,54 @@ val prepareSources = tasks.register<Sync>("prepareSources") {
     into(zensicalSources)
 }
 
+val releaseUrl = "https://sugar-cubes.github.io/sugar-cubes-cloner/"
+val development = version.toString().endsWith("-SNAPSHOT")
+val siteUrl = if (development) "${releaseUrl}dev/" else releaseUrl
+
+// zensical.toml in the build directory, with the paths relative to it (Zensical takes them relative to the
+// configuration file and rejects absolute ones), and the URL and the settings of the development version
+val zensicalConfiguration = tasks.register("zensicalConfiguration") {
+    description = "Writes the configuration of Zensical for this version."
+    val source = layout.projectDirectory.file("zensical.toml")
+    val projectDirectory = layout.projectDirectory.asFile
+    val output = layout.buildDirectory.file("zensical/zensical.toml")
+    inputs.file(source).withPropertyName("source")
+    inputs.property("siteUrl", siteUrl)
+    inputs.property("development", development)
+    outputs.file(output).withPropertyName("output")
+    doLast {
+        val directory = output.get().asFile.parentFile
+        var text = source.asFile.readText()
+        for (key in listOf("docs_dir", "site_dir", "custom_dir")) {
+            text = Regex("""(?m)^$key = "([^"]+)"""").replace(text) {
+                "$key = \"${projectDirectory.resolve(it.groupValues[1]).relativeTo(directory).invariantSeparatorsPath}\""
+            }
+        }
+        text = Regex("""(?m)^site_url = "[^"]+"""").replace(text, "site_url = \"$siteUrl\"")
+        text += "\n[project.extra]\ndevelopment = $development\nrelease_url = \"$releaseUrl\"\n"
+        output.get().asFile.writeText(text)
+    }
+}
+
 val buildPages = tasks.register<Exec>("buildPages") {
     description = "Builds the pages by Zensical in the strict mode."
     dependsOn(pythonEnvironment)
     inputs.files(prepareSources).withPropertyName("sources")
-    inputs.file("zensical.toml").withPropertyName("configuration")
+    inputs.files(zensicalConfiguration).withPropertyName("configuration")
     inputs.dir("src/overrides").withPropertyName("overrides")
     inputs.file("requirements.txt").withPropertyName("requirements")
     outputs.dir(zensicalSite).withPropertyName("site")
     // Zensical does not remove the pages of deleted sources
     doFirst { delete(zensicalSite) }
     executable(zensical.get().asFile)
-    // Zensical keeps its cache in .cache next to the configuration
-    workingDir(layout.projectDirectory)
-    args("build", "--clean", "--strict", "--config-file", "zensical.toml")
+    // Zensical keeps its cache in .cache next to the configuration, in the build directory
+    argumentProviders.add(CommandLineArgumentProvider {
+        listOf("build", "--clean", "--strict", "--config-file", zensicalConfiguration.get().outputs.files.singleFile.path)
+    })
 }
 
 // llms-full.txt next to llms.txt: all pages in the order of the navigation in one file for AI agents, with the versions
 // filled in and the links between the pages absolute
-val siteUrl = "https://sugar-cubes.github.io/sugar-cubes-cloner/"
 
 val llmsFull = tasks.register("llmsFull") {
     description = "Joins the pages of the site into llms-full.txt for AI agents."

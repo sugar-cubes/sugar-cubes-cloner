@@ -1,7 +1,18 @@
 {#- the preview of the links to the site in messengers and social networks (Open Graph, Twitter cards) -#}
 {% extends "base.html" %}
 
+{#- the site of main, in dev/: a banner to the site of the release, not indexed -#}
+{% block announce %}
+  {%- if config.extra.development %}
+  The documentation of the development version, not released yet.
+  <a href="{{ config.extra.release_url }}">The documentation of the last release</a>
+  {%- endif %}
+{% endblock %}
+
 {% block extrahead %}
+  {%- if config.extra.development %}
+  <meta name="robots" content="noindex">
+  {%- endif %}
   {%- set description = page.meta.description if page.meta and page.meta.description else config.site_description %}
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="{{ config.site_name }}">

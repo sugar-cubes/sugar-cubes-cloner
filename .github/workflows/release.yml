@@ -74,7 +74,7 @@ jobs:
     permissions:
       contents: write
       packages: write
-      # starts the build workflow, which publishes the site
+      # starts the site workflow
       actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -117,9 +117,9 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Site
-        # the build workflow of main publishes the site, now with the version of the release: Pages ignores the
-        # deployments of the tag, though they succeed; a pre-release keeps the site of the last release
+        # the site workflow on main publishes the site of the new release: Pages ignores the deployments of the tag,
+        # though they succeed; a pre-release keeps the site of the last release
         if: ${{ !contains(github.ref_name, '-') }}
-        run: gh workflow run build.yml --ref main
+        run: gh workflow run site.yml --ref main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
