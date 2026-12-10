@@ -148,6 +148,14 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
+     * Uncopyable types given by name (private classes), exact classes. An iterator of an {@code ArrayBlockingQueue}
+     * works only while its queue knows it, and the clone of the queue does not, see {@link #DISCARDED_TYPE_NAMES}.
+     */
+    private static final Set<String> UNCOPYABLE_TYPE_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "java.util.concurrent.ArrayBlockingQueue$Itr"
+    )));
+
+    /**
      * Bookkeeping of a container about its iterators, given by name (private classes): the iterators of the original
      * are not copied with the container, and a list of weak references to them could not be copied.
      */
@@ -253,7 +261,7 @@ class TypeKinds8 implements TypeKinds {
      * Uncopyable types and database resources, except row sets.
      */
     private static boolean isListedUncopyable(Class<?> type) {
-        return isSubtype(type, UNCOPYABLE_SUPER_TYPES)
+        return isSubtype(type, UNCOPYABLE_SUPER_TYPES) || UNCOPYABLE_TYPE_NAMES.contains(type.getName())
             || (isSubtypeByName(type, UNCOPYABLE_SUPER_TYPE_NAMES) && !ClassUtils.isSubtype(type, ROW_SET));
     }
 

@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.Currency;
 import java.util.Date;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.TreeMap;
@@ -140,6 +141,16 @@ class JdkDefaultsTest {
         clone.add(4);
         Assertions.assertEquals(Arrays.asList(2, 3, 4), new ArrayList<>(clone));
         Assertions.assertEquals(Arrays.asList(1, 2, 3), new ArrayList<>(original));
+    }
+
+    @Test
+    void iteratorOfABlockingQueueIsNotCopied() {
+        ArrayBlockingQueue<Integer> queue = new ArrayBlockingQueue<>(8, false, Arrays.asList(1, 2, 3));
+        Iterator<Integer> iterator = queue.iterator();
+        iterator.next();
+
+        // the copy would fail later: the clone of the queue does not know it
+        Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(new Object[] {queue, iterator}));
     }
 
 }
