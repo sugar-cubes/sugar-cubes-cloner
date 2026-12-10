@@ -122,7 +122,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
             deep.add(slot);
         }
         else {
-            super.scheduleSecondPhase(slot);
+            tasks.submit(() -> runSecondPhase(slot, slot.original));
         }
     }
 
@@ -130,7 +130,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      * {@inheritDoc}
      *
      * <p>The thread completes the objects it creates and the incomplete objects it meets while it copies the clone,
-     * and waits for the objects other threads complete.</p>
+     * runs the tasks registered meanwhile, and waits for the objects other threads complete.</p>
      */
     @Override
     public <T> T copyComplete(T original) throws Exception {
@@ -142,8 +142,13 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 return clone;
             }
             deep.add(slotOf(original));
-            for (CloneSlot slot; (slot = deep.next(mark)) != null; ) {
-                completeSlot(slot);
+            for (Object work; (work = deep.next(mark)) != null; ) {
+                if (work instanceof CloneSlot) {
+                    completeSlot((CloneSlot) work);
+                }
+                else {
+                    ((Callable<?>) work).call();
+                }
             }
             return clone;
         }
@@ -175,10 +180,22 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
     }
 
-    @HotPath
+    /**
+     * {@inheritDoc}
+     *
+     * <p>While the thread copies complete values, it runs the task itself, before the values are used: a task fills
+     * an object which is complete for the context already (a custom copier which registers its clone and fills it
+     * later) or creates one (a copy constructor nested too deep).</p>
+     */
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
-        tasks.submit(task);
+        DeepCompletion deep = deepCompletion.get();
+        if (deep.isActive()) {
+            deep.add(task);
+        }
+        else {
+            tasks.submit(task);
+        }
     }
 
     @Override

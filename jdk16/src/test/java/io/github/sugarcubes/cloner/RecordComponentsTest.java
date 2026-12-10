@@ -170,6 +170,52 @@ class RecordComponentsTest {
         return new ArrayList<>(List.of(new Line("b", 1), new Line("a", 2), new Line("c", 3)));
     }
 
+    /**
+     * A holder filled by its copier after the copier has registered the clone, by a task of the context.
+     */
+    static final class Bag {
+
+        List<Object> items = new ArrayList<>(List.of(1, 2, 3));
+
+    }
+
+    record Packed(Bag bag) {
+
+        Packed {
+            if (bag.items == null || bag.items.size() != 3) {
+                throw new IllegalStateException("the bag is not copied yet: " + bag.items);
+            }
+        }
+
+    }
+
+    /**
+     * The work which a copier passes to the context by {@code thenInvoke()} is done before the constructor of the
+     * record which reads the clone: in the parallel mode the thread which completes the components runs it itself.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void componentFilledByATaskOfItsCopierIsCompleteForTheConstructor(CloningMode mode) {
+        ObjectCopier<Bag> copier = (original, context) -> {
+            Bag clone = context.register(new Bag());
+            clone.items = null;
+            context.thenInvoke(() -> {
+                clone.items = context.copy(original.items);
+                return null;
+            });
+            return clone;
+        };
+        Cloner cloner = Cloners.builder().mode(mode).copier(Bag.class, copier).build();
+        Packed original = new Packed(new Bag());
+
+        // the parallel mode failed in most of the clones, not in every one
+        for (int k = 0; k < 200; k++) {
+            Packed clone = cloner.clone(original);
+            Assertions.assertEquals(original.bag().items, clone.bag().items);
+            Assertions.assertNotSame(original.bag().items, clone.bag().items);
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(CloningMode.class)
     void constructorReadsTheElementsOfAComponent(CloningMode mode) {

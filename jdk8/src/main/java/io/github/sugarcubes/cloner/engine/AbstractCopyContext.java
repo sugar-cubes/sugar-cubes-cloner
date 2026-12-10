@@ -233,6 +233,9 @@ public abstract class AbstractCopyContext implements CopyContext {
         CloneSlot owner = getOwner();
         CloneSlot slot = clones.get(original);
         owner.addHole(slot);
+        // the owner counts as complete when the hole is filled: a copier which needs complete values waits for the
+        // object of the hole too, which another thread may still be filling then
+        met(slot);
         Object clone = slot.subscribe(new CloneSlot.Subscription(owner, setter));
         if (clone != null) {
             // the owner's second phase runs in the current thread, it is not completed by this

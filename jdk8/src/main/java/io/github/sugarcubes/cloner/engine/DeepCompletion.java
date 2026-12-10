@@ -22,8 +22,10 @@ import io.github.sugarcubes.cloner.util.HotPath;
 /**
  * Objects which a copier needs complete together with everything they reference, for one thread, see
  * {@link AbstractCopyContext#copyComplete(Object)}: a constructor of a record may read its components through. While a
- * copier waits for complete values, the second phases of the objects created and the incomplete objects met are
- * collected here instead of being queued, and the thread which needs the values runs them, without recursion.
+ * copier waits for complete values, the second phases of the objects created, the incomplete objects met and the
+ * tasks of {@link AbstractCopyContext#thenInvoke(java.util.concurrent.Callable)} (a custom copier which fills its
+ * clone later, a copy constructor nested too deep) are collected here instead of being given to other threads, and
+ * the thread which needs the values runs them, without recursion.
  *
  * @author Maxim Butov
  */
@@ -33,7 +35,7 @@ final class DeepCompletion {
     /**
      * Created on the first copy of complete values: a context is created for every call of {@code clone()}.
      */
-    private ArrayDeque<CloneSlot> slots;
+    private ArrayDeque<Object> slots;
 
     /**
      * Number of nested copies of complete values.
@@ -75,21 +77,21 @@ final class DeepCompletion {
     }
 
     /**
-     * Collects a slot to complete.
+     * Collects a slot to complete or a task to run.
      *
-     * @param slot slot of an object which is not complete
+     * @param work slot of an object which is not complete, or a {@link java.util.concurrent.Callable}
      */
-    void add(CloneSlot slot) {
-        slots.addLast(slot);
+    void add(Object work) {
+        slots.addLast(work);
     }
 
     /**
-     * Takes the next slot collected after the mark.
+     * Takes the next slot or task collected after the mark.
      *
      * @param mark mark returned by {@link #enter()}
-     * @return slot or {@code null} if none is left
+     * @return slot or task, {@code null} if none is left
      */
-    CloneSlot next(int mark) {
+    Object next(int mark) {
         return slots.size() > mark ? slots.pollLast() : null;
     }
 
