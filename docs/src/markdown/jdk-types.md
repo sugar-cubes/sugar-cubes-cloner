@@ -82,6 +82,10 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
+Locks of `java.util.concurrent` (`ReentrantLock`, `ReentrantReadWriteLock`) are copied when no thread holds them: the
+clone is a free lock with the same fairness and its own read hold counts. A lock held by a thread, or with threads
+waiting for it, is not copied.
+
 A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
 `.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.
 

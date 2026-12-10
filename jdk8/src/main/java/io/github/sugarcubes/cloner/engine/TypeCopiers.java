@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
@@ -106,7 +107,7 @@ final class TypeCopiers {
 
     /**
      * Copiers of the JDK types whose state is not all in their fields: the clone of a throwable whose stack trace may
-     * be hidden from reflection gets it explicitly.
+     * be hidden from reflection gets it explicitly, a read-write lock is checked not to be held.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
     private static ObjectCopier<?> withJdkState(Class<?> type, ObjectCopier<?> copier) {
@@ -115,6 +116,9 @@ final class TypeCopiers {
         }
         if (Throwable.class.isAssignableFrom(type) && JdkPlatform.current().lowLevelAccess().hidesStackTraces()) {
             return new StackTraceCopier<>((TwoPhaseObjectCopier) copier);
+        }
+        if (ReentrantReadWriteLock.class.isAssignableFrom(type)) {
+            return new ReadWriteLockCopier<>((TwoPhaseObjectCopier) copier);
         }
         return copier;
     }

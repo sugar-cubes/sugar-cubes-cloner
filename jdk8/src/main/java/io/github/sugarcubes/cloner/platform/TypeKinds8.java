@@ -148,6 +148,15 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
+     * Keys of thread-local values which belong to one object, given by name (private classes), exact classes: copied
+     * with their object, so the clone gets its own key. The read hold counts of a {@code ReentrantReadWriteLock} are
+     * those of the lock, a clone sharing them would count the holds of the original.
+     */
+    private static final Set<String> OWN_THREAD_LOCAL_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        "java.util.concurrent.locks.ReentrantReadWriteLock$Sync$ThreadLocalHoldCounter"
+    )));
+
+    /**
      * Uncopyable types given by name (private classes), exact classes. An iterator of an {@code ArrayBlockingQueue}
      * works only while its queue knows it, and the clone of the queue does not, see {@link #DISCARDED_TYPE_NAMES}.
      */
@@ -234,6 +243,9 @@ class TypeKinds8 implements TypeKinds {
         }
         if (CLONEABLE_TYPES.contains(type)) {
             return Kind.CLONEABLE;
+        }
+        if (OWN_THREAD_LOCAL_NAMES.contains(type.getName())) {
+            return Kind.OTHER;
         }
         if (isListedRuntime(type)) {
             return Kind.RUNTIME;
