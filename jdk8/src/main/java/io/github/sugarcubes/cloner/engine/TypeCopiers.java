@@ -228,6 +228,11 @@ final class TypeCopiers {
         if (kinds.isUncopyable(type)) {
             throw new UncopyableObjectException(type);
         }
+        if (kinds.isIteratorOfRebuilt(type)) {
+            throw new UncopyableObjectException(type, "an iterator of a linked list, a deque or a hash table is not "
+                + "copied: it keeps a position in the structure of the original, and the clone of the collection is "
+                + "built again from its elements", null);
+        }
         Optional<String> uncopyable = LanguageTypes.uncopyable(type);
         if (uncopyable.isPresent()) {
             throw new UncopyableObjectException(type, uncopyable.get(), null);

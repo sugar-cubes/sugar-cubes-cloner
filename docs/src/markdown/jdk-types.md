@@ -107,14 +107,15 @@ The full list, the objects which fail because they hold one of these, and what t
 `Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`, `EnumMap` and the immutable collections of `List.of()`,
 `Set.of()`, `Map.of()` are rebuilt from the copied elements. Hash-based collections are rebuilt after their elements
 are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
-of the original, so its views copied with it keep working and its copied iterators do not throw
-`ConcurrentModificationException`. A copied iterator is not guaranteed to continue where the original one stands,
-though: an iterator of a hash map keeps its index in a table whose order differs in the clone, and skips or repeats
-elements. A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
+of the original, so its views copied with it keep working, and so do the copied iterators of an `ArrayList` or a
+`Vector`, which keep an index. An iterator or a spliterator of a linked list, a deque or a hash table keeps a position
+in the structure of the original (a node, an index of the array, a bucket), which the rebuilt clone does not have: it
+is not copied, cloning fails with `UncopyableObjectException` as for the live objects. Clear the field which holds it
+(`CopyAction.CLEAR`) or give it a copier. A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
 copied by its fields, keeping its own state, and rebuilt by its own `put()` after the whole graph is copied if a key
 is not found in it, e.g. a key hashed by identity. Other collections, e.g. `TreeMap`, are copied by their fields. The clone of an `ArrayBlockingQueue` does not
 get the list of the iterators of the original, as a queue which has never had iterators; an iterator of such a queue
-in the graph is not copied, as the live objects are.
+in the graph is not copied either.
 
 ## Records
 

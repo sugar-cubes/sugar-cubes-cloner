@@ -99,7 +99,9 @@ Rules:
   by identity.
 - The array lists, linked lists, deques and hash tables of the JDK are rebuilt from the copies of their elements. A
   rebuilt hash table places its keys by their hash codes in the clone. A rebuilt collection has the modification
-  counter of the original, so the views and iterators copied with it keep working.
+  counter of the original, so the views copied with it keep working.
+- An iterator of a linked list, a deque or a hash table is refused as a live object is: it keeps a position in the
+  structure of the original. An iterator of an array list is copied and works on the clone.
 - A subclass of a hash table of the JDK is copied by its fields and rebuilt by its own `put()` when a key is not
   found in the clone.
 - The other collections of the JDK are copied by their fields or by their own `clone()`, as the page names them.

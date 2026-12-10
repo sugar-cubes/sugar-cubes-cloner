@@ -39,6 +39,7 @@ class TypeKinds8 implements TypeKinds {
         CLONEABLE,
         RUNTIME,
         UNCOPYABLE,
+        ITERATOR,
         DISCARDED,
         OTHER,
     }
@@ -160,12 +161,25 @@ class TypeKinds8 implements TypeKinds {
     )));
 
     /**
-     * Uncopyable types given by name (private classes), exact classes. An iterator of an {@code ArrayBlockingQueue}
-     * works only while its queue knows it, and the clone of the queue does not, see {@link #DISCARDED_TYPE_NAMES}.
+     * Iterators and spliterators with all their subtypes, given by name (private classes), which keep a position in
+     * the structure of a collection which the cloner builds again from its elements: nodes of a linked list, an
+     * index of the array of a deque, a bucket and an entry of a hash table. A copy would unlink nodes which are not
+     * in the clone, fail on the modification count or skip and repeat elements; the iterator of a hash set would
+     * belong to another table than the set. An iterator of an {@code ArrayBlockingQueue} works only while its queue
+     * knows it, and the clone of the queue does not, see {@link #DISCARDED_TYPE_NAMES}. The iterators of array lists
+     * and of collections copied by their fields are right in the clone.
      */
-    private static final Set<String> UNCOPYABLE_TYPE_NAMES = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+    private static final List<String> ITERATOR_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "java.util.LinkedList$ListItr", "java.util.LinkedList$DescendingIterator", "java.util.LinkedList$LLSpliterator",
+        "java.util.ArrayDeque$DeqIterator", "java.util.ArrayDeque$DescendingIterator",
+        "java.util.ArrayDeque$DeqSpliterator",
+        "java.util.HashMap$HashIterator", "java.util.HashMap$HashMapSpliterator",
+        "java.util.LinkedHashMap$LinkedHashIterator",
+        "java.util.Hashtable$Enumerator",
+        "java.util.concurrent.ConcurrentHashMap$Traverser",
+        "java.util.IdentityHashMap$IdentityHashMapIterator", "java.util.IdentityHashMap$IdentityHashMapSpliterator",
         "java.util.concurrent.ArrayBlockingQueue$Itr"
-    )));
+    ));
 
     /**
      * Bookkeeping of a container about its iterators, given by name (private classes): the iterators of the original
@@ -267,6 +281,9 @@ class TypeKinds8 implements TypeKinds {
         if (isListedUncopyable(type)) {
             return Kind.UNCOPYABLE;
         }
+        if (isSubtypeByName(type, ITERATOR_SUPER_TYPE_NAMES)) {
+            return Kind.ITERATOR;
+        }
         if (DISCARDED_TYPE_NAMES.contains(type.getName()) || isSubtypeByName(type, DISCARDED_SUPER_TYPE_NAMES)) {
             return Kind.DISCARDED;
         }
@@ -287,7 +304,7 @@ class TypeKinds8 implements TypeKinds {
      * Uncopyable types and database resources, except row sets.
      */
     private static boolean isListedUncopyable(Class<?> type) {
-        return isSubtype(type, UNCOPYABLE_SUPER_TYPES) || UNCOPYABLE_TYPE_NAMES.contains(type.getName())
+        return isSubtype(type, UNCOPYABLE_SUPER_TYPES)
             || (isSubtypeByName(type, UNCOPYABLE_SUPER_TYPE_NAMES) && !ClassUtils.isSubtype(type, ROW_SET));
     }
 
@@ -345,6 +362,11 @@ class TypeKinds8 implements TypeKinds {
     @Override
     public boolean isUncopyable(Class<?> type) {
         return kinds.get(type) == Kind.UNCOPYABLE;
+    }
+
+    @Override
+    public boolean isIteratorOfRebuilt(Class<?> type) {
+        return kinds.get(type) == Kind.ITERATOR;
     }
 
     @Override

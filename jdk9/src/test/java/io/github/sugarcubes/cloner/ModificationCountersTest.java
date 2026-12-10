@@ -15,13 +15,17 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Hashtable;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -29,6 +33,7 @@ import java.util.PriorityQueue;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.Vector;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -65,9 +70,9 @@ class ModificationCountersTest {
     @EnumSource(CloningMode.class)
     void iteratorsInProgress(CloningMode mode) {
         Cloner cloner = Cloners.builder().mode(mode).build();
-        List<Collection<Integer>> collections = Arrays.asList(new ArrayList<>(numbers()), new LinkedList<>(numbers()),
-            new Vector<>(numbers()), new HashSet<>(numbers()), new TreeSet<>(numbers()), new PriorityQueue<>(numbers()),
-            map(new HashMap<>()).keySet(), map(new LinkedHashMap<>()).values(), map(new TreeMap<>()).keySet());
+        // array lists are rebuilt in the same order, the others are copied by their fields
+        List<Collection<Integer>> collections = Arrays.asList(new ArrayList<>(numbers()), new Vector<>(numbers()),
+            new TreeSet<>(numbers()), new PriorityQueue<>(numbers()), map(new TreeMap<>()).keySet());
 
         for (Collection<Integer> collection : collections) {
             Iterator<Integer> original = collection.iterator();
@@ -77,6 +82,53 @@ class ModificationCountersTest {
 
             Assertions.assertEquals(original.next(), clone.next(), collection.getClass().getName());
         }
+    }
+
+    /**
+     * An iterator of a linked list, a deque or a hash table keeps a position in the structure of the original, and
+     * the clone of the collection is built again from its elements: such an iterator is not copied.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratorsOfRebuiltCollectionsAreRefused(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        Hashtable<Integer, Integer> table = new Hashtable<>(map(new HashMap<>()));
+        List<Object> iterators = Arrays.asList(new LinkedList<>(numbers()).iterator(),
+            new LinkedList<>(numbers()).listIterator(2), new LinkedList<>(numbers()).descendingIterator(),
+            new ArrayDeque<>(numbers()).iterator(), new ArrayDeque<>(numbers()).descendingIterator(),
+            new HashSet<>(numbers()).iterator(), new LinkedHashSet<>(numbers()).iterator(),
+            map(new HashMap<>()).keySet().iterator(), map(new HashMap<>()).entrySet().iterator(),
+            map(new LinkedHashMap<>()).values().iterator(), table.elements(), table.keySet().iterator(),
+            map(new ConcurrentHashMap<>()).values().iterator(), map(new IdentityHashMap<>()).keySet().iterator(),
+            new LinkedList<>(numbers()).spliterator(), new HashSet<>(numbers()).spliterator());
+
+        for (Object iterator : iterators) {
+            UncopyableObjectException e = Assertions.assertThrows(UncopyableObjectException.class,
+                () -> cloner.clone(iterator), iterator.getClass().getName());
+            Assertions.assertTrue(e.getMessage().contains("an iterator of a linked list, a deque or a hash table"),
+                e.getMessage());
+        }
+    }
+
+    /**
+     * The collections themselves are copied as before, and so is an object which holds a collection and an iterator
+     * of a kind which is right in the clone.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratorCopiedWithItsArrayListWorksOnTheClone(CloningMode mode) {
+        List<Integer> list = new ArrayList<>(numbers());
+        Iterator<Integer> iterator = list.iterator();
+        iterator.next();
+
+        Object[] clone = Cloners.builder().mode(mode).build().clone(new Object[] {list, iterator});
+        @SuppressWarnings("unchecked")
+        Iterator<Integer> cloned = (Iterator<Integer>) clone[1];
+        cloned.remove();
+
+        Assertions.assertEquals(Arrays.asList(2, 3, 4), clone[0]);
+        Assertions.assertEquals(numbers(), list);
+        Assertions.assertEquals(2, cloned.next());
     }
 
     private static Map<Integer, Integer> map(Map<Integer, Integer> map) {

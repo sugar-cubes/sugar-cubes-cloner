@@ -59,6 +59,16 @@ public interface TypeKinds {
     boolean isUncopyable(Class<?> type);
 
     /**
+     * Tells whether instances of the type are iterators or spliterators which keep a position in the structure of
+     * their collection, while the cloner builds the clone of the collection again from its elements (a linked list, a
+     * deque, a hash table): a copy would walk the structure of the original, so copying them fails by default.
+     *
+     * @param type type
+     * @return {@code true} for such iterators
+     */
+    boolean isIteratorOfRebuilt(Class<?> type);
+
+    /**
      * Tells whether instances of the type are bookkeeping of their owner about objects which are not copied with it
      * (the weak list of the iterators of an {@code ArrayBlockingQueue}): the clone of the owner gets {@code null}, as
      * an owner which has never had them.

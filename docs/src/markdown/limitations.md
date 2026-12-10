@@ -26,6 +26,11 @@ gets: `CopyAction.ORIGINAL` shares the object, `CopyAction.CLEAR` leaves `null`,
 | processes             | `Process`                                                                                                         |
 | databases             | JDBC `Connection`, `Statement`, `ResultSet` (not `RowSet`), `PooledConnection`                                     |
 
+Iterators and spliterators of `LinkedList`, `ArrayDeque`, the hash tables (`HashMap`, `HashSet`, `LinkedHashMap`,
+`Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`) and `ArrayBlockingQueue` fail too: the clone of the collection is
+built again from its elements, and the iterator keeps a position in the structure of the original, see
+[JDK types](jdk-types.md#rebuilt-collections).
+
 Many other objects fail because they hold one of these:
 
 - `WeakHashMap` and caches on references: descriptors of `java.beans`, caches of fonts (`TextLayout`), the AWT
