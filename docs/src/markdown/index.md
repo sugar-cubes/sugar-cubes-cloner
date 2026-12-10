@@ -76,5 +76,7 @@ The library has no required dependencies, see [Dependencies](dependencies.md) fo
 - [Agent](agent.md): copy constructors when classes are loaded, module opening.
 - [Kotlin, Scala, Groovy](languages.md): objects, lambdas, coroutines, futures, meta classes.
 - [Troubleshooting](troubleshooting.md): common exceptions and warnings.
+- [Requirements](requirements.md): what the cloner must do, by feature, and how it is verified.
+- [Architecture](architecture.md): modules, copy contexts, copiers, toolsets, the decisions behind them.
 - [API reference](api/): the Javadoc.
 - [llms.txt](llms.txt): a summary of the library for AI coding agents.

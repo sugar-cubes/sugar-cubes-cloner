@@ -17,7 +17,7 @@
  * Class files through an engine: the ClassFile API of JDK 24+ or ASM. {@link
  * io.github.sugarcubes.cloner.bytecode.BytecodeBackend} writes classes, reads the structure of a class and adds members
  * to it; {@link io.github.sugarcubes.cloner.bytecode.CodeEmitter} emits the code of methods. Depends only on the JDK
- * and ASM, the build tools contain a copy of it. Internal, not exported.
+ * and ASM: the build tools compile its sources under their own package. Internal, not exported.
  *
  * @author Maxim Butov
  */

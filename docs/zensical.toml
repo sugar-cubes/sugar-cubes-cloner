@@ -28,6 +28,8 @@ nav = [
   { "Agent" = "agent.md" },
   { "Kotlin, Scala, Groovy" = "languages.md" },
   { "Troubleshooting" = "troubleshooting.md" },
+  { "Requirements" = "requirements.md" },
+  { "Architecture" = "architecture.md" },
   { "Changelog" = "https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CHANGELOG.md" },
   # the Javadoc is copied to api/ after the site is built
   { "API reference" = "api/" },

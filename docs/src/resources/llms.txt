@@ -162,4 +162,8 @@ warnings or allow what other toolsets and future defaults restrict.
 - [Agent](https://sugar-cubes.github.io/sugar-cubes-cloner/agent/): copy constructors at load time, module opening
 - [Kotlin, Scala, Groovy](https://sugar-cubes.github.io/sugar-cubes-cloner/languages/): objects, coroutines,
   futures, meta classes
+- [Requirements](https://sugar-cubes.github.io/sugar-cubes-cloner/requirements/): the behaviour the cloner
+  guarantees, by feature, with known deviations
+- [Architecture](https://sugar-cubes.github.io/sugar-cubes-cloner/architecture/): modules, copy contexts, copiers,
+  toolsets, decisions
 - [API reference](https://sugar-cubes.github.io/sugar-cubes-cloner/api/): Javadoc

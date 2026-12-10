@@ -17,8 +17,8 @@
  * Copy constructors added to class files: {@link io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer} adds
  * them to the classes listed by {@link io.github.sugarcubes.cloner.enhancement.ClassMasks}, {@link
  * io.github.sugarcubes.cloner.enhancement.ClassHierarchy} decides which classes can get them. The build tools use it at
- * build time, the cloner agent when classes are loaded. Depends only on the JDK and on the package {@code bytecode},
- * the build tools contain a copy of it. Internal, not exported.
+ * build time, the cloner agent when classes are loaded. Depends only on the JDK and on the package {@code bytecode}:
+ * the build tools compile its sources under their own package. Internal, not exported.
  *
  * @author Maxim Butov
  */
