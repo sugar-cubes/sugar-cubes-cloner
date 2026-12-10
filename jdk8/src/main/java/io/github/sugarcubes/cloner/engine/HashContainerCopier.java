@@ -52,6 +52,11 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
     private final boolean shallow;
 
     /**
+     * Whether the container may be created by the model: not for a subclass, copied by its fields always.
+     */
+    private final boolean rebuildable;
+
+    /**
      * Creates the copier.
      *
      * @param fields copier of the container fields, needed only for keys hashed by their state
@@ -72,26 +77,50 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
      */
     HashContainerCopier(Supplier<TwoPhaseObjectCopier<T>> fields, ContainerModel<T> model, boolean shallow,
         ModCounts modCounts) {
+        this(fields, model, shallow, modCounts, true);
+    }
+
+    private HashContainerCopier(Supplier<TwoPhaseObjectCopier<T>> fields, ContainerModel<T> model, boolean shallow,
+        ModCounts modCounts, boolean rebuildable) {
         this.rebuilding = new ContainerCopier<>(model, shallow, modCounts);
         this.fields = fields;
         this.model = model;
         this.shallow = shallow;
+        this.rebuildable = rebuildable;
+    }
+
+    /**
+     * Creates the copier of a subclass of a container of the JDK by the model of the container: the subclass is copied
+     * by its fields, keeping its own state, and after the whole graph is copied it is rebuilt by its API if some key
+     * is not found.
+     *
+     * @param <T> type of the subclass
+     * @param fields copier of the subclass by its fields
+     * @param model model of the container of the JDK
+     * @return copier
+     */
+    @SuppressWarnings("unchecked")
+    static <T> HashContainerCopier<T> ofSubclass(Supplier<TwoPhaseObjectCopier<T>> fields, ContainerModel<?> model) {
+        return new HashContainerCopier<>(fields, (ContainerModel<T>) model, false, ModCounts.NONE, false);
     }
 
     @HotPath
     @Override
     public T allocate(T original) throws Exception {
-        return hashCodesKnownAtOnce(original) ? rebuilding.allocate(original) : fields.get().allocate(original);
+        return rebuildable && hashCodesKnownAtOnce(original) ? rebuilding.allocate(original)
+            : fields.get().allocate(original);
     }
 
     @HotPath
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
-        // the elements are listed once, for the check and for the copy
-        Object[] elements = model.elements(original);
-        if (shallow || HashKeys.knownAtOnce(elements, model.isMap())) {
-            rebuilding.deepCopy(original, clone, context, elements);
-            return;
+        if (rebuildable) {
+            // the elements are listed once, for the check and for the copy
+            Object[] elements = model.elements(original);
+            if (shallow || HashKeys.knownAtOnce(elements, model.isMap())) {
+                rebuilding.deepCopy(original, clone, context, elements);
+                return;
+            }
         }
         fields.get().deepCopy(original, clone, context);
         context.afterCopy(() -> {

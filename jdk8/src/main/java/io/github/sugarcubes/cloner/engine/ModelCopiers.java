@@ -109,7 +109,25 @@ final class ModelCopiers {
         if (container.isPresent()) {
             return containerCopier(container.get(), type, shallow);
         }
+        Optional<? extends ContainerModel<?>> inherited = shallow ? Optional.empty() : hashTableOfSuperclass(type);
+        if (inherited.isPresent()) {
+            return HashContainerCopier.ofSubclass(fieldsCopiers.lazy(type, false), inherited.get());
+        }
         return fieldsCopiers.get(type, shallow);
+    }
+
+    /**
+     * Returns the model of the closest superclass which is a container of the JDK, if it hashes its keys: a subclass
+     * copied by its fields keeps the positions of the original keys, which a key hashed by identity does not keep.
+     */
+    private static Optional<? extends ContainerModel<?>> hashTableOfSuperclass(Class<?> type) {
+        for (Class<?> superclass = type.getSuperclass(); superclass != null; superclass = superclass.getSuperclass()) {
+            Optional<? extends ContainerModel<?>> model = JdkPlatform.current().typeModels().containerModel(superclass);
+            if (model.isPresent()) {
+                return model.get().hashesKeys() ? model : Optional.empty();
+            }
+        }
+        return Optional.empty();
     }
 
     /**
