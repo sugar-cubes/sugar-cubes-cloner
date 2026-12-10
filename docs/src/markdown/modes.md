@@ -46,6 +46,9 @@ Cloner cloner = Cloners.builder()
 Without an executor the parallel mode uses `ForkJoinPool.commonPool()`. Parallel copying pays off for large graphs
 with many objects; for small ones the sequential mode is faster.
 
+`clone()` waits for the tasks: if its thread is interrupted, it throws `ClonerException` with the
+`InterruptedException` as the cause and keeps the interrupt flag, the clone is not returned.
+
 ## Shared references and cycles
 
 Every object of the graph is copied once: if two objects reference the same object, their clones reference the same
