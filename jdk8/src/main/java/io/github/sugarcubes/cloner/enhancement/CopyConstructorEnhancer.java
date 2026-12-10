@@ -15,7 +15,9 @@
  */
 package io.github.sugarcubes.cloner.enhancement;
 
+import java.lang.reflect.Constructor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -190,6 +192,26 @@ public final class CopyConstructorEnhancer {
         }
         byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
         return new Result(Status.ENHANCED, enhanced, null);
+    }
+
+    /**
+     * Tells whether a loaded class has the copy constructor, e.g. added by the agent when it was loaded.
+     *
+     * @param type loaded class
+     * @return {@code true} if it has
+     */
+    public static boolean hasCopyConstructor(Class<?> type) {
+        // the classes of the parameters by name: this package does not depend on the engine
+        String[] expected = {CopyConstructorNames.COPY_CONSTRUCTORS.replace('/', '.'), type.getName(),
+            CopyConstructorNames.COPY_CONTEXT.replace('/', '.')};
+        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+            String[] parameters = Arrays.stream(constructor.getParameterTypes()).map(Class::getName)
+                .toArray(String[]::new);
+            if (Arrays.equals(expected, parameters)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -36,7 +36,8 @@ import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
 /**
  * Adds copy constructors to the classes listed in the resources {@value ClassMasks#RESOURCE} of their class loaders
  * when the classes are loaded, as the build tools add them at build time. Only classes loaded after the agent started
- * get them: the JVM does not let an agent add constructors to loaded classes.
+ * get them: the JVM does not let an agent add constructors to loaded classes. A class which has got the constructor
+ * gets it again when it is redefined (HotSwap of a debugger), which may not change the members of the class.
  *
  * <p>The class loader of a class must see the cloner, whose classes the constructor calls. The class files are changed
  * by the ClassFile API of the JVM (JDK 24+) or by ASM which the cloner or the class loader sees; without an engine the
@@ -90,8 +91,10 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
     public byte[] transform(ClassLoader loader, String className, Class<?> classBeingRedefined,
         ProtectionDomain protectionDomain, byte[] classfileBuffer) {
         Set<String> loaded = loadedBefore;
-        if (loader == null || className == null || classBeingRedefined != null || loaded == null
-            || Arrays.stream(OWN_PACKAGES).anyMatch(className::startsWith)) {
+        if (loader == null || className == null || loaded == null
+            || Arrays.stream(OWN_PACKAGES).anyMatch(className::startsWith)
+            || (classBeingRedefined != null && !CopyConstructorEnhancer.hasCopyConstructor(classBeingRedefined))) {
+            // a class redefined, e.g. by HotSwap of a debugger, keeps the copy constructor which it has got here
             return null;
         }
         try {

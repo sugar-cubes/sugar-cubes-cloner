@@ -30,6 +30,8 @@ by `new` and writes final fields directly, without `Unsafe` and without reflecti
 - **Started with the JVM only.** Only the classes loaded after the agent started get copy constructors: the JVM does
   not let an agent add constructors to loaded classes, so the agent loaded into a running JVM by the Attach API adds
   none.
+- **Redefinition.** A class which has got the copy constructor gets it again when it is redefined, e.g. by HotSwap
+  of a debugger, which may not add or remove members.
 - **Class loaders.** The class loader of a class must see the cloner, which the constructor calls. The superclass of a
   class is looked up by parent-first delegation: with a class loader which loads its own classes first, list the
   classes of a hierarchy in the resources of one loader.

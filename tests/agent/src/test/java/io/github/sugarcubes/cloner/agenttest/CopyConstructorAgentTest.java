@@ -15,10 +15,17 @@
  */
 package io.github.sugarcubes.cloner.agenttest;
 
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.io.ObjectStreamClass;
+import java.lang.instrument.ClassFileTransformer;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
+import java.util.Collections;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -119,6 +126,44 @@ class CopyConstructorAgentTest {
         catch (ClassNotFoundException e) {
             return false;
         }
+    }
+
+    /**
+     * Reads the class file of the class as it is on the classpath: without the copy constructor, which the agent adds
+     * when the class is loaded.
+     */
+    private static byte[] classFile(Class<?> type) throws Exception {
+        try (InputStream in = type.getResourceAsStream(type.getSimpleName() + ".class")) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[4096];
+            for (int n; (n = in.read(buffer)) > 0; ) {
+                out.write(buffer, 0, n);
+            }
+            return out.toByteArray();
+        }
+    }
+
+    @Test
+    void redefinedClassGetsItsCopyConstructorAgain() throws Exception {
+        // a transformer of the agent, as HotSwap of a debugger calls it with the new class file of a loaded class
+        Class<?> transformerClass = Class.forName("io.github.sugarcubes.cloner.agent.CopyConstructorTransformer");
+        Constructor<?> constructor = transformerClass.getDeclaredConstructor();
+        constructor.setAccessible(true);
+        ClassFileTransformer transformer = (ClassFileTransformer) constructor.newInstance();
+        Field loadedBefore = transformerClass.getDeclaredField("loadedBefore");
+        loadedBefore.setAccessible(true);
+        loadedBefore.set(transformer, Collections.emptySet());
+        ClassLoader loader = Line.class.getClassLoader();
+
+        byte[] line = transformer.transform(loader, "com/acme/model/Line", Line.class, null, classFile(Line.class));
+        byte[] unlisted = transformer.transform(loader, "com/acme/other/Unlisted", Unlisted.class, null,
+            classFile(Unlisted.class));
+
+        // the redefinition may not remove the members which the loaded class has got
+        Assertions.assertNotNull(line);
+        Assertions.assertTrue(new String(line, StandardCharsets.ISO_8859_1)
+            .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructors;Lcom/acme/model/Line;"));
+        Assertions.assertNull(unlisted);
     }
 
 }
