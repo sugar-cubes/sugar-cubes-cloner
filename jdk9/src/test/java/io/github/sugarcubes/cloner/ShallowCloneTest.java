@@ -58,4 +58,17 @@ public class ShallowCloneTest {
         assertThat(cloneSuper.superInner, not(sameInstance(originalSuper.superInner)));
     }
 
+    @Test
+    void builderChangedAfterBuildDoesNotChangeCloner() {
+        // a shallow type: the cloner gets its own provider
+        ReflectionClonerBuilder builder = Cloners.builder().shallow(Outer.class);
+        Cloner cloner = builder.build();
+        builder.shallow(Shallow.class);
+        Shallow original = new Shallow();
+
+        Shallow clone = cloner.clone(original);
+
+        assertThat(clone.inner, not(sameInstance(original.inner)));
+    }
+
 }

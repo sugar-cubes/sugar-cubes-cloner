@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 
@@ -60,13 +61,13 @@ final class TypeCopiers {
      *
      * @param toolset low-level tools
      * @param typePolicy type policy
-     * @param shallows shallow-mode types
+     * @param shallows shallow-mode types, copied: later changes of the set do not change the copiers
      * @param models copiers by the models of the types
      */
     TypeCopiers(Toolset toolset, CopyPolicy<Class<?>> typePolicy, Set<Class<?>> shallows, ModelCopiers models) {
         this.toolset = toolset;
         this.typePolicy = typePolicy;
-        this.shallows = shallows;
+        this.shallows = new HashSet<>(shallows);
         this.models = models;
     }
 
