@@ -84,7 +84,8 @@ final class ParallelTasks {
     /**
      * Waits for all tasks, also those submitted while waiting.
      *
-     * @throws Throwable the first failure, or {@link ClonerException} if the waiting thread is interrupted
+     * @throws Throwable a failure of a task, or {@link InterruptedException} if the waiting thread is interrupted:
+     *     {@link #failureOfClone(Throwable)} makes of it what {@code clone()} throws
      */
     // the failure of a copier is thrown as it is, not wrapped into ExecutionException
     @SuppressWarnings("PMD.PreserveStackTrace")
@@ -95,17 +96,45 @@ final class ParallelTasks {
                 future.get();
             }
             catch (InterruptedException e) {
-                // the clone is incomplete: fail instead of returning it
-                cancel();
                 Thread.currentThread().interrupt();
-                throw new ClonerException("Interrupted while waiting for the copying threads.", e);
+                throw e;
             }
             catch (ExecutionException e) {
-                cancel();
-                Throwable cause = firstFailure.get();
-                throw cause != null ? cause : e.getCause();
+                throw e.getCause();
             }
         }
+    }
+
+    /**
+     * Stops the copy after a failure in the thread which called {@code clone()}, in its own copying or while it
+     * waited for the tasks, and returns what {@code clone()} throws: the first failure of a copier instead of a
+     * failure which only followed from it in another thread; for an interrupt of this thread, which the code that
+     * waited has set again, a {@link ClonerException}. The clone is incomplete: it is not returned.
+     *
+     * @param e failure
+     * @return failure to throw
+     */
+    Throwable failureOfClone(Throwable e) {
+        cancel();
+        // an interrupt of a thread of the executor is a failure of its task, not an interrupt of clone()
+        if (Thread.currentThread().isInterrupted() && isCausedBy(e, InterruptedException.class)) {
+            return new ClonerException("Interrupted while waiting for the copying threads.", e);
+        }
+        Throwable cause = firstFailure.get();
+        // only says that an object which it needed has failed in another place
+        return cause != null && isCausedBy(e, AbstractCopyContext.DependencyFailedException.class) ? cause : e;
+    }
+
+    /**
+     * Tells whether the failure or a cause of it is of the type: a copier may wrap what the context throws.
+     */
+    private static boolean isCausedBy(Throwable e, Class<? extends Throwable> type) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (type.isInstance(cause)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private void cancel() {

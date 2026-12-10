@@ -64,6 +64,8 @@ with many objects; for small ones the sequential mode is faster.
 
 `clone()` waits for the tasks: if its thread is interrupted, it throws `ClonerException` with the
 `InterruptedException` as the cause and keeps the interrupt flag, the clone is not returned.
+If a copier fails in a thread of the executor, `clone()` throws the same exception as in the sequential mode.
+After a failure or an interrupt the tasks which have not started are not run.
 
 ## Shared references and cycles
 

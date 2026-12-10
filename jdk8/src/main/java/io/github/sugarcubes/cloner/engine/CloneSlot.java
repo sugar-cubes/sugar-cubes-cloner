@@ -303,7 +303,7 @@ abstract class CloneSlot {
             return clone;
         }
         if (is(FAILED)) {
-            throw new ClonerException("Copying of a referenced object failed.");
+            throw AbstractCopyContext.failed(original);
         }
         Rare rare = rare();
         if (rare.subscriptions == null) {

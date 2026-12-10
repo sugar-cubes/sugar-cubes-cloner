@@ -15,8 +15,14 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -59,6 +65,127 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
         }
         finally {
             Thread.interrupted();
+            executor.shutdown();
+        }
+    }
+
+    /**
+     * A root which copies itself, so the calling thread copies its values and may wait for a thread of the pool.
+     */
+    static final class Root implements Copyable<Root> {
+
+        List<Object> list;
+
+        Object view;
+
+        /**
+         * Run between the copies of the two fields.
+         */
+        Runnable pause = () -> { };
+
+        @Override
+        public Root copy(CopyContext context) {
+            Root clone = context.register(new Root());
+            try {
+                clone.list = context.copy(list);
+                pause.run();
+                clone.view = context.copy(view);
+            }
+            catch (RuntimeException e) {
+                throw e;
+            }
+            catch (Exception e) {
+                // a checked exception of the context, as an interrupt, wrapped by the code of the user
+                throw new IllegalStateException(e);
+            }
+            return clone;
+        }
+
+    }
+
+    private static Root rootWith(Object last) {
+        Root root = new Root();
+        root.list = new ArrayList<>();
+        for (int k = 0; k < 2000; k++) {
+            root.list.add(new Node());
+        }
+        root.list.add(last);
+        // created from complete values: the calling thread waits for the list, which the pool is filling
+        root.view = List.of(root.list);
+        return root;
+    }
+
+    @Test
+    void failureOfAnotherThreadIsThrownAsItIsWhenTheCallingThreadWaits() {
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            Root original = rootWith(new Thread());
+
+            // the calling thread met the failure of the pool in a part of the runs
+            for (int k = 0; k < 50; k++) {
+                Assertions.assertThrows(UncopyableObjectException.class, () -> cloner.clone(original));
+            }
+        }
+        finally {
+            executor.shutdown();
+        }
+    }
+
+    /**
+     * An object whose copier holds the thread of the pool which fills the list.
+     */
+    static final class Slow {
+    }
+
+    /**
+     * An object of the rest of the graph, behind the arrays of the list.
+     */
+    static final class Rest {
+    }
+
+    @Test
+    void interruptMetByTheCallingThreadInItsOwnCopyKeepsTheFlag() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        AtomicBoolean fillingStarted = new AtomicBoolean();
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicInteger copiedRest = new AtomicInteger();
+        try {
+            Cloner cloner = Cloners.builder().executor(executor)
+                .copier(Slow.class, (original, context) -> {
+                    fillingStarted.set(true);
+                    release.await();
+                    return new Slow();
+                })
+                .copier(Rest.class, (original, context) -> {
+                    copiedRest.incrementAndGet();
+                    return new Rest();
+                })
+                .build();
+            Root original = new Root();
+            original.list = new ArrayList<>(List.of(new Slow(), new Object[] {new Rest()}, new Object[] {new Rest()}));
+            original.view = List.of(original.list);
+            // the calling thread comes to the view when a thread of the pool is filling the list: it has to wait
+            original.pause = () -> {
+                while (!fillingStarted.get()) {
+                    Thread.onSpinWait();
+                }
+            };
+            Thread.currentThread().interrupt();
+
+            ClonerException exception = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(original));
+
+            Assertions.assertTrue(Thread.interrupted());
+            Assertions.assertTrue(exception.getMessage().contains("Interrupted"), exception.getMessage());
+            // the thread of the pool ends its task, the rest is not copied in the background after clone() has thrown
+            release.countDown();
+            executor.shutdown();
+            Assertions.assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+            Assertions.assertEquals(0, copiedRest.get());
+        }
+        finally {
+            Thread.interrupted();
+            release.countDown();
             executor.shutdown();
         }
     }

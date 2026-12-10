@@ -185,6 +185,8 @@ Rules:
 - A cloner is usable after a failed `clone()`.
 - An interrupt of the thread which waits in the parallel mode makes `clone()` throw `ClonerException` and keeps the
   interrupt flag.
+- A failure of a copier in the parallel mode is thrown by `clone()` as in the sequential mode, whichever thread has
+  met it, and the tasks which have not started are not run.
 - A record, a `Copyable` or a single-phase copier in a reference cycle which needs itself ready is reported, not
   copied wrongly.
 

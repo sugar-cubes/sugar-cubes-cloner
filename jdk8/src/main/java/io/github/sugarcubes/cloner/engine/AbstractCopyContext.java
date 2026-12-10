@@ -683,4 +683,21 @@ public abstract class AbstractCopyContext implements CopyContext {
      */
     public abstract void complete() throws Throwable;
 
+    /**
+     * Copies the object with all the objects it references and invokes the tasks registered with
+     * {@link #afterCopy(Callable)}: the work of {@code clone()}.
+     *
+     * @param <T> object type
+     * @param object root of the graph
+     * @return clone
+     * @throws Throwable if something went wrong
+     */
+    @HotPath("every call of the cloner")
+    <T> T copyGraph(T object) throws Throwable {
+        T clone = copy(object);
+        complete();
+        runAfterCopy();
+        return clone;
+    }
+
 }

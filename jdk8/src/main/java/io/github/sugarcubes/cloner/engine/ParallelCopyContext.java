@@ -204,6 +204,22 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * <p>A failure which the calling thread meets, in its own copying or while it waits for the tasks, stops the
+     * copy.</p>
+     */
+    @Override
+    <T> T copyGraph(T object) throws Throwable {
+        try {
+            return super.copyGraph(object);
+        }
+        catch (Throwable e) {
+            throw tasks.failureOfClone(e);
+        }
+    }
+
+    /**
      * Waits for other threads; a thread which has to wait for something which in turn waits for this thread (through
      * busy threads, holes and waiting threads) has found a reference cycle which cannot be copied.
      */
@@ -234,6 +250,11 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 slot.awaitChange(ready, CYCLE_CHECK_INTERVAL_MILLIS);
             }
             return true;
+        }
+        catch (InterruptedException e) {
+            // the code of a copier between here and clone() may wrap the exception: the flag tells of the interrupt
+            current.interrupt();
+            throw e;
         }
         finally {
             waits.remove(current);

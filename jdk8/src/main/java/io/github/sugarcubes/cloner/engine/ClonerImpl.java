@@ -84,9 +84,7 @@ public class ClonerImpl implements Cloner {
                 AbstractCopyContext context = contextSupplier.get();
                 try {
                     context.expect(lastSize);
-                    T clone = context.copy(object);
-                    context.complete();
-                    context.runAfterCopy();
+                    T clone = context.copyGraph(object);
                     lastSize = context.size();
                     return clone;
                 }
