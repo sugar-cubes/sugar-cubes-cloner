@@ -250,7 +250,8 @@ JDK and of libraries which the cloner knows and for the configuration of the use
   no longer applies or means something else, marked by `!` as above.
 
 Releases are collected rather than frequent: a minor release is preceded by a release candidate, a pre-release on
-GitHub (not on Maven Central), which stays at least a week; patch releases carry fixes only.
+GitHub with the jars attached and in GitHub Packages (not on Maven Central), which stays at least a week; patch
+releases carry fixes only.
 
 ## Documentation
 
@@ -289,8 +290,10 @@ to Maven Central through the [Central Portal](https://central.sonatype.com) and 
 - every push to `main` publishes a snapshot (the job `snapshot` of the `build` workflow, after a green build):
   `<tag>-<commits since the tag>-SNAPSHOT` to GitHub Packages and to
   `https://central.sonatype.com/repository/maven-snapshots/`;
-- a tag `v<version>` publishes a release (`release` workflow): signed artifacts to GitHub Packages and a deployment
-  to the Central Portal, which is published there by hand, and a GitHub release with the notes from CHANGELOG.md.
+- a tag `v<version>` on `main` publishes a release (`release` workflow): a deployment to the Central Portal, which is
+  published there by hand, then signed artifacts to GitHub Packages, and a draft of the GitHub release with the notes
+  from CHANGELOG.md; a pre-release (`v2.0.0-RC1`) goes to GitHub Packages and to a GitHub pre-release with its jars
+  and signatures, not to Maven Central.
   The job `build` builds and tests without secrets and with a token which only reads; the job `publish`, in the
   environment `sign & publish`, builds the jars of the commit again without the tests, signs and uploads them. A
   release uses no caches of the other workflows.
@@ -324,5 +327,7 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
    with the changes; commit it to `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
 3. Check the deployment in the Central Portal and publish it.
-4. Remove the list of accepted incompatible changes of the previous release, if any, see
+4. When the release is on Maven Central (search.maven.org may take a few hours more), publish the draft of the
+   GitHub release: it becomes the latest release, and the site shows its documentation.
+5. Remove the list of accepted incompatible changes of the previous release, if any, see
    [API compatibility](#api-compatibility).

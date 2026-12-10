@@ -22,13 +22,17 @@ jobs:
           # the version comes from the Git tags
           fetch-depth: 0
       - name: Validate
-        # before anything is built or uploaded: the tag is a version, the build gets the version of the tag (Git
+        # before anything is built or uploaded: the tag is a version on main, the build gets the version of the tag (Git
         # describes the commit by this tag, as git-version.gradle.kts reads it), and CHANGELOG.md has its section,
         # which becomes the notes of the release; a pre-release (2.0.0-RC1) takes the section of its version (2.0.0)
         run: |
           version="${GITHUB_REF_NAME#v}"
           if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "Tag $GITHUB_REF_NAME is not v<major>.<minor>.<patch>[-<suffix>]" >&2
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "The tag $GITHUB_REF_NAME is not on main" >&2
             exit 1
           fi
           described="$(git describe --tags --match 'v[0-9]*' --long --dirty)"
@@ -74,8 +78,6 @@ jobs:
     permissions:
       contents: write
       packages: write
-      # starts the site workflow
-      actions: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -94,32 +96,38 @@ jobs:
         with:
           name: notes
           path: ${{ runner.temp }}
-      - name: Publish
-        # Maven Central: the deployment waits for the manual publishing in https://central.sonatype.com
-        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository publishAggregationToCentralPortal
+      - name: Maven Central
+        # a release, not a pre-release (2.0.0-RC1); the deployment waits for the manual publishing in
+        # https://central.sonatype.com. Before GitHub Packages: a failure here leaves nothing published
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: ./gradlew publishAggregationToCentralPortal
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ORG_GRADLE_PROJECT_centralPortalUsername: ${{ secrets.CENTRAL_PORTAL_USERNAME }}
           ORG_GRADLE_PROJECT_centralPortalPassword: ${{ secrets.CENTRAL_PORTAL_PASSWORD }}
           # the primary key, which signs: the key also has a subkey which only encrypts
           ORG_GRADLE_PROJECT_signingKeyId: 0843C903
           ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
+      - name: GitHub Packages
+        run: ./gradlew publishAllPublicationsToGitHubPackagesRepository
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ORG_GRADLE_PROJECT_signingKeyId: 0843C903
+          ORG_GRADLE_PROJECT_signingKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingPassword: ${{ secrets.SIGNING_PASSWORD }}
       - name: GitHub release
-        # the notes are written by Validate of the build job; a pre-release is marked as such
+        # the notes are written by Validate of the build job. A release is a draft until its deployment is published
+        # in the Central Portal: publishing the draft makes it the latest release, and the site workflow then shows
+        # its documentation. A pre-release is not on Maven Central: its jars and their signatures are attached
         run: |
           version="${GITHUB_REF_NAME#v}"
-          prerelease=""
           if [ "$version" != "${version%%-*}" ]; then
-            prerelease="--prerelease"
+            mapfile -t files < <(find sugar-cubes-cloner/build/libs sugar-cubes-cloner-tools/build/libs \
+              -name "*-$version*.jar" -o -name "*-$version*.jar.asc")
+            gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" \
+              --prerelease "${files[@]}"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --draft
           fi
-          gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" $prerelease
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      - name: Site
-        # the site workflow on main publishes the site of the new release: Pages ignores the deployments of the tag,
-        # though they succeed; a pre-release keeps the site of the last release
-        if: ${{ !contains(github.ref_name, '-') }}
-        run: gh workflow run site.yml --ref main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
