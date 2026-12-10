@@ -480,7 +480,7 @@ public class SharedConstantsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = FieldAccess.class, names = {"UNSAFE", "REFLECTION"})
+    @EnumSource(value = FieldAccess.class, names = {"UNSAFE", "REFLECTION", "VAR_HANDLE"})
     void toolsetsReadStaticFields(FieldAccess access) throws Exception {
         Field field = Holder.class.getDeclaredField("HIDDEN");
         Toolset toolset = Toolsets.builder().fieldAccess(access).build();
@@ -488,6 +488,19 @@ public class SharedConstantsTest {
         Object value = toolset.getFieldAdapterFactory().newAdapter(field).orElseThrow(AssertionError::new).getObject(null);
 
         Assertions.assertSame(Holder.hidden(), value);
+    }
+
+    /**
+     * A toolset which reads fields by var handles reads the static fields of the JDK too, so its sentinels are
+     * shared: the default toolset is such when the JVM denies the memory access of Unsafe.
+     */
+    @Test
+    void sentinelsOfTheJdkAreSharedWithVarHandleFieldAccess() {
+        Toolset toolset = Toolsets.builder().fieldAccess(FieldAccess.REFLECTION, FieldAccess.VAR_HANDLE).build();
+        Cloner cloner = Cloners.builder().toolset(toolset).build();
+
+        Assertions.assertTrue(cloner.clone(new TreeSet<>(List.of("a"))).remove("a"));
+        Assertions.assertEquals(1, cloner.clone(Set.of(new Options())).size());
     }
 
     @Test

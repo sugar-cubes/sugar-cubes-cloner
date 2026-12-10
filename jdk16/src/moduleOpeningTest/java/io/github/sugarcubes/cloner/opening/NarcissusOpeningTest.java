@@ -15,10 +15,16 @@
  */
 package io.github.sugarcubes.cloner.opening;
 
+import java.net.Proxy;
+import java.util.List;
+import java.util.TreeSet;
+
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import io.github.sugarcubes.cloner.Cloner;
+import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.FieldAccess;
 import io.github.sugarcubes.cloner.ModuleOpening;
 import io.github.sugarcubes.cloner.Toolsets;
@@ -42,6 +48,18 @@ class NarcissusOpeningTest {
             .build());
         // only the members became accessible
         OpeningTesting.assertNoAddOpens();
+    }
+
+    /**
+     * The field access of Narcissus reads the static fields of the JDK too: its sentinels are constants of classes,
+     * shared by the clones.
+     */
+    @Test
+    void sentinelsOfTheJdkAreSharedWithNarcissusFieldAccess() {
+        Cloner cloner = Cloners.builder().toolset(Toolsets.narcissus()).build();
+
+        Assertions.assertTrue(cloner.clone(new TreeSet<>(List.of("a"))).remove("a"));
+        Assertions.assertSame(Proxy.NO_PROXY, cloner.clone(new Object[] {Proxy.NO_PROXY})[0]);
     }
 
 }

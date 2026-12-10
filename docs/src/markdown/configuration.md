@@ -146,8 +146,8 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
-A generated copier reads the constants of its class directly; otherwise the toolset reads them (`Unsafe`, or the
-reflection if the package is open to the cloner), a field it cannot read is skipped.
+A generated copier reads the constants of its class directly; otherwise the toolset reads them (`Unsafe`, var
+handles, Narcissus, or the reflection if the package is open to the cloner), a field it cannot read is skipped.
 
 ## Policies
 

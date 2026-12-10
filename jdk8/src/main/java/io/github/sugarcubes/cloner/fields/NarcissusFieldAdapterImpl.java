@@ -33,13 +33,19 @@ import io.github.toolfactory.narcissus.Narcissus;
 public class NarcissusFieldAdapterImpl implements FieldAdapter {
 
     /**
-     * Factory of Narcissus adapters, supports every instance field. Static fields are not supported: Narcissus reads a
-     * field of the given object by JNI, it needs other calls for static fields.
+     * Factory of Narcissus adapters, supports every instance field. Narcissus reads static fields by other calls: a
+     * static reference field gets an adapter which only reads it, for the constants of classes, other static fields
+     * get none.
      */
     public static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
-        ? Optional.empty() : Optional.of(new NarcissusFieldAdapterImpl(field));
+        ? staticReader(field) : Optional.of(new NarcissusFieldAdapterImpl(field));
 
     private final Field field;
+
+    private static Optional<FieldAdapter> staticReader(Field field) {
+        return field.getType().isPrimitive() ? Optional.empty()
+            : Optional.of(new StaticReferenceReader(() -> Narcissus.getStaticObjectField(field)));
+    }
 
     /**
      * Creates the adapter.
