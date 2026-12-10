@@ -102,10 +102,44 @@ jobs:
       - uses: actions/deploy-pages@v5
         id: deployment
 
+  jar-tests:
+    # the tests of the layers against the multi-release jar on the JDKs between the JDKs of the layers, HotSpot and
+    # OpenJ9; the build job runs them on JDK 17 and 24, the tests of the layers on their own JDKs
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - jdk: 11
+          - jdk: 21
+          - jdk: 25
+          - jdk: 21
+            vendor: ibm
+    name: jar-tests (JDK ${{ matrix.jdk }}${{ matrix.vendor && format(', {0}', matrix.vendor) || '' }})
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # also the JDKs of the toolchains, which the build downloads
+          gradle-home-cache-includes: |
+            caches
+            notifications
+            jdks
+      - name: Tests of the jar
+        run: >
+          ./gradlew jarTest --build-cache -PtestJdk=${{ matrix.jdk }}
+          ${{ matrix.vendor && format('-PtestJdkVendor={0}', matrix.vendor) || '' }}
+
   next-jdk:
-    # the early access build of the next JDK, its changes reach the cloner before its release; the modules jdk8 and
-    # jdk9 test their own platform, older than the multi-release jar uses there, the TestKit tests run the current
-    # Gradle, which may not support it yet
+    # the early access build of the next JDK, its changes reach the cloner before its release; the layers older than
+    # the newest one skip their own tests on it (the jar does not load them there) and run them against the jar, the
+    # TestKit tests run the current Gradle, which may not support it yet
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -129,5 +163,5 @@ jobs:
             jdks
       - name: Tests on JDK 28
         run: >
-          ./gradlew test --build-cache -x :jdk8:test -x :jdk9:test -x :sugar-cubes-cloner-tools:test -PtestJdk=28
+          ./gradlew test jarTest --build-cache -x :sugar-cubes-cloner-tools:test -PtestJdk=28
           -Porg.gradle.java.installations.paths=${{ steps.next.outputs.path }}

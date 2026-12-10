@@ -53,6 +53,18 @@ if (testJdk != null) {
     }
 }
 
+// a JVM older than the test classes cannot load them, e.g. -PtestJdk=11 and the tests compiled for JDK 17: skipped
+val testClassesJdk = tasks.named<JavaCompile>("compileTestJava").flatMap { task ->
+    task.options.release.orElse(task.javaCompiler.map { it.metadata.languageVersion.asInt() })
+}
+
+tasks.withType<Test>().configureEach {
+    val launcherJdk = javaLauncher.map { it.metadata.languageVersion.asInt() }
+    onlyIf("the test classes need a newer JDK than the JVM of the tests") {
+        launcherJdk.get() >= testClassesJdk.get()
+    }
+}
+
 // options of the JVM of the tests, separated by spaces: -PtestJvmArgs="--illegal-final-field-mutation=deny"
 val testJvmArgs = (findProperty("testJvmArgs") as String?)?.split(" ")?.filter { it.isNotBlank() }
 

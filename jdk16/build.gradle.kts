@@ -1,5 +1,6 @@
 plugins {
     id("java-conventions")
+    id("platform-layer")
     id("optional-dependencies")
     id("checkstyle-conventions")
     id("pmd-conventions")
@@ -144,4 +145,9 @@ val unsafeAndFinalMutationDeniedTest = tasks.register<Test>("unsafeAndFinalMutat
 tasks.named("check") {
     dependsOn(noOpensTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest, finalMutationDeniedTest,
         unsafeAndFinalMutationDeniedTest)
+}
+
+// the multi-release jar loads the next layer from JDK 24 on
+platformLayer {
+    nextLayerJdk.set(24)
 }

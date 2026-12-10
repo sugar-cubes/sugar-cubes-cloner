@@ -1,5 +1,6 @@
 plugins {
     id("java-conventions")
+    id("platform-layer")
     id("optional-dependencies")
     id("checkstyle-conventions")
     id("pmd-conventions")
@@ -27,4 +28,9 @@ java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(15))
     }
+}
+
+// the multi-release jar loads the next layer from JDK 16 on
+platformLayer {
+    nextLayerJdk.set(16)
 }

@@ -1,5 +1,6 @@
 plugins {
     id("java-conventions")
+    id("platform-layer")
     id("optional-dependencies")
     id("checkstyle-conventions")
     id("pmd-conventions")

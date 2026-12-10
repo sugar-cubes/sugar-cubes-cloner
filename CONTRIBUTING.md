@@ -66,6 +66,12 @@ build: upgrade Gradle to 9.9.1
 and on JDK 17, see [Java versions](docs/src/markdown/java-versions.md#tested-versions); `-PtestJdk=21` runs them on
 another JDK, `-PtestJdkVendor=ibm` on OpenJ9.
 
+The modules `jdk8`, `jdk9`, `jdk15`, `jdk16` and `jdk24` are the layers of the multi-release jar. The task `test` of a
+layer tests its classes with the classes of the older layers, the task `jarTest` runs the same tests against the
+assembled jar, as the users load it: on JDK 17 (the layer `jdk24` on its own JDK) or on `-PtestJdk`. With `-PtestJdk`
+the task `test` of a layer which the jar does not load on that JDK is skipped (the layer `jdk9` on JDK 17, for
+example): `./gradlew test jarTest -PtestJdk=21` needs no exclusions.
+
 The modules in `tests/` test the cloner and its build tools with the classes of other JVM languages, one module per
 version of a language (`kotlin-1.9`, `scala-3.3`, `groovy-6`, ...); the sources shared by the versions of a language
 are in `tests/<language>`. The tests of a module whose classes need a newer JDK than `-PtestJdk` are skipped. The

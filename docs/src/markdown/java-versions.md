@@ -78,8 +78,9 @@ only if the JVM allows it to the cloner. To be ready:
 
 ## Tested versions
 
-The build runs the tests of every module on the JDK of the module (8, 9, 16, 24) and on JDK 17, the tests without
-`--add-opens` on JDK 17, the tests of denied mechanisms on JDK 25 (`Unsafe` and native access) and JDK 27 (the
-mutation of final fields, alone and with `Unsafe` denied). A separate job of the CI runs the tests on the early
-access build of the next JDK, now 28. `-PtestJdk=21` runs the tests on another JDK, see
+The build runs the tests of every module on the JDK of the module (8, 9, 16, 24) and on JDK 17, the tests of the
+assembled multi-release jar on JDK 17 and 24, the tests without `--add-opens` on JDK 17, the tests of denied
+mechanisms on JDK 25 (`Unsafe` and native access) and JDK 27 (the mutation of final fields, alone and with `Unsafe`
+denied). Separate jobs of the CI run the tests of the jar on JDK 11, 21 and 25 and on OpenJ9 21, and the tests on the
+early access build of the next JDK, now 28. `-PtestJdk=21` runs the tests on another JDK, see
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#tests).
