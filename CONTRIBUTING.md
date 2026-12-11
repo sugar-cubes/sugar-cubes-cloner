@@ -106,6 +106,15 @@ executors of 1 to 16 threads and on the default one, and new cloners used by man
 copiers concurrently. A clone which does not finish in a minute fails with the stacks of all threads. Each test runs
 10 rounds, `-PstressRounds=1000` makes a long run, e.g. on a server.
 
+The module `tests/sweeps` holds the programs of a review of the project, kept as they were written, each with a
+`main` method: differential sweeps, which run the same operations on a clone and on its original and compare what
+they tell (170 kinds of collections and maps with 7 kinds of elements, 390 uses of other types of the JDK, records),
+and a stress test of random graphs with records, `Copyable` objects, custom copiers, lambdas, immutable collections
+and cycles, cloned by eight cloners, with and without copy constructors. `SweepsTest` runs them for the toolsets and
+the modes on JDK 17 and 25, and on the JDK of `-PtestJdk` in the job `jar-tests`, and fails on a difference or on an
+object refused without being named in its list. To see a report, run a program itself, e.g.
+`java -cp ... com.acme.sweeps.JdkTypesSweep defaults SEQUENTIAL`.
+
 `JdkZooTest` of the module `jdk24` clones about 280 objects of the JDK (collections, concurrency, time, text, I/O, the
 network, security, XML, foreign memory, AWT and Swing in the headless mode) in every mode, one by one and together in
 one graph. Each object has its expected outcome: copied, shared or uncopyable; a copy is compared with the original by

@@ -83,6 +83,8 @@ Acceptance criteria:
 
 - A graph of generated classes with random references, shared objects and cycles is cloned in every mode, and the
   clone has the same shape as the original (`RandomGraphTest` of every module).
+- The same operations on a clone and on its original tell the same for the collections, maps and other types of the
+  JDK and for records (the sweeps of the module `tests/sweeps`).
 - A change of any object of the clone does not change the original, and the reverse.
 
 ### Types of the JDK (F-jdk-types) { #F-jdk-types }
