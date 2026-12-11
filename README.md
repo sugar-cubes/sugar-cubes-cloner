@@ -44,9 +44,14 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
 
 ## Documentation
 
+### Site
+
 - [Guide and API reference](https://sugar-cubes.github.io/sugar-cubes-cloner/): the latest release
 - [Guide and API reference of the development version](https://sugar-cubes.github.io/sugar-cubes-cloner/dev/): the
   `main` branch, with the changes not released yet
+
+### Where to start
+
 - [When to use](https://sugar-cubes.github.io/sugar-cubes-cloner/when-to-use/): good fits, cases for other tools
   (immutable data, copy constructors, serialization, DTOs), use in production
 - [Examples](examples/README.md): undo, a new entity from a template, a new JPA entity from a loaded one, objects
@@ -55,6 +60,9 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
   `com.rits.cloning.Cloner` and its equivalent
 - [llms.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms.txt): a summary for AI coding agents,
   [llms-full.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms-full.txt): the whole guide in one file
+
+### Project
+
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Build tools](sugar-cubes-cloner-tools/README.md): copy constructors by an annotation processor, a Maven or a Gradle
