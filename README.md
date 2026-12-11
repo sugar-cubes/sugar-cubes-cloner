@@ -7,6 +7,7 @@
 
 [![build](https://github.com/sugar-cubes/sugar-cubes-cloner/actions/workflows/build.yml/badge.svg)](https://github.com/sugar-cubes/sugar-cubes-cloner/actions/workflows/build.yml)
 [![maven central](https://img.shields.io/maven-central/v/io.github.sugar-cubes/sugar-cubes-cloner)](https://central.sonatype.com/artifact/io.github.sugar-cubes/sugar-cubes-cloner)
+[![license](https://img.shields.io/github/license/sugar-cubes/sugar-cubes-cloner)](LICENSE.txt)
 
 Deep cloning of any Java objects: object graphs with shared references and cycles, JDK collections, records, your own
 classes without any code in them. Fast, configurable, thread safe, Java 8 to 28.
