@@ -303,7 +303,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
                     return true;
                 }
                 if (SlotDependencies.dependsOn(slot, current, waits)) {
-                    return false;
+                    // the other threads go on while the walk reads them: the slot may be ready by now, e.g. created
+                    // and then taken by its second phase which waits for this thread
+                    return ready.test(slot);
                 }
                 CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
                 if (unstarted != null) {
