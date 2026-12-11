@@ -95,11 +95,6 @@ public final class ReflectionCopierProvider implements CopierProvider {
      */
     private final ClassConstants classConstants;
 
-    /**
-     * Whether clones share the constants of the classes of the copied objects.
-     */
-    private final boolean sharedConstants;
-
     private ReflectionCopierProvider(Builder builder) {
         this.toolset = builder.toolset;
         this.objectPolicy = builder.objectPolicy;
@@ -118,8 +113,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
         this.customCopierTypes = new HashSet<>(builder.copiers.keySet());
         this.holeFields = new HoleFields(toolset.getFieldAdapterFactory(), builder.caches);
         this.classConstants = new ClassConstants(toolset.getFieldAdapterFactory(), fieldsCopiers::generatedStaticValues,
-            value -> !isConstant(value), builder.caches);
-        this.sharedConstants = builder.sharedConstants;
+            value -> !isConstant(value), this::isCreatedByApi, !builder.sharedConstants, builder.caches);
     }
 
     /**
@@ -146,14 +140,24 @@ public final class ReflectionCopierProvider implements CopierProvider {
      */
     @Override
     public Object[] constantsOf(Class<?> type) {
-        if (ClassUtils.isJdkClass(type)) {
-            ObjectCopier<?> copier = copiers.get(type);
-            if (copier instanceof ContainerCopier || copier instanceof ValuesCopier || copier == ObjectCopier.CLONEABLE) {
-                // created by the API of its class, not by its fields
-                return ClassConstants.NONE;
-            }
+        return classConstants.of(type);
+    }
+
+    @Override
+    public boolean keepsConstants(Class<?> type) {
+        return classConstants.areKept(type);
+    }
+
+    /**
+     * Tells whether the objects of the type are created by the API of their class of the JDK or by its
+     * {@code clone()}, not by their fields: the JDK gives the clones its sentinels itself.
+     */
+    private boolean isCreatedByApi(Class<?> type) {
+        if (!ClassUtils.isJdkClass(type)) {
+            return false;
         }
-        return sharedConstants ? classConstants.of(type) : classConstants.ofJdk(type);
+        ObjectCopier<?> copier = copiers.get(type);
+        return copier instanceof ContainerCopier || copier instanceof ValuesCopier || copier == ObjectCopier.CLONEABLE;
     }
 
     /**

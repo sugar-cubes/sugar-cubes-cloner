@@ -32,6 +32,8 @@ import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
+import io.github.sugarcubes.cloner.platform.LowLevelAccess;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
@@ -60,6 +62,10 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  * {@code Set.of(x)}. Not for other classes: an outer class would be initialized by the copying of an object which
  * does not need it, and all its constants would be registered for every such object.</p>
  *
+ * <p>The constants are read once and kept, except while the current thread runs a static initializer: the class it
+ * initializes, e.g. one which clones its objects in its static initializer, has its static fields not all set yet.
+ * Then the constants are read every time and not kept.</p>
+ *
  * @author Maxim Butov
  */
 final class ClassConstants {
@@ -73,6 +79,7 @@ final class ClassConstants {
 
     private static final String UNMODIFIABLE_VIEWS = "java.util.Collections$Unmodifiable";
 
+    private static final LowLevelAccess LOW_LEVEL_ACCESS = JdkPlatform.current().lowLevelAccess();
 
     private final FieldAdapterFactory adapters;
 
@@ -80,20 +87,19 @@ final class ClassConstants {
 
     private final Predicate<Object> excluded;
 
+    private final Predicate<Class<?>> withoutConstants;
+
+    private final boolean jdkOnly;
+
     /**
      * Constants declared by classes.
      */
     private final TypeCache<Object[]> declared;
 
     /**
-     * Constants of types: of the class and its superclasses.
+     * Constants of types, see {@link #of(Class)}.
      */
     private final TypeCache<Object[]> constants;
-
-    /**
-     * Constants of the classes of the JDK among the class and its superclasses.
-     */
-    private final TypeCache<Object[]> jdkConstants;
 
     /**
      * Creates the constants.
@@ -101,49 +107,62 @@ final class ClassConstants {
      * @param adapters field adapters of the toolset
      * @param generated values of the static fields of a class read by its generated copier, if the class has one
      * @param excluded values which are not constants: shared anyway or copied as the configuration says
+     * @param withoutConstants types whose objects get no constants: created by the API of their class
+     * @param jdkOnly whether only the classes of the JDK give their constants: the configuration does not share
+     *     the constants of classes, but the JDK compares its own by identity
      * @param caches where the constants are cached
      */
     ClassConstants(FieldAdapterFactory adapters, Function<Class<?>, Optional<Object[]>> generated,
-        Predicate<Object> excluded, TypeCache.Kind caches) {
+        Predicate<Object> excluded, Predicate<Class<?>> withoutConstants, boolean jdkOnly, TypeCache.Kind caches) {
         this.adapters = adapters;
         this.generated = generated;
         this.excluded = excluded;
+        this.withoutConstants = withoutConstants;
+        this.jdkOnly = jdkOnly;
         this.declared = caches.create(this::declaredBy);
-        this.constants = caches.create(type -> collect(type, false));
-        this.jdkConstants = caches.create(type -> collect(type, true));
+        this.constants = caches.create(
+            type -> withoutConstants.test(type) ? NONE : collect(type, jdkOnly, declared::get));
     }
 
     /**
-     * Returns the constants of the type: of the class and its superclasses, for the classes of the JDK among them
-     * also of the classes they are nested in.
+     * Returns the constants of the type: of the class and its superclasses, or of the classes of the JDK among them
+     * only; for the classes of the JDK also of the classes they are nested in.
      *
      * @param type type
      * @return constants, {@link #NONE} if none
      */
     Object[] of(Class<?> type) {
+        Object[] values = constants.getIfPresent(type);
+        if (values != null) {
+            return values;
+        }
+        if (LOW_LEVEL_ACCESS.runsStaticInitializer() && !withoutConstants.test(type)) {
+            // a class initialized by the current thread may set more of its constants: read them, do not keep them
+            return collect(type, jdkOnly, this::declaredBy);
+        }
         return constants.get(type);
     }
 
     /**
-     * Returns the constants which the classes of the JDK among the class and its superclasses declare, with the
-     * classes they are nested in: the JDK compares them by identity, so they are shared whatever the configuration
-     * says about the constants of classes.
+     * Tells whether the constants of the type are kept: they will not change. They are not while they are read in a
+     * static initializer.
      *
      * @param type type
-     * @return constants, {@link #NONE} if none
+     * @return {@code true} if the constants are kept
      */
-    Object[] ofJdk(Class<?> type) {
-        return jdkConstants.get(type);
+    boolean areKept(Class<?> type) {
+        return constants.getIfPresent(type) != null;
     }
 
     /**
-     * Returns the constants of a class named by the configuration, as {@link #of(Class)}.
+     * Returns the constants of a class named by the configuration: of the class and its superclasses, also of a class
+     * of the JDK, whatever the configuration says about the constants of the copied classes.
      *
      * @param type class
      * @return constants
      */
     Object[] ofNamed(Class<?> type) {
-        return collect(type, false);
+        return collect(type, false, declared::get);
     }
 
     /**
@@ -156,22 +175,22 @@ final class ClassConstants {
         return adapters.newAdapter(field).map(adapter -> ClonerExceptionUtils.replaceException(() -> adapter.getObject(null)));
     }
 
-    private Object[] collect(Class<?> type, boolean jdkOnly) {
+    private Object[] collect(Class<?> type, boolean jdkClassesOnly, Function<Class<?>, Object[]> declaredBy) {
         Values result = new Values();
         Set<Class<?>> classes = new HashSet<>();
         for (Class<?> current = type; current != null; current = current.getSuperclass()) {
             boolean jdk = ClassUtils.isJdkClass(current);
-            if (jdkOnly && !jdk) {
+            if (jdkClassesOnly && !jdk) {
                 continue;
             }
             // the classes a class of the JDK is nested in; the outer classes of other classes are left alone
             for (Class<?> outer = current; outer != null && classes.add(outer);
                 outer = jdk ? outer.getEnclosingClass() : null) {
-                result.addAll(declared.get(outer));
+                result.addAll(declaredBy.apply(outer));
                 // also for a nested class: an entry of the map may be reached before the map
                 Class<?> kept = keepsConstantsOf(outer);
                 if (kept != null && classes.add(kept)) {
-                    result.addAll(declared.get(kept));
+                    result.addAll(declaredBy.apply(kept));
                 }
             }
         }

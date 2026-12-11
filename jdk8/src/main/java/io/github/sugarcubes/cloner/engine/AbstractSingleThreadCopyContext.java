@@ -128,13 +128,16 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     }
 
     /**
-     * Returns the constants of the type of the entry, asks the provider in the first copy which needs them only.
+     * Returns the constants of the type of the entry, asks the provider in the first copy which needs them only,
+     * unless the provider does not keep them either (they are read in a static initializer).
      */
     private Object[] constantsOf(TypeTable.Entry entry) {
         Object[] constants = entry.constants;
         if (constants == null) {
             constants = constantsOf(entry.type);
-            entry.constants = constants;
+            if (keepsConstants(entry.type)) {
+                entry.constants = constants;
+            }
         }
         return constants;
     }

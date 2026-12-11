@@ -35,6 +35,8 @@ import io.github.sugarcubes.cloner.util.NarcissusUtils;
  */
 class LowLevelAccess9 extends LowLevelAccess8 {
 
+    private static final StackWalker WALKER = StackWalker.getInstance();
+
     @Override
     public Reflection reflection(ModuleOpening opening, Supplier<UnsafeBridge> unsafe) {
         if (opening == ModuleOpening.NARCISSUS) {
@@ -113,6 +115,12 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     @Override
     public boolean hidesStackTraces() {
         return false;
+    }
+
+    @Override
+    public boolean runsStaticInitializer() {
+        // the whole stack, unlike the trace of a throwable
+        return WALKER.walk(frames -> frames.anyMatch(frame -> STATIC_INITIALIZER.equals(frame.getMethodName())));
     }
 
 }

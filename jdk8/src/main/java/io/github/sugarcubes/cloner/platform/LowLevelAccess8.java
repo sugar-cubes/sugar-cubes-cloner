@@ -41,6 +41,11 @@ class LowLevelAccess8 implements LowLevelAccess {
 
     private static final boolean CHECKS_FINAL_FIELD_MUTATION = featureVersion() >= FINAL_FIELD_MUTATION_CHECKED;
 
+    /**
+     * Name of the static initializer of a class in a stack trace.
+     */
+    static final String STATIC_INITIALIZER = "<clinit>";
+
     @Override
     public Reflection reflection(ModuleOpening opening, Supplier<UnsafeBridge> unsafe) {
         // no modules, nothing to open
@@ -90,6 +95,17 @@ class LowLevelAccess8 implements LowLevelAccess {
     public boolean hidesStackTraces() {
         // Throwable.backtrace is filtered from reflection
         return true;
+    }
+
+    @Override
+    public boolean runsStaticInitializer() {
+        // the trace keeps the latest frames only, -XX:MaxJavaStackTraceDepth (1024 by default)
+        for (StackTraceElement frame : new Throwable().getStackTrace()) {
+            if (STATIC_INITIALIZER.equals(frame.getMethodName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

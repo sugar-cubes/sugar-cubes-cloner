@@ -106,4 +106,12 @@ public interface LowLevelAccess {
      */
     boolean hidesStackTraces();
 
+    /**
+     * Tells whether the current thread runs a static initializer: a class which it initializes may have its static
+     * fields not all set yet, so what is read from them must not be kept.
+     *
+     * @return {@code true} if a static initializer is on the stack of the current thread
+     */
+    boolean runsStaticInitializer();
+
 }

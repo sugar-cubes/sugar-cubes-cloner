@@ -378,6 +378,16 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Tells whether the context may keep the constants of the type, see {@link CopierProvider#keepsConstants(Class)}.
+     *
+     * @param type type of an object being copied
+     * @return {@code true} if the constants will not change
+     */
+    boolean keepsConstants(Class<?> type) {
+        return copierProvider.keepsConstants(type);
+    }
+
+    /**
      * Registers the constants as singletons, see {@link #registerConstants(Class)}.
      *
      * @param constants constants of a type

@@ -58,6 +58,18 @@ public interface CopierProvider {
     }
 
     /**
+     * Tells whether the provider keeps the constants of the type which {@link #constantsOf(Class)} has given: they
+     * will not change, a copy context may keep them too. The provider does not keep the constants read while the
+     * current thread runs a static initializer: the class it initializes may set more of them.
+     *
+     * @param type type of an object being copied
+     * @return {@code true} if a copy context may keep the constants for its later copies
+     */
+    default boolean keepsConstants(Class<?> type) {
+        return true;
+    }
+
+    /**
      * Returns the adapter of a field, for the holes left by copy constructors.
      *
      * @param declaringClass class declaring the field

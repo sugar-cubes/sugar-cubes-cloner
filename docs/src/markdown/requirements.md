@@ -375,5 +375,3 @@ The cloner does not meet these requirements yet. Each has an issue.
   ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
 - [F-errors](#F-errors): after a failure in the parallel mode the running tasks are not awaited
   ([#25](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/25)).
-- [F-jdk-types](#F-jdk-types): a constant read while its class is being initialized is taken for `null`
-  ([#31](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/31)).

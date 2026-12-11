@@ -148,7 +148,10 @@ Cloner cloner = Cloners.builder()
 ```
 
 A generated copier reads the constants of its class directly; otherwise the toolset reads them (`Unsafe`, var
-handles, Narcissus, or the reflection if the package is open to the cloner), a field it cannot read is skipped.
+handles, Narcissus, or the reflection if the package is open to the cloner), a field it cannot read is skipped. The
+constants are read once, except in a static initializer: a class which copies its objects there has not set all its
+constants yet, so a copy made in a static initializer shares the constants set by then, and the next copies read them
+again.
 
 ## Policies
 
