@@ -29,8 +29,8 @@ Constants which the JDK compares by identity are shared as well, a copy would no
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
 objects (`Method`, `Field`, ...), method handles, call sites, var handles, `ThreadLocal`, `ScopedValue` and
-`ClassValue` keys, process handles, `Runtime`, `Unsafe`, packages, protection domains, file systems and their
-providers, security providers, `ThreadLocalRandom` and the managed beans of the platform (`MemoryMXBean`, ...).
+`ClassValue` keys, process handles, stack walkers, `Runtime`, `Unsafe`, packages, protection domains, file systems and
+their providers, security providers, `ThreadLocalRandom` and the managed beans of the platform (`MemoryMXBean`, ...).
 
 Also shared, though they have state:
 
@@ -96,6 +96,10 @@ waiting for it, is not copied, also when the graph has only the `readLock()` or 
 `Semaphore`, are copied in the state they are in, a `StampedLock` held for writing gives a clone which nobody will
 unlock.
 
+On OpenJ9 a `Cipher` (AES in the modes CBC and GCM, ChaCha20) and a `Signature` of elliptic curves keep the state
+of the operation in native memory, which a copy by fields does not reach: they are not copied. On HotSpot their state
+is in their fields, and they are copied.
+
 A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
 `.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.
 
@@ -105,6 +109,8 @@ The full list, the objects which fail because they hold one of these, and what t
 ## Copied by their own `clone()`
 
 `Date`, `GregorianCalendar`, `BitSet`, `EnumSet`, `SimpleDateFormat`, `DecimalFormat` and other `java.text` formats.
+`MessageDigest` and `Mac` too, also in the middle of an operation: their providers copy the state themselves, also
+when it is in native memory (OpenJ9); a provider which cannot copy it refuses, and so does the cloner.
 
 ## Rebuilt collections
 

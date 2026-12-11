@@ -16,12 +16,14 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Array;
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.util.HotPath;
@@ -34,7 +36,7 @@ import io.github.sugarcubes.cloner.util.Lazy;
  *
  * @author Maxim Butov
  */
-public class CloneableCopier<T extends Cloneable> implements ObjectCopier<T> {
+public class CloneableCopier<T> implements ObjectCopier<T> {
 
     private static final String CLONE = "clone";
 
@@ -62,10 +64,22 @@ public class CloneableCopier<T extends Cloneable> implements ObjectCopier<T> {
     @SuppressWarnings("unchecked")
     public T copy(T original, CopyContext context) throws Exception {
         Class<?> type = original.getClass();
-        Object clone = type.isArray()
-            ? cloneArray(original)
-            : PUBLIC_CLONE.get(type).orElseGet(OBJECT_CLONE).invoke(original);
+        Object clone = type.isArray() ? cloneArray(original) : cloneObject(type, original);
         return context.register((T) clone);
+    }
+
+    @HotPath
+    private static Object cloneObject(Class<?> type, Object original) throws Exception {
+        try {
+            return PUBLIC_CLONE.get(type).orElseGet(OBJECT_CLONE).invoke(original);
+        }
+        catch (InvocationTargetException e) {
+            if (e.getCause() instanceof CloneNotSupportedException) {
+                // e.g. a digest or a MAC whose provider cannot copy the state of the operation
+                throw new UncopyableObjectException(type, "its clone() does not support copying", e.getCause());
+            }
+            throw e;
+        }
     }
 
     @HotPath

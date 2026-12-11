@@ -69,6 +69,16 @@ public interface TypeKinds {
     boolean isIteratorOfRebuilt(Class<?> type);
 
     /**
+     * Tells whether instances of the type keep the state of an operation in native memory, out of the reach of a copy
+     * by fields: the native cryptography of OpenJ9 (ciphers, signatures, key agreements). A copy would share the state
+     * with the original, so copying them fails by default.
+     *
+     * @param type type
+     * @return {@code true} for such types
+     */
+    boolean keepsNativeState(Class<?> type);
+
+    /**
      * Tells whether instances of the type are bookkeeping of their owner about objects which are not copied with it
      * (the weak list of the iterators of an {@code ArrayBlockingQueue}): the clone of the owner gets {@code null}, as
      * an owner which has never had them.

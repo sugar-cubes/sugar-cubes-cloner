@@ -214,6 +214,10 @@ final class TypeCopiers {
                 + "copied: it keeps a position in the structure of the original, and the clone of the collection is "
                 + "built again from its elements", null);
         }
+        if (kinds.keepsNativeState(type)) {
+            throw new UncopyableObjectException(type, "the state of the operation is in native memory (the "
+                + "cryptography of OpenJ9): a copy would share it with the original", null);
+        }
         Optional<String> uncopyable = LanguageTypes.uncopyable(type);
         if (uncopyable.isPresent()) {
             throw new UncopyableObjectException(type, uncopyable.get(), null);

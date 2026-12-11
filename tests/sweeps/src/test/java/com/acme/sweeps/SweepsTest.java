@@ -53,12 +53,11 @@ class SweepsTest {
         "ForkJoinTask unforked");
 
     /**
-     * Known differences on OpenJ9: its cryptography keeps the state of a digest, a MAC, a cipher or a signature in
-     * native memory, which a copy by fields does not copy; its stack walker is not a constant of its class.
+     * Refusals of the default toolset on OpenJ9, whose cryptography keeps the state of a cipher or a signature in
+     * native memory, which a copy by fields does not reach.
      */
-    private static final Set<String> KNOWN_ON_OPENJ9 = Set.of(
-        "MessageDigest", "MessageDigest MD5/SHA-1/SHA3", "Mac", "Cipher AES/CBC", "Signature mid-update",
-        "StackWalker default");
+    private static final Set<String> REFUSED_ON_OPENJ9 = Set.of("Cipher AES/CBC", "Cipher AES/GCM",
+        "Signature mid-update");
 
     private static final boolean OPENJ9 = System.getProperty("java.vm.name", "").contains("OpenJ9");
 
@@ -97,16 +96,13 @@ class SweepsTest {
         List<String> differences = cases(report.stream()
             .filter(line -> defaults || !line.contains(REFUSED_IN_ANOTHER_WAY))
             .collect(Collectors.toList()), "DIFF ");
-        if (OPENJ9) {
-            differences.removeIf(KNOWN_ON_OPENJ9::contains);
-        }
         Assertions.assertEquals(List.of(), differences, () -> String.join("\n", report));
         Assertions.assertTrue(report.stream().anyMatch(line -> line.startsWith("# ok ")), report.toString());
         if (defaults) {
             // the name of a case ends with the kind of its elements
             List<String> unexpected = cases(report, "CLONEFAIL ").stream()
                 .map(name -> name.replaceFirst("<\\w+>$", ""))
-                .filter(name -> !REFUSED.contains(name))
+                .filter(name -> !REFUSED.contains(name) && !(OPENJ9 && REFUSED_ON_OPENJ9.contains(name)))
                 .collect(Collectors.toList());
             Assertions.assertEquals(List.of(), unexpected, () -> String.join("\n", report));
         }

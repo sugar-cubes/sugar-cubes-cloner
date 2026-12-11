@@ -40,6 +40,7 @@ class TypeKinds8 implements TypeKinds {
         RUNTIME,
         UNCOPYABLE,
         ITERATOR,
+        NATIVE_STATE,
         DISCARDED,
         OTHER,
     }
@@ -123,6 +124,23 @@ class TypeKinds8 implements TypeKinds {
         java.text.MessageFormat.class,
         java.text.SimpleDateFormat.class
     );
+
+    /**
+     * Types copied with their public {@code clone()} method, with all their subtypes: the engines of the cryptography,
+     * whose providers copy the state of the operation themselves, also when it is in native memory.
+     */
+    private static final List<String> CLONEABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
+        "java.security.MessageDigest", "javax.crypto.Mac"
+    ));
+
+    /**
+     * Prefixes of the names of the classes of the JDK which keep the state of an operation in native memory: the
+     * cryptography of OpenJ9 by OpenSSL. A digest of them is copied by its {@code clone()}.
+     */
+    private static final List<String> NATIVE_STATE_NAME_PREFIXES = Collections.unmodifiableList(Arrays.asList(
+        "com.sun.crypto.provider.Native", "sun.security.ec.Native", "sun.security.provider.NativeDigest",
+        "sun.security.provider.NativeMD5", "sun.security.provider.NativeSHA"
+    ));
 
     /**
      * Objects of the running JVM with all their subtypes, shared: class loaders, reflection objects, keys of
@@ -273,7 +291,7 @@ class TypeKinds8 implements TypeKinds {
         if (isListedImmutable(type)) {
             return Kind.IMMUTABLE;
         }
-        if (CLONEABLE_TYPES.contains(type)) {
+        if (isListedCloneable(type)) {
             return Kind.CLONEABLE;
         }
         if (OWN_THREAD_LOCAL_NAMES.contains(type.getName())) {
@@ -282,16 +300,42 @@ class TypeKinds8 implements TypeKinds {
         if (isListedRuntime(type)) {
             return Kind.RUNTIME;
         }
+        return remainingKindOf(type);
+    }
+
+    /**
+     * Determines the kind of a class which is neither shared nor copied by its {@code clone()}: refused, discarded or
+     * copied by its fields.
+     */
+    private static Kind remainingKindOf(Class<?> type) {
         if (isListedUncopyable(type)) {
             return Kind.UNCOPYABLE;
+        }
+        if (keepsNativeStateByName(type)) {
+            return Kind.NATIVE_STATE;
         }
         if (isSubtypeByName(type, ITERATOR_SUPER_TYPE_NAMES)) {
             return Kind.ITERATOR;
         }
-        if (DISCARDED_TYPE_NAMES.contains(type.getName()) || isSubtypeByName(type, DISCARDED_SUPER_TYPE_NAMES)) {
-            return Kind.DISCARDED;
+        return isListedDiscarded(type) ? Kind.DISCARDED : Kind.OTHER;
+    }
+
+    private static boolean isListedCloneable(Class<?> type) {
+        return CLONEABLE_TYPES.contains(type) || isSubtypeByName(type, CLONEABLE_SUPER_TYPE_NAMES);
+    }
+
+    private static boolean isListedDiscarded(Class<?> type) {
+        return DISCARDED_TYPE_NAMES.contains(type.getName()) || isSubtypeByName(type, DISCARDED_SUPER_TYPE_NAMES);
+    }
+
+    private static boolean keepsNativeStateByName(Class<?> type) {
+        String name = type.getName();
+        for (String prefix : NATIVE_STATE_NAME_PREFIXES) {
+            if (name.startsWith(prefix)) {
+                return ClassUtils.isJdkClass(type);
+            }
         }
-        return Kind.OTHER;
+        return false;
     }
 
     private static boolean isListedImmutable(Class<?> type) {
@@ -371,6 +415,11 @@ class TypeKinds8 implements TypeKinds {
     @Override
     public boolean isIteratorOfRebuilt(Class<?> type) {
         return kinds.get(type) == Kind.ITERATOR;
+    }
+
+    @Override
+    public boolean keepsNativeState(Class<?> type) {
+        return kinds.get(type) == Kind.NATIVE_STATE;
     }
 
     @Override

@@ -101,7 +101,9 @@ Order clone = cloner.clone(order);
 - Fails with `UncopyableObjectException` until configured: threads, executors, futures (`CompletableFuture`),
   references (so `WeakHashMap`), files, streams, sockets, channels, processes, timers, JDBC connections, statements
   and result sets (a `CachedRowSet` filled by `populate()` keeps its source in the field `resultSet`: clear it),
-  Kotlin coroutine jobs, Scala futures, a `ReentrantLock` or `ReentrantReadWriteLock` held by a thread, iterators of
+  Kotlin coroutine jobs, Scala futures, on OpenJ9 a `Cipher` or an elliptic curve `Signature` (native state; a
+  `MessageDigest` and a `Mac` are copied by their `clone()`), a `ReentrantLock` or `ReentrantReadWriteLock` held by a
+  thread, iterators of
   collections which the clone rebuilds (`LinkedList`, `ArrayDeque`, `HashMap`, `HashSet`, `ConcurrentHashMap` and the
   like; iterators of `ArrayList` are copied).
 - Not detected: native resources kept as numbers (a pointer of a native library in a `long` field); share them with
