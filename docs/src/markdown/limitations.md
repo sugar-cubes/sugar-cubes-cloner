@@ -103,7 +103,8 @@ Cloner cloner = Cloners.builder()
 
 A clone of a managed entity is not managed and cannot be persisted as a new entity while it keeps the persistent
 collections of Hibernate: a [copier](configuration.md#custom-copiers) of `PersistentBag`, `PersistentSet` and
-`PersistentList` which creates JDK collections makes it a plain object.
+`PersistentList` which creates JDK collections makes it a plain object, see the
+[example](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/examples/src/main/java/com/acme/examples/jpa/Invoices.java).
 
 ## Toolsets
 

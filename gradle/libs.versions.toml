@@ -47,6 +47,10 @@ easy-random = "5.0.0"
 # a logger of a library, which the cloner shares
 slf4j = "2.0.20"
 
+# Examples: an entity of JPA copied into a new one, on an in-memory database
+hibernate = "7.4.18.Final"
+h2 = "2.5.252"
+
 # Benchmarks: other cloners
 kryo = "5.7.1"
 # the build for Java 8: the benchmarks are compiled by JDK 9
@@ -93,6 +97,9 @@ archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" 
 easy-random = { module = "org.jeasy:easy-random", version.ref = "easy-random" }
 easy-random-core = { module = "org.jeasy:easy-random-core", version.ref = "easy-random" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
+
+hibernate-core = { module = "org.hibernate.orm:hibernate-core", version.ref = "hibernate" }
+h2 = { module = "com.h2database:h2", version.ref = "h2" }
 
 kryo = { module = "com.esotericsoftware:kryo", version.ref = "kryo" }
 cloning = { module = "io.github.kostaskougios:cloning", version.ref = "cloning" }
