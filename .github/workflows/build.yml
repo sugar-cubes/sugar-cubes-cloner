@@ -11,6 +11,13 @@ on:
 permissions:
   contents: read
 
+env:
+  # Maven Central answers 429 when the runners of GitHub ask too often; Gradle tries 3 times with pauses of 1 and 2
+  # seconds, here 6 times with pauses of 5 to 80 seconds. The client passes the properties to the build
+  GRADLE_OPTS: >-
+    -Dorg.gradle.internal.network.retry.max.attempts=6
+    -Dorg.gradle.internal.network.retry.initial.backOff=5000
+
 jobs:
   build:
     runs-on: ubuntu-latest
