@@ -264,10 +264,12 @@ placeholder fails the build. `./gradlew :docs:site` builds the site with the Jav
 `docs/build/site`; Zensical runs in a Python virtual environment of the build, `python3` must be installed
 (`-Ppython=...` for another command). `./gradlew build` builds the pages in the strict mode: a broken link fails it.
 
-The `site` workflow publishes to GitHub Pages the site of the last published release at the root, built by the build
-of its tag, and the site of `main` in `dev/`: the build of a snapshot version is the site of the development version,
-with a banner to the site of the release and not indexed by search engines. The `build` workflow runs it after every
-green build of `main`, publishing a GitHub release runs it again: a draft or a pre-release does not change the root.
+The `site` workflow publishes to GitHub Pages the site of the last published release at the root and the site of
+`main` in `dev/`. The site of a release is built once, by the release workflow, and kept as the asset `site.tar.gz`
+of the GitHub release; for a release without it the site is built by the build of its tag. The build of a snapshot
+version, in `dev/`, is the site of the development version, with a banner to the site of the release and not indexed
+by search engines. The `build` workflow runs the `site` workflow after every green build of `main`, publishing a
+GitHub release runs it again: a draft or a pre-release does not change the root.
 
 ## Changelog
 
@@ -305,14 +307,18 @@ by their hashes in `docs/requirements.txt`, generated from `docs/requirements.in
 Dependabot proposes the updates of the actions and of the packages of the site. The workflow `next-jdk` tests the
 early access build of the next JDK on every change and weekly.
 
-The secrets of the repository:
+The secrets:
 
-| Secret                    | Value                                                                  |
-|---------------------------|------------------------------------------------------------------------|
-| `CENTRAL_PORTAL_USERNAME` | user token name of the Central Portal                                  |
-| `CENTRAL_PORTAL_PASSWORD` | user token password of the Central Portal                              |
-| `SIGNING_KEY`             | ASCII-armored secret PGP key, its public key on a public key server     |
-| `SIGNING_PASSWORD`        | passphrase of the key                                                  |
+| Secret                    | Where                           | Value                                                               |
+|---------------------------|---------------------------------|---------------------------------------------------------------------|
+| `CENTRAL_PORTAL_USERNAME` | repository                      | user token name of the Central Portal                               |
+| `CENTRAL_PORTAL_PASSWORD` | repository                      | user token password of the Central Portal                           |
+| `SIGNING_KEY`             | environment `sign & publish`    | ASCII-armored secret PGP key, its public key on a public key server |
+| `SIGNING_PASSWORD`        | environment `sign & publish`    | passphrase of the key                                               |
+
+The token of the Central Portal is a secret of the repository, not of the environment: the job `snapshot` publishes
+the snapshots of every green build of `main` with it. The signing key is given only to the job `publish` of a release,
+which a reviewer of the environment approves.
 
 Locally the same values are the Gradle properties `centralPortalUsername`, `centralPortalPassword`, `signingKey` and
 `signingPassword`. The property `signingKeyId` (in the release workflow: `0843C903`, the key
@@ -325,8 +331,11 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
 1. Set the release date in the section of the version in CHANGELOG.md and the version in README.md and
    examples/README.md, check that `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line
    with the changes; commit it to `main`. The documentation takes the version from the tag.
-2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`.
-3. Check the deployment in the Central Portal and publish it.
+2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`. The workflow refuses a tag whose section of
+   CHANGELOG.md is missing or empty.
+3. Check the deployment in the Central Portal and publish it. Until the release is on Maven Central, the API check of
+   every commit after the tag fails: its baseline is the released version, which is not there yet. Publish before the
+   next push to `main`; delete the tag of a release which is abandoned.
 4. When the release is on Maven Central (search.maven.org may take a few hours more), publish the draft of the
    GitHub release: it becomes the latest release, and the site shows its documentation.
 5. Remove the list of accepted incompatible changes of the previous release, if any, see

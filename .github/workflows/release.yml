@@ -7,7 +7,8 @@ on:
 
 # the build and its tests run third-party code (libraries, Maven and Gradle distributions, Python packages) without
 # secrets and with a token which only reads; the publish job builds the jars of the same commit again, without the
-# tests, and gets the secrets in the environment "sign & publish"
+# tests, and gets the signing key in the environment "sign & publish". The token of the Central Portal is a secret of
+# the repository: the job "snapshot" of the build workflow publishes the snapshots of main with it
 permissions:
   contents: read
 
@@ -46,8 +47,8 @@ jobs:
             found && (/^## \[/ || /^\[[^]]+\]: / || /^_Releases before/) { exit }
             found { print }
           ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
-          if [ ! -s "$RUNNER_TEMP/notes.md" ]; then
-            echo "CHANGELOG.md has no section of $base" >&2
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "CHANGELOG.md has no section of $base, or the section is empty" >&2
             exit 1
           fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -70,6 +71,18 @@ jobs:
       - name: Build
         # without the build cache: a release runs all its tasks
         run: ./gradlew build
+      - name: Site
+        # the site of a release is kept with the release: the site workflow publishes it at the root as it is built
+        # here, and does not build the tag again with the tools of a later day
+        if: ${{ !contains(github.ref_name, '-') }}
+        run: |
+          ./gradlew :docs:site
+          tar -czf "$RUNNER_TEMP/site.tar.gz" -C docs/build/site .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          name: site
+          path: ${{ runner.temp }}/site.tar.gz
 
   publish:
     needs: build
@@ -96,6 +109,11 @@ jobs:
         with:
           name: notes
           path: ${{ runner.temp }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        if: ${{ !contains(github.ref_name, '-') }}
+        with:
+          name: site
+          path: ${{ runner.temp }}
       - name: Maven Central
         # a release, not a pre-release (2.0.0-RC1); the deployment waits for the manual publishing in
         # https://central.sonatype.com. Before GitHub Packages: a failure here leaves nothing published
@@ -118,16 +136,25 @@ jobs:
       - name: GitHub release
         # the notes are written by Validate of the build job. A release is a draft until its deployment is published
         # in the Central Portal: publishing the draft makes it the latest release, and the site workflow then shows
-        # its documentation. A pre-release is not on Maven Central: its jars and their signatures are attached
+        # its documentation, the site built by the build job and attached here. A pre-release is not on Maven
+        # Central: its jars and their signatures are attached, the jar, the sources and the Javadoc of the cloner and
+        # of the build tools
         run: |
           version="${GITHUB_REF_NAME#v}"
           if [ "$version" != "${version%%-*}" ]; then
-            mapfile -t files < <(find sugar-cubes-cloner/build/libs sugar-cubes-cloner-tools/build/libs \
-              -name "*-$version*.jar" -o -name "*-$version*.jar.asc")
+            find sugar-cubes-cloner/build/libs sugar-cubes-cloner-tools/build/libs \
+              \( -name "*-$version*.jar" -o -name "*-$version*.jar.asc" \) > "$RUNNER_TEMP/files.txt"
+            mapfile -t files < "$RUNNER_TEMP/files.txt"
+            if [ "${#files[@]}" -ne 12 ]; then
+              echo "Expected 6 jars and their 6 signatures, found ${#files[@]}:" >&2
+              cat "$RUNNER_TEMP/files.txt" >&2
+              exit 1
+            fi
             gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" \
               --prerelease "${files[@]}"
           else
-            gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --draft
+            gh release create "$GITHUB_REF_NAME" --title "$version" --notes-file "$RUNNER_TEMP/notes.md" --draft \
+              "$RUNNER_TEMP/site.tar.gz"
           fi
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

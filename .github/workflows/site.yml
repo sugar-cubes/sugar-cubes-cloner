@@ -1,7 +1,7 @@
 name: site
 
-# The documentation site on GitHub Pages: the site of the last published release at the root, built from its tag, and
-# the site of main in dev/. The build workflow calls it after a green build of main; a published release runs it again
+# The documentation site on GitHub Pages: the site of the last published release at the root, as the release workflow
+# has built and attached it, and the site of main in dev/. The build workflow calls it after a green build of main; a published release runs it again
 # on main, as Pages takes the deployments of main only.
 on:
   workflow_call:
@@ -53,15 +53,20 @@ jobs:
         # a snapshot version: the site of the development version
         run: ./gradlew :docs:site
       - name: Site of the release
-        # the last published release, not a draft and not a pre-release, built by the build of its tag. A page added
-        # after the release is published in the root too, as the page of the development version it is, with its
-        # banner: the README of main and other sites link to the root
+        # the last published release, not a draft and not a pre-release: the site attached to it by the release
+        # workflow; a release made before that is built by the build of its tag. A page added after the release is
+        # published in the root too, as the page of the development version it is, with its banner: the README of
+        # main and other sites link to the root
         run: |
           tag="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
-          git worktree add "$RUNNER_TEMP/release" "$tag"
-          (cd "$RUNNER_TEMP/release" && ./gradlew :docs:site)
           mkdir "$RUNNER_TEMP/pages"
-          cp -R "$RUNNER_TEMP/release/docs/build/site/." "$RUNNER_TEMP/pages/"
+          if gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern site.tar.gz --dir "$RUNNER_TEMP"; then
+            tar -xzf "$RUNNER_TEMP/site.tar.gz" -C "$RUNNER_TEMP/pages"
+          else
+            git worktree add "$RUNNER_TEMP/release" "$tag"
+            (cd "$RUNNER_TEMP/release" && ./gradlew :docs:site)
+            cp -R "$RUNNER_TEMP/release/docs/build/site/." "$RUNNER_TEMP/pages/"
+          fi
           rsync -a --ignore-existing docs/build/site/ "$RUNNER_TEMP/pages/"
           cp -R docs/build/site "$RUNNER_TEMP/pages/dev"
         env:
