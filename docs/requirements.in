@@ -1,2 +1,2 @@
 # Zensical, the generator of the site; requirements.txt pins it with its dependencies and their hashes
-zensical==0.1.4
+zensical==0.1.5
