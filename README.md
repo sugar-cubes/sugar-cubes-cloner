@@ -44,10 +44,9 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
 
 ## Documentation
 
-The guide and the API reference: [sugar-cubes.github.io/sugar-cubes-cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/).
-They describe the latest release; the documentation of the `main` branch, with the changes not released yet, is at
-[sugar-cubes.github.io/sugar-cubes-cloner/dev](https://sugar-cubes.github.io/sugar-cubes-cloner/dev/).
-
+- [Guide and API reference](https://sugar-cubes.github.io/sugar-cubes-cloner/): the latest release
+- [Guide and API reference of the development version](https://sugar-cubes.github.io/sugar-cubes-cloner/dev/): the
+  `main` branch, with the changes not released yet
 - [When to use](https://sugar-cubes.github.io/sugar-cubes-cloner/when-to-use/): good fits, cases for other tools
   (immutable data, copy constructors, serialization, DTOs), use in production
 - [Examples](examples/README.md): undo, a new entity from a template, a new JPA entity from a loaded one, objects
