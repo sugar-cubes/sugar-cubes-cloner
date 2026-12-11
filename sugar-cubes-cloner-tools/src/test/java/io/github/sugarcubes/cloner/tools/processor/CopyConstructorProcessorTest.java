@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.tools.processor;
 
 import java.io.File;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -116,19 +117,65 @@ class CopyConstructorProcessorTest {
 
     private static List<Diagnostic<? extends JavaFileObject>> compile(Path out, Processor processor,
         String... options) throws Exception {
-        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        List<File> sources;
+        try (Stream<Path> files = Files.list(SamplesAccess.sources())) {
+            sources = files.map(Path::toFile).collect(Collectors.toList());
+        }
         DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
-        try (StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, null, null);
-             Stream<Path> sources = Files.list(SamplesAccess.sources())) {
-            List<File> list = sources.map(Path::toFile).collect(Collectors.toList());
+        Assertions.assertTrue(compile(out, processor, sources, diagnostics, options),
+            diagnostics.getDiagnostics().toString());
+        return diagnostics.getDiagnostics();
+    }
+
+    private static boolean compile(Path out, Processor processor, List<File> sources,
+        DiagnosticCollector<JavaFileObject> diagnostics, String... options) throws Exception {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        try (StandardJavaFileManager files = compiler.getStandardFileManager(diagnostics, null, null)) {
             List<String> arguments = new ArrayList<>(Arrays.asList("-d", out.toString()));
             arguments.addAll(Arrays.asList(options));
             JavaCompiler.CompilationTask task = compiler.getTask(null, files, diagnostics, arguments, null,
-                files.getJavaFileObjectsFromFiles(list));
+                files.getJavaFileObjectsFromFiles(sources));
             task.setProcessors(Arrays.asList(processor));
-            Assertions.assertTrue(task.call(), diagnostics.getDiagnostics().toString());
+            return task.call();
         }
-        return diagnostics.getDiagnostics();
+    }
+
+    @Test
+    void classSkippedForItsSizeIsReported(@TempDir Path out, @TempDir Path sources) throws Exception {
+        // the copy constructor of so many fields would exceed the limit of the code of a method
+        StringBuilder source = new StringBuilder("package wide;\npublic class Wide {\n");
+        for (int k = 0; k < 4000; k++) {
+            source.append("    Object f").append(k).append(";\n");
+        }
+        Path file = Files.createDirectories(sources.resolve("wide")).resolve("Wide.java");
+        Files.write(file, source.append("}\n").toString().getBytes(StandardCharsets.UTF_8));
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+
+        Assertions.assertTrue(compile(out, new CopyConstructorProcessor(), Arrays.asList(file.toFile()), diagnostics,
+            "-A" + CopyConstructorProcessor.TARGETS + "=wide.**"), diagnostics.getDiagnostics().toString());
+
+        Assertions.assertTrue(diagnostics.getDiagnostics().stream().anyMatch(diagnostic ->
+            diagnostic.getKind() == Diagnostic.Kind.WARNING
+                && diagnostic.getMessage(Locale.ROOT).contains("too many fields")),
+            diagnostics.getDiagnostics().toString());
+    }
+
+    @Test
+    void missingMasksFileOfTheOptionIsAnError(@TempDir Path out) throws Exception {
+        List<File> sources;
+        try (Stream<Path> files = Files.list(SamplesAccess.sources())) {
+            sources = files.map(Path::toFile).collect(Collectors.toList());
+        }
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+
+        boolean compiled = compile(out, new CopyConstructorProcessor(), sources, diagnostics,
+            "-A" + CopyConstructorProcessor.TARGETS_FILE + "=" + out.resolve("no-such-file"));
+
+        Assertions.assertFalse(compiled);
+        Assertions.assertTrue(diagnostics.getDiagnostics().stream().anyMatch(diagnostic ->
+            diagnostic.getKind() == Diagnostic.Kind.ERROR
+                && diagnostic.getMessage(Locale.ROOT).contains("cannot read the masks file")),
+            diagnostics.getDiagnostics().toString());
     }
 
     /**

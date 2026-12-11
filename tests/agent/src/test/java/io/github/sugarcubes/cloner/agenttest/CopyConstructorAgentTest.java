@@ -32,6 +32,7 @@ import org.junit.jupiter.api.Test;
 
 import com.acme.model.Base;
 import com.acme.model.Derived;
+import com.acme.model.Legacy;
 import com.acme.model.Line;
 import com.acme.model.Order;
 import com.acme.other.Unlisted;
@@ -143,9 +144,11 @@ class CopyConstructorAgentTest {
         }
     }
 
-    @Test
-    void redefinedClassGetsItsCopyConstructorAgain() throws Exception {
-        // a transformer of the agent, as HotSwap of a debugger calls it with the new class file of a loaded class
+    /**
+     * Creates a transformer of the agent, as HotSwap of a debugger calls it with the new class file of a loaded
+     * class.
+     */
+    private static ClassFileTransformer newTransformer() throws Exception {
         Class<?> transformerClass = Class.forName("io.github.sugarcubes.cloner.agent.CopyConstructorTransformer");
         Constructor<?> constructor = transformerClass.getDeclaredConstructor();
         constructor.setAccessible(true);
@@ -153,6 +156,12 @@ class CopyConstructorAgentTest {
         Field loadedBefore = transformerClass.getDeclaredField("loadedBefore");
         loadedBefore.setAccessible(true);
         loadedBefore.set(transformer, Collections.emptySet());
+        return transformer;
+    }
+
+    @Test
+    void redefinedClassGetsItsCopyConstructorAgain() throws Exception {
+        ClassFileTransformer transformer = newTransformer();
         ClassLoader loader = Line.class.getClassLoader();
 
         byte[] line = transformer.transform(loader, "com/acme/model/Line", Line.class, null, classFile(Line.class));
@@ -163,7 +172,28 @@ class CopyConstructorAgentTest {
         Assertions.assertNotNull(line);
         Assertions.assertTrue(new String(line, StandardCharsets.ISO_8859_1)
             .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructors;Lcom/acme/model/Line;"));
+        Assertions.assertTrue(new String(line, StandardCharsets.ISO_8859_1).contains("$copiedFields"));
         Assertions.assertNull(unlisted);
+    }
+
+    @Test
+    void redefinedClassOfOlderToolsGetsNoNewFields() throws Exception {
+        ClassFileTransformer transformer = newTransformer();
+        ClassLoader loader = Line.class.getClassLoader();
+        // the loaded class has a copy constructor and none of the static fields which come with it now
+        Assertions.assertTrue(CopyConstructorChecks.hasCopyConstructor(Legacy.class) || Arrays.stream(
+            Legacy.class.getDeclaredConstructors()).anyMatch(constructor -> constructor.getParameterCount() == 3));
+        Assertions.assertEquals(1, Legacy.class.getDeclaredFields().length);
+
+        // the class file of a class without the constructor stands for the class compiled again
+        String redefined = new String(transformer.transform(loader, "com/acme/model/Line", Legacy.class, null,
+            classFile(Line.class)), StandardCharsets.ISO_8859_1);
+
+        // a redefinition may not add fields
+        Assertions.assertTrue(redefined
+            .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructors;Lcom/acme/model/Line;"));
+        Assertions.assertFalse(redefined.contains("$copiedFields"));
+        Assertions.assertFalse(redefined.contains("serialVersionUID"));
     }
 
 }

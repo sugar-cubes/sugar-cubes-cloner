@@ -87,12 +87,23 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
             // Unsupported class file major version
             return false;
         }
+        catch (IndexOutOfBoundsException e) {
+            // a broken file of a version which ASM knows: read() tells
+            return true;
+        }
     }
 
     @Override
     public ClassStructure read(byte[] bytes) {
         StructureReader reader = new StructureReader();
-        new ClassReader(bytes).accept(reader, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        try {
+            new ClassReader(bytes).accept(reader,
+                ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        catch (IndexOutOfBoundsException e) {
+            // how ASM fails on a truncated file
+            throw new IllegalArgumentException("the class file ends before its content", e);
+        }
         return reader.result();
     }
 

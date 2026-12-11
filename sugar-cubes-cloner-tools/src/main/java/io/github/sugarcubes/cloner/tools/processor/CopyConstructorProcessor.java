@@ -104,8 +104,21 @@ public class CopyConstructorProcessor extends AbstractProcessor {
     @Override
     public synchronized void init(ProcessingEnvironment environment) {
         super.init(environment);
-        List<String> masks = masks();
-        if (masks.isEmpty()) {
+        ClassMasks targets;
+        try {
+            List<String> masks = masks();
+            if (masks.isEmpty()) {
+                return;
+            }
+            targets = ClassMasks.of(masks);
+        }
+        catch (IOException e) {
+            environment.getMessager().printMessage(Diagnostic.Kind.ERROR, String.format("%scannot read the masks file "
+                + "of the option %s: %s", PREFIX, TARGETS_FILE, e));
+            return;
+        }
+        catch (IllegalArgumentException e) {
+            environment.getMessager().printMessage(Diagnostic.Kind.ERROR, PREFIX + e.getMessage());
             return;
         }
         boolean enhance = !"false".equals(environment.getOptions().get(ENHANCE));
@@ -118,14 +131,6 @@ public class CopyConstructorProcessor extends AbstractProcessor {
                 bytecode.close();
                 return;
             }
-        }
-        ClassMasks targets;
-        try {
-            targets = ClassMasks.of(masks);
-        }
-        catch (IllegalArgumentException e) {
-            environment.getMessager().printMessage(Diagnostic.Kind.ERROR, PREFIX + e.getMessage());
-            return;
         }
         hierarchy = new ElementsHierarchy(targets, environment.getElementUtils(), environment.getFiler(),
             bytecode.getBackend());
@@ -165,7 +170,7 @@ public class CopyConstructorProcessor extends AbstractProcessor {
 
     // the empty parts of the splits are skipped
     @SuppressWarnings("StringSplitter")
-    private List<String> masks() {
+    private List<String> masks() throws IOException {
         List<String> masks = new ArrayList<>();
         String targets = processingEnv.getOptions().get(TARGETS);
         if (targets != null) {
@@ -175,25 +180,34 @@ public class CopyConstructorProcessor extends AbstractProcessor {
                 }
             }
         }
-        try {
-            String file = processingEnv.getOptions().get(TARGETS_FILE);
-            if (file != null) {
-                for (String path : file.split(File.pathSeparator)) {
-                    if (!path.isEmpty()) {
-                        masks.addAll(ClassMasks.parse(new File(path).toURI().toURL()));
-                    }
+        String file = processingEnv.getOptions().get(TARGETS_FILE);
+        if (file != null) {
+            // a file named by the option must be there
+            for (String path : file.split(File.pathSeparator)) {
+                if (!path.isEmpty()) {
+                    masks.addAll(ClassMasks.parse(new File(path).toURI().toURL()));
                 }
             }
-            else if (targets == null) {
-                FileObject resource = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "",
-                    ClassMasks.RESOURCE);
-                masks.addAll(ClassMasks.parse(resource.toUri().toURL()));
-            }
+        }
+        else if (targets == null) {
+            masks.addAll(resourceMasks());
+        }
+        return masks;
+    }
+
+    /**
+     * Reads the masks of the resource in the class output, if the build has put it there.
+     */
+    private List<String> resourceMasks() {
+        try {
+            FileObject resource = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "",
+                ClassMasks.RESOURCE);
+            return ClassMasks.parse(resource.toUri().toURL());
         }
         catch (IOException | IllegalArgumentException e) {
             // no masks file
+            return Collections.emptyList();
         }
-        return masks;
     }
 
     @Override

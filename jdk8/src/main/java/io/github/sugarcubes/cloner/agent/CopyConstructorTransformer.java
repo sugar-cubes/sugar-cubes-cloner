@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.agent;
 import java.io.UncheckedIOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Field;
 import java.security.ProtectionDomain;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,6 +26,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -95,7 +97,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         }
         try {
             return masksOf(loader).matches(className.replace('/', '.')) ? enhance(loader, className, classfileBuffer,
-                loaded) : null;
+                loaded, addedFields(classBeingRedefined)) : null;
         }
         catch (RuntimeException | LinkageError e) {
             // the boundary of the JVM, which would drop the exception silently
@@ -110,7 +112,8 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
      * @return new class file, or {@code null} if the class stays as it is
      */
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
-    private byte[] enhance(ClassLoader loader, String className, byte[] bytes, Set<String> loaded) {
+    private byte[] enhance(ClassLoader loader, String className, byte[] bytes, Set<String> loaded,
+        Predicate<String> addedFields) {
         if (!seesCloner(loader)) {
             reportOnce(loader, "Copy constructors: the class loader %s does not see the cloner, its classes get no "
                 + "copy constructors.", loader);
@@ -123,7 +126,8 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
             return null;
         }
         ClassLoaderHierarchy hierarchy = new ClassLoaderHierarchy(loader, backend.get(), this::masksOf, loaded);
-        CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy, backend.get());
+        CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy, backend.get(),
+            addedFields);
         switch (result.getStatus()) {
             case ENHANCED:
                 return result.getBytes();
@@ -138,6 +142,20 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
             default:
                 throw new IllegalStateException(String.valueOf(result.getStatus()));
         }
+    }
+
+    /**
+     * Tells which static fields a class gets with its copy constructor: all for a class being loaded; a class which
+     * is redefined cannot get new fields, only the ones which the loaded class declares: a class enhanced by older
+     * build tools has no field with the number of the copied fields.
+     */
+    private static Predicate<String> addedFields(Class<?> redefined) {
+        if (redefined == null) {
+            return name -> true;
+        }
+        Set<String> declared = Arrays.stream(redefined.getDeclaredFields()).map(Field::getName)
+            .collect(Collectors.toSet());
+        return declared::contains;
     }
 
     private ClassMasks masksOf(ClassLoader loader) {

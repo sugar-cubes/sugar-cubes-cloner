@@ -30,9 +30,32 @@ public final class ClassFiles {
 
     private static final int MAJOR_VERSION_OFFSET = 6;
 
+    /**
+     * The first bytes of every class file.
+     */
+    private static final byte[] MAGIC = {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE};
+
     private static final int BYTE = 0xFF;
 
     private ClassFiles() {
+    }
+
+    /**
+     * Tells whether the bytes begin as a class file does: the magic number and the version.
+     *
+     * @param bytes content of a file
+     * @return {@code false} for an empty file or a file of another kind
+     */
+    public static boolean isClassFile(byte[] bytes) {
+        if (bytes.length <= MAJOR_VERSION_OFFSET + 1) {
+            return false;
+        }
+        for (int k = 0; k < MAGIC.length; k++) {
+            if (bytes[k] != MAGIC[k]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

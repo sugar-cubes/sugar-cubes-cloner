@@ -114,13 +114,23 @@ final class ClassFileRewriter implements TaskListener {
             if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
                 Files.write(path.get(), result.getBytes());
             }
-            else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
+            else if (isReportedHere(result.getStatus(), name)) {
                 warnings.accept(type, NO_COPY_CONSTRUCTOR + result.getProblem());
             }
         }
         catch (IOException | RuntimeException e) {
             warnings.accept(type, "cannot add the copy constructor: " + e);
         }
+    }
+
+    /**
+     * Tells whether the problem of a class which gets no copy constructor is reported when its class file is
+     * rewritten: a problem of the class file itself. A problem of the hierarchy is reported by the processor when it
+     * meets the type.
+     */
+    private boolean isReportedHere(CopyConstructorEnhancer.Status status, String name) {
+        boolean ownProblem = status == CopyConstructorEnhancer.Status.SKIPPED && !hierarchy.problem(name).isPresent();
+        return status == CopyConstructorEnhancer.Status.UNSUPPORTED || ownProblem;
     }
 
     /**

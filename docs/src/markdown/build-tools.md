@@ -38,9 +38,11 @@ cloner never copies (Kotlin and Scala singletons, Kotlin file facades, coroutine
 classes) are skipped.
 
 The tools change class files by the ClassFile API of the JVM on JDK 24+, if the cloner is on the classpath of the
-compilation, as it is in a project with copy constructors; otherwise by ASM, which reads class files up to Java 28. A
-class of a newer Java version is left as it is with a warning, the cloner copies it as usual; a newer JDK or a newer
-version of the tools reads it.
+compilation, as it is in a project with copy constructors; otherwise by ASM, which reads class files up to Java 28,
+also the classes of a Java version newer than the JVM of the build (a toolchain). A class of a Java version which
+neither reads is left as it is with a warning, the cloner copies it as usual; a newer version of the tools reads it.
+The plugins read only the files which match the masks; a listed file which is not a class file, or a broken one, is
+left with a warning.
 
 Use the build tools and the cloner of one version. A class with a copy constructor calls the cloner: classes
 enhanced by the tools of a version need the cloner of that version or a newer one, an older cloner fails with
@@ -55,9 +57,11 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
 
 * Annotation processor: no build plugin, works in IDE builds (javac only, not Eclipse). Reports problems at the
   sources. Options: `-Asugarcubes.cloner.targets=masks` (separated by commas, semicolons or spaces),
-  `-Asugarcubes.cloner.targetsFile=paths`, `-Asugarcubes.cloner.enhance=false` (only check); an invalid mask is an
-  error of the compilation. Without options it reads the masks from the class output, where Maven copies resources
-  before compilation. Superclasses are found on the classpath and on the module path.
+  `-Asugarcubes.cloner.targetsFile=paths`, `-Asugarcubes.cloner.enhance=false` (only check); an invalid mask and a
+  masks file of the option which cannot be read are errors of the compilation. Without options it reads the masks
+  from the class output, where Maven copies resources before compilation. Superclasses are found on the classpath
+  and on the module path. Put the jar on the processor path (`-processorpath`, `annotationProcessor`), not on
+  `--processor-module-path`: it is not a module.
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
   compiler; `-Dsugarcubes.cloner.skip=true` (or `<skip>true</skip>`) skips them. Maven 3.0 and newer, tested with
   Maven ${versions.maven.oldest}, ${versions.maven.latest} and ${versions.maven.next}.

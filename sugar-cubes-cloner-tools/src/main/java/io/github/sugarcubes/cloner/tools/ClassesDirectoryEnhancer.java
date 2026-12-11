@@ -156,18 +156,20 @@ public final class ClassesDirectoryEnhancer {
             BuildBytecode bytecode = BuildBytecode.forClasspath(classpath)) {
             ClonerContract.check(bytecode.getClonerProblem());
             BytecodeBackend backend = bytecode.getBackend();
-            ClassHierarchy hierarchy = new FilesHierarchy(ClassMasks.of(masks), local, loader, backend);
+            ClassMasks targets = ClassMasks.of(masks);
+            ClassHierarchy hierarchy = new FilesHierarchy(targets, local, loader, backend);
             String unsupported = null;
             for (Map.Entry<String, Path> entry : local.entrySet()) {
-                byte[] bytes = Files.readAllBytes(entry.getValue());
-                CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy, backend);
-                report.add(result.getStatus());
-                if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
-                    Files.write(entry.getValue(), result.getBytes());
+                String name = entry.getKey().replace('/', '.');
+                if (!targets.matches(name)) {
+                    // not read: a file of the resources of the project with this suffix need not be a class
+                    report.add(CopyConstructorEnhancer.Status.IGNORED);
+                    continue;
                 }
-                else if (result.getStatus() == CopyConstructorEnhancer.Status.SKIPPED) {
-                    warnings.accept(String.format("%s gets no copy constructor: %s",
-                        entry.getKey().replace('/', '.'), result.getProblem()));
+                CopyConstructorEnhancer.Result result = enhance(entry.getValue(), hierarchy, backend);
+                report.add(result.getStatus());
+                if (result.getStatus() == CopyConstructorEnhancer.Status.SKIPPED) {
+                    warnings.accept(String.format("%s gets no copy constructor: %s", name, result.getProblem()));
                 }
                 else if (result.getStatus() == CopyConstructorEnhancer.Status.UNSUPPORTED) {
                     unsupported = result.getProblem();
@@ -180,6 +182,19 @@ public final class ClassesDirectoryEnhancer {
             }
         }
         return report;
+    }
+
+    /**
+     * Adds the copy constructor to the class file if the class can get it.
+     */
+    private static CopyConstructorEnhancer.Result enhance(Path file, ClassHierarchy hierarchy, BytecodeBackend backend)
+        throws IOException {
+        CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(Files.readAllBytes(file), hierarchy,
+            backend);
+        if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
+            Files.write(file, result.getBytes());
+        }
+        return result;
     }
 
     private static URL[] urls(Collection<File> classpath) throws MalformedURLException {

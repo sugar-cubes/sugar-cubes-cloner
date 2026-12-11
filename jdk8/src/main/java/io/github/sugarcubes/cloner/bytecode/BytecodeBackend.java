@@ -53,6 +53,7 @@ public interface BytecodeBackend {
      *
      * @param bytes class file
      * @return structure
+     * @throws IllegalArgumentException if the class file is broken, e.g. truncated
      */
     ClassStructure read(byte[] bytes);
 

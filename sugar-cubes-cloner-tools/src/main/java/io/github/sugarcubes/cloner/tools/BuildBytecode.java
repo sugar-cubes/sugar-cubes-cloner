@@ -253,7 +253,8 @@ public final class BuildBytecode implements Closeable {
 
     /**
      * The engine of the cloner until it fails to link with the classes of the build tools, of another version; ASM
-     * after that.
+     * after that, and for a class file of a Java version which the engine of the cloner, the ClassFile API of the
+     * JVM of the build, does not read yet: a class compiled by a toolchain newer than that JVM.
      */
     private static final class FallbackBackend implements BytecodeBackend {
 
@@ -285,20 +286,29 @@ public final class BuildBytecode implements Closeable {
             }
         }
 
-        @Override
-        public boolean canRead(byte[] bytes) {
+        /**
+         * Returns the engine for the class file: the current one if it reads the version of the file.
+         */
+        private BytecodeBackend engineOf(byte[] bytes) {
+            BytecodeBackend engine = current;
             try {
-                return current.canRead(bytes);
+                return engine == fallback || engine.canRead(bytes) ? engine : fallback;
             }
             catch (LinkageError e) {
-                return fallBack(e).canRead(bytes);
+                return fallBack(e);
             }
         }
 
         @Override
+        public boolean canRead(byte[] bytes) {
+            return engineOf(bytes).canRead(bytes);
+        }
+
+        @Override
         public ClassStructure read(byte[] bytes) {
+            BytecodeBackend engine = engineOf(bytes);
             try {
-                return current.read(bytes);
+                return engine.read(bytes);
             }
             catch (LinkageError e) {
                 return fallBack(e).read(bytes);
@@ -307,8 +317,9 @@ public final class BuildBytecode implements Closeable {
 
         @Override
         public byte[] addMembers(byte[] bytes, List<FieldSpec> fields, List<MethodSpec> methods) {
+            BytecodeBackend engine = engineOf(bytes);
             try {
-                return current.addMembers(bytes, fields, methods);
+                return engine.addMembers(bytes, fields, methods);
             }
             catch (LinkageError e) {
                 return fallBack(e).addMembers(bytes, fields, methods);

@@ -21,6 +21,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -164,11 +165,41 @@ public final class CopyConstructorEnhancer {
      * @return result
      */
     public static Result enhance(byte[] bytes, ClassHierarchy hierarchy, BytecodeBackend backend) {
+        return enhance(bytes, hierarchy, backend, field -> true);
+    }
+
+    /**
+     * Adds the copy constructor to the class file if the class matches the masks and can get it. A loaded class which
+     * is redefined may not get new fields: it gets the static fields which it declares already, a class enhanced by
+     * older build tools has fewer of them.
+     *
+     * @param bytes class file
+     * @param hierarchy classes which are enhanced and their superclasses
+     * @param backend bytecode engine
+     * @param addsField tells whether the static field of the name may be added with the copy constructor
+     * @return result
+     */
+    public static Result enhance(byte[] bytes, ClassHierarchy hierarchy, BytecodeBackend backend,
+        Predicate<String> addsField) {
+        if (!ClassFiles.isClassFile(bytes)) {
+            return new Result(Status.SKIPPED, bytes, "not a class file");
+        }
         if (!backend.canRead(bytes)) {
             return new Result(Status.UNSUPPORTED, bytes, String.format("class file version %d is not supported by "
                 + "the bytecode engine", ClassFiles.majorVersion(bytes)));
         }
-        ClassStructure structure = backend.read(bytes);
+        ClassStructure structure;
+        try {
+            structure = backend.read(bytes);
+        }
+        catch (IllegalArgumentException e) {
+            return new Result(Status.SKIPPED, bytes, "the class file cannot be read: " + e.getMessage());
+        }
+        return enhance(bytes, structure, hierarchy, backend, addsField);
+    }
+
+    private static Result enhance(byte[] bytes, ClassStructure structure, ClassHierarchy hierarchy,
+        BytecodeBackend backend, Predicate<String> addsField) {
         ClassInfo info = ClassInfo.of(structure);
         String name = info.getName();
         if (isIgnored(info, hierarchy)) {
@@ -190,14 +221,16 @@ public final class CopyConstructorEnhancer {
                 + "%d bytes of code", MethodSpec.MAX_CODE_LENGTH));
         }
         List<FieldSpec> fields = new ArrayList<>();
-        if (hierarchy.copyConstructorChangesSerialVersion(info)) {
+        if (hierarchy.copyConstructorChangesSerialVersion(info) && addsField.test(ClassInfo.SERIAL_VERSION_UID)) {
             // computed before the members are added
             fields.add(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL, ClassInfo.SERIAL_VERSION_UID, "J",
                 SerialVersionUid.compute(structure)));
         }
-        // private static, so not a part of the computed serial version
-        fields.add(new FieldSpec(AccessFlags.PRIVATE | AccessFlags.STATIC | AccessFlags.FINAL | AccessFlags.SYNTHETIC,
-            CopyConstructorNames.FIELD_COUNT, "I", instanceFields(structure).size()));
+        if (addsField.test(CopyConstructorNames.FIELD_COUNT)) {
+            // private static, so not a part of the computed serial version
+            fields.add(new FieldSpec(AccessFlags.PRIVATE | AccessFlags.STATIC | AccessFlags.FINAL
+                | AccessFlags.SYNTHETIC, CopyConstructorNames.FIELD_COUNT, "I", instanceFields(structure).size()));
+        }
         byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
         return new Result(Status.ENHANCED, enhanced, null);
     }

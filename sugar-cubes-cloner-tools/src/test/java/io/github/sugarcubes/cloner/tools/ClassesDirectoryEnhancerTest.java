@@ -16,9 +16,11 @@
 package io.github.sugarcubes.cloner.tools;
 
 import java.io.ObjectStreamClass;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -115,6 +117,66 @@ class ClassesDirectoryEnhancerTest {
             Collections.emptyList(), warning -> { });
 
         Assertions.assertEquals(0, report.count(Status.ENHANCED));
+    }
+
+    @Test
+    void filesOutsideTheMasksAreNotRead(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        // fixtures of a project among its resources: not classes
+        Path fixtures = Files.createDirectories(dir.resolve("fixtures"));
+        Files.write(fixtures.resolve("Empty.class"), new byte[0]);
+        Files.write(fixtures.resolve("Truncated.class"),
+            Arrays.copyOf(Files.readAllBytes(dir.resolve(Samples.PATH + "/Order.class")), 100));
+        Files.write(fixtures.resolve("Text.class"), "not a class".getBytes(StandardCharsets.UTF_8));
+        List<String> warnings = new ArrayList<>();
+
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
+            Samples.MASKS, warnings::add);
+
+        Assertions.assertEquals(Samples.ENHANCED.size(), report.count(Status.ENHANCED), report.toString());
+        Assertions.assertEquals(Samples.SKIPPED.size(), warnings.size(), warnings.toString());
+    }
+
+    @Test
+    void brokenClassFilesOfTheMasksAreReported(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        Path classes = dir.resolve(Samples.PATH);
+        Files.write(classes.resolve("Empty.class"), new byte[0]);
+        Files.write(classes.resolve("Truncated.class"), Arrays.copyOf(Files.readAllBytes(classes.resolve("Order.class")),
+            100));
+        List<String> warnings = new ArrayList<>();
+
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
+            Samples.MASKS, warnings::add);
+
+        Assertions.assertEquals(Samples.ENHANCED.size(), report.count(Status.ENHANCED), report.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("Empty") && w.contains("not a class file")),
+            warnings.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("Truncated") && w.contains("cannot be read")),
+            warnings.toString());
+    }
+
+    @Test
+    void classOfJavaNewerThanTheJvmOfTheBuildIsEnhanced(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        Path order = dir.resolve(Samples.PATH + "/Order.class");
+        byte[] bytes = Files.readAllBytes(order);
+        // compiled by a toolchain newer than the JVM of the build: the ClassFile API of that JVM does not read it,
+        // the ASM of the build tools does
+        int newer = Math.max(Runtime.version().feature(), 17) + 44 + 1;
+        bytes[6] = 0;
+        bytes[7] = (byte) newer;
+        Files.write(order, bytes);
+        List<String> warnings = new ArrayList<>();
+
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
+            Samples.MASKS, warnings::add);
+
+        Assertions.assertEquals(0, report.count(Status.UNSUPPORTED), warnings.toString());
+        Assertions.assertEquals(Samples.ENHANCED.size(), report.count(Status.ENHANCED), report.toString());
+        byte[] enhanced = Files.readAllBytes(order);
+        Assertions.assertTrue(enhanced.length > bytes.length);
+        Assertions.assertEquals(newer, enhanced[7]);
     }
 
 }
