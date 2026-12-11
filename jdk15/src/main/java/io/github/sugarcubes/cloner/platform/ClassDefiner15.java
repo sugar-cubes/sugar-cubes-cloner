@@ -56,10 +56,10 @@ class ClassDefiner15 implements ClassDefiner {
      */
     @Override
     public MethodHandle defineNestmate(Class<?> host, byte[] bytes, Class<?> support, MethodType constructor,
-        List<?> classData) {
+        List<?> classData, boolean unsafe) {
         JdkPlatform.current().lowLevelAccess().export(support, host);
         return ClonerExceptionUtils.replaceException(() -> {
-            MethodHandles.Lookup access = fullAccess(host);
+            MethodHandles.Lookup access = fullAccess(host, unsafe);
             read(access, support.getModule());
             MethodHandles.Lookup lookup = defineHidden(access, bytes, classData);
             return lookup.findConstructor(lookup.lookupClass(), constructor);
@@ -82,14 +82,24 @@ class ClassDefiner15 implements ClassDefiner {
     }
 
     /**
-     * The trusted lookup, read once: by {@code Unsafe}, which needs no opened packages, else by reflection, which needs
-     * {@code java.base/java.lang.invoke} opened to the cloner.
+     * The trusted lookup read by reflection, once: it needs {@code java.base/java.lang.invoke} opened to the cloner.
      */
-    private final Lazy<Optional<MethodHandles.Lookup>> trusted = new Lazy<>(ClassDefiner15::readTrustedLookup);
+    private final Lazy<Optional<MethodHandles.Lookup>> trustedByReflection =
+        new Lazy<>(ClassDefiner15::trustedLookupByReflection);
 
-    private static Optional<MethodHandles.Lookup> readTrustedLookup() {
-        Optional<MethodHandles.Lookup> byUnsafe = trustedLookupByUnsafe();
-        return byUnsafe.isPresent() ? byUnsafe : trustedLookupByReflection();
+    /**
+     * The trusted lookup read by {@code Unsafe}, once: it needs no opened packages, the JVM warns about the access to
+     * memory since JDK 24.
+     */
+    private final Lazy<Optional<MethodHandles.Lookup>> trustedByUnsafe =
+        new Lazy<>(ClassDefiner15::trustedLookupByUnsafe);
+
+    /**
+     * Returns the trusted lookup: by reflection, else by {@code Unsafe} if the toolset uses it.
+     */
+    private Optional<MethodHandles.Lookup> trustedLookup(boolean unsafe) {
+        Optional<MethodHandles.Lookup> byReflection = trustedByReflection.get();
+        return byReflection.isPresent() || !unsafe ? byReflection : trustedByUnsafe.get();
     }
 
     private static Optional<MethodHandles.Lookup> trustedLookupByUnsafe() {
@@ -119,14 +129,14 @@ class ClassDefiner15 implements ClassDefiner {
      * that module. Such are the classes of named modules, of the classpath if the cloner is a named module, and of
      * another class loader, which has an unnamed module of its own.
      */
-    private MethodHandles.Lookup fullAccess(Class<?> host) throws IllegalAccessException {
+    private MethodHandles.Lookup fullAccess(Class<?> host, boolean unsafe) throws IllegalAccessException {
         if (host.getModule() == ClassDefiner15.class.getModule()) {
             return MethodHandles.privateLookupIn(host, MethodHandles.lookup());
         }
-        Optional<MethodHandles.Lookup> trustedLookup = trusted.get();
+        Optional<MethodHandles.Lookup> trustedLookup = trustedLookup(unsafe);
         if (!trustedLookup.isPresent()) {
             throw new IllegalAccessException(String.format("No full access to %s: open java.base/java.lang.invoke "
-                + "to the cloner or let it use Unsafe.", host.getName()));
+                + "to the cloner or use a toolset with Unsafe.", host.getName()));
         }
         return trustedLookup.get().in(host);
     }

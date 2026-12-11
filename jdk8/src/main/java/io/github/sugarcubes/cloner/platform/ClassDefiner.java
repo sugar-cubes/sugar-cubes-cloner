@@ -61,11 +61,13 @@ public interface ClassDefiner {
      * @param support class of the cloner the defined class uses
      * @param constructor type of the constructor of the defined class
      * @param classData class data of the defined class, {@code null} if none; needs {@link #supportsClassData()}
+     * @param unsafe tells whether the definer may access memory by {@code Unsafe}: on JDK 15+ it reads the trusted
+     *     lookup so, which a class of another module needs, if {@code java.lang.invoke} is not opened to the cloner
      * @return the constructor
      * @throws io.github.sugarcubes.cloner.ClonerException if the class cannot be defined
      */
     MethodHandle defineNestmate(Class<?> host, byte[] bytes, Class<?> support, MethodType constructor,
-        List<?> classData);
+        List<?> classData, boolean unsafe);
 
     /**
      * Returns the backend of the ClassFile API, JDK 24+.

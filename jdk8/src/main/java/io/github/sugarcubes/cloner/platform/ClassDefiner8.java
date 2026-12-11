@@ -76,13 +76,13 @@ class ClassDefiner8 implements ClassDefiner {
      */
     @Override
     public MethodHandle defineNestmate(Class<?> host, byte[] bytes, Class<?> support, MethodType constructor,
-        List<?> classData) {
+        List<?> classData, boolean unsafe) {
         Checks.illegalArg(classData != null, "Class data needs JDK 16+.");
         Method define = DEFINE_ANONYMOUS_CLASS.get()
             .orElseThrow(() -> new ClonerException("Unsafe.defineAnonymousClass() is not available."));
         return ClonerExceptionUtils.replaceException(() -> {
-            Object unsafe = new SunMiscUnsafeBridge().getUnsafe();
-            Class<?> anonymous = (Class<?>) define.invoke(unsafe, host, bytes, null);
+            Object theUnsafe = new SunMiscUnsafeBridge().getUnsafe();
+            Class<?> anonymous = (Class<?>) define.invoke(theUnsafe, host, bytes, null);
             // not public: its constructor is made accessible
             Constructor<?> declared = anonymous.getDeclaredConstructor(constructor.parameterArray());
             declared.setAccessible(true);

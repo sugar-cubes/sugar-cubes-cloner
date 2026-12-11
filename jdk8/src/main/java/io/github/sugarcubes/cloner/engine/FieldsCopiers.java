@@ -165,7 +165,8 @@ final class FieldsCopiers {
     private Optional<TwoPhaseObjectCopier<?>> generated(FieldsModel model, CopyPolicy<Field> policy,
         TwoPhaseObjectCopier<?> parent) {
         TwoPhaseObjectCopier withFields = FieldsCopier.withFields(parent);
-        return generator.flatMap(copierGenerator -> (Optional) copierGenerator.generate(model, policy, withFields));
+        return generator.flatMap(copierGenerator -> (Optional) copierGenerator.generate(model, policy, withFields,
+            toolset.usesUnsafeMemoryAccess()));
     }
 
 }

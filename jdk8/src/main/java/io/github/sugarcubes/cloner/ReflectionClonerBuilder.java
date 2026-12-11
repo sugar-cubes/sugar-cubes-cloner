@@ -627,9 +627,9 @@ public final class ReflectionClonerBuilder {
      * Tells whether the cloner copies by default, so it shares the copiers of the default provider: the mode, the
      * executor and the predefined clones do not change the copiers.
      */
-    private boolean copiesByDefault(Toolset toolset) {
-        return toolset == Toolsets.defaults() && generatedCopiers && copyConstructors && sharedConstants
-            && hasNoPolicies() && hasNoCopiers();
+    private boolean copiesByDefault() {
+        return (toolset == null || Toolsets.isDefault(toolset)) && generatedCopiers && copyConstructors
+            && sharedConstants && hasNoPolicies() && hasNoCopiers();
     }
 
     private boolean hasNoPolicies() {
@@ -647,7 +647,7 @@ public final class ReflectionClonerBuilder {
      */
     private ReflectionCopierProvider provider() {
         Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
-        ReflectionCopierProvider provider = copiesByDefault(toolset) ? ClonerAssembly.defaultProvider()
+        ReflectionCopierProvider provider = copiesByDefault() ? ClonerAssembly.defaultProvider()
             : providerBuilder(toolset).build();
         return ClonerAssembly.withPredefined(provider, () -> providerBuilder(toolset), clones.keySet());
     }

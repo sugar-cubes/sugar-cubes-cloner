@@ -46,6 +46,17 @@ public final class Toolsets {
     }
 
     /**
+     * Tells whether the toolset is the default one, without creating it: the detection of the default toolset tries
+     * {@code Unsafe}, which a toolset without it avoids.
+     *
+     * @param toolset toolset
+     * @return {@code true} for the toolset which {@link #defaults()} has returned
+     */
+    static boolean isDefault(Toolset toolset) {
+        return DEFAULTS.isComputed() && DEFAULTS.get() == toolset;
+    }
+
+    /**
      * Conservative toolset, the same for every JVM: reflection, with {@code Unsafe} only for fields which reflection
      * cannot access (packages not opened to the cloner); instances are created without constructors by
      * {@code sun.reflect.ReflectionFactory}, or by {@code Unsafe} for classes which it refuses (classes which are not

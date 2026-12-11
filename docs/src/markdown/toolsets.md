@@ -31,7 +31,9 @@ Cloner cloner = Cloners.builder()
 !!! note "Warnings of JDK 24+"
     Since JDK 24 the JVM warns once when `sun.misc.Unsafe` accesses memory (JEP 498). The warning is harmless. To get
     rid of it, start the JVM with `--sun-misc-unsafe-memory-access=allow`, or use a toolset without `Unsafe` field
-    access (see below) and open the packages the cloner needs. See [Java versions](java-versions.md) for the
+    access (see below) and open the packages the cloner needs: a cloner with a toolset whose
+    `usesUnsafeMemoryAccess()` is `false` does not call `Unsafe` for memory. Create that toolset without asking for
+    `Toolsets.defaults()`, whose detection tries `Unsafe`. See [Java versions](java-versions.md) for the
     restrictions of every JDK.
 
 ## Profiles

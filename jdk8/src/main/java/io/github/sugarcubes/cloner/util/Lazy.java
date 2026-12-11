@@ -38,6 +38,15 @@ public final class Lazy<T> implements Supplier<T> {
         this.supplier = supplier;
     }
 
+    /**
+     * Tells whether the value has been computed.
+     *
+     * @return {@code true} if {@link #get()} returns at once
+     */
+    public boolean isComputed() {
+        return value != null;
+    }
+
     @Override
     public T get() {
         T result = value;

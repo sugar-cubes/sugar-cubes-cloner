@@ -229,8 +229,11 @@ public final class ToolsetBuilder {
         String description = String.format("Toolset[moduleOpening=%s, allocation=%s, constructorFallback=%s, %s]",
             opening, ToolsetMechanisms.describe(allocators), fallback,
             "fieldAccess=" + ToolsetMechanisms.describe(fieldAdapters));
+        // also "UNSAFE if reflection cannot access" of the default mechanisms
+        boolean unsafeMemoryAccess = moduleOpening == ModuleOpening.UNSAFE || fieldAdapters.stream()
+            .anyMatch(mechanism -> mechanism.description.startsWith(FieldAccess.UNSAFE.name()));
         return new Toolset(context.reflection, AllocationMechanisms.factory(allocation, context),
-            FieldAccessMechanisms.factory(fieldAdapters, context), description);
+            FieldAccessMechanisms.factory(fieldAdapters, context), unsafeMemoryAccess, description);
     }
 
 }

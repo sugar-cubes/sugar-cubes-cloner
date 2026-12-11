@@ -102,19 +102,20 @@ public final class CopierGenerator {
      * @param model fields model of the type
      * @param policy field policy
      * @param parent copier of the super type or {@code null}
+     * @param unsafe tells whether the toolset accesses memory by {@code Unsafe}, so the class may be defined with it
      * @return copier, or empty if the type has nothing to copy or the copier cannot be defined, e.g. the class loader
      *     of the type does not see the cloner
      */
     @SuppressWarnings("unchecked")
     public <T> Optional<TwoPhaseObjectCopier<T>> generate(FieldsModel<T> model, CopyPolicy<Field> policy,
-        TwoPhaseObjectCopier<? super T> parent) {
+        TwoPhaseObjectCopier<? super T> parent, boolean unsafe) {
         CopierPlan plan = new CopierPlan(model, policy, finalSetters(model));
         if (plan.isEmpty()) {
             return Optional.empty();
         }
         Class<T> type = model.getType();
         Optional<MethodHandle> constructor =
-            CopierConstructors.get(type, plan.signature(), () -> define(type, plan));
+            CopierConstructors.get(type, plan.signature(), () -> define(type, plan, unsafe));
         if (!constructor.isPresent()) {
             return Optional.empty();
         }
@@ -173,7 +174,7 @@ public final class CopierGenerator {
      *
      * @return constructor of the class, or empty if it cannot be defined
      */
-    private Optional<MethodHandle> define(Class<?> type, CopierPlan plan) {
+    private Optional<MethodHandle> define(Class<?> type, CopierPlan plan, boolean unsafe) {
         if (!seesCloner(type.getClassLoader())) {
             // e.g. JDK classes: the generated class could not extend GeneratedFieldsCopier
             return Optional.empty();
@@ -186,7 +187,8 @@ public final class CopierGenerator {
             }
             List<MethodHandle> setters = plan.setters();
             return Optional.of(definer.defineNestmate(type, bytes.get(), GeneratedFieldsCopier.class,
-                CopierTemplate.CONSTRUCTOR_TYPE, setters.isEmpty() ? null : Collections.unmodifiableList(setters)));
+                CopierTemplate.CONSTRUCTOR_TYPE, setters.isEmpty() ? null : Collections.unmodifiableList(setters),
+                unsafe));
         }
         catch (ClonerException | LinkageError | IllegalAccessException e) {
             return Optional.empty();

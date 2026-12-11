@@ -32,8 +32,9 @@ Generated copiers are enabled by default and shared by the cloners with the same
 get one (e.g. JDK classes, classes whose class loader does not see the cloner, or classes of thousands of fields,
 whose copier would exceed the 64 KB limit of the code of a method) are copied as usual. On JDK 15+ the copier of a
 class of another class loader than the one of the cloner (an application server, a web application with the cloner
-in a shared library) needs the trusted lookup of the JVM: the cloner reads it by `Unsafe`, or by reflection if
-`java.base/java.lang.invoke` is open to it; without both the class is copied as usual.
+in a shared library) or of another module (the cloner on the module path) needs the trusted lookup of the JVM: the
+cloner reads it by reflection if `java.base/java.lang.invoke` is open to it, otherwise by `Unsafe` if the toolset
+accesses memory by `Unsafe`; without both the class is copied as usual.
 `Cloners.builder().generatedCopiers(false)` disables them.
 
 In the benchmark of the project (`MechanismsBenchmark`, a list of 1000 orders with 10 lines each, JDK 25) a clone
