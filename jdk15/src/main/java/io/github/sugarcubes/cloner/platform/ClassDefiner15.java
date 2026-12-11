@@ -59,7 +59,9 @@ class ClassDefiner15 implements ClassDefiner {
         List<?> classData) {
         JdkPlatform.current().lowLevelAccess().export(support, host);
         return ClonerExceptionUtils.replaceException(() -> {
-            MethodHandles.Lookup lookup = defineHidden(fullAccess(host), bytes, classData);
+            MethodHandles.Lookup access = fullAccess(host);
+            read(access, support.getModule());
+            MethodHandles.Lookup lookup = defineHidden(access, bytes, classData);
             return lookup.findConstructor(lookup.lookupClass(), constructor);
         });
     }
@@ -112,13 +114,14 @@ class ClassDefiner15 implements ClassDefiner {
 
     /**
      * Lookup with full access to the host: a private one if the host is in the module of the cloner (both on the
-     * classpath), otherwise the trusted lookup if it is available. A class of another class loader is in another
-     * unnamed module: it needs the trusted lookup.
+     * classpath), otherwise the trusted lookup if it is available. A class of another module needs the trusted
+     * lookup: a private lookup in it has no access of its module, and the module of the cloner may not even read
+     * that module. Such are the classes of named modules, of the classpath if the cloner is a named module, and of
+     * another class loader, which has an unnamed module of its own.
      */
     private MethodHandles.Lookup fullAccess(Class<?> host) throws IllegalAccessException {
-        MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(host, MethodHandles.lookup());
-        if (lookup.hasFullPrivilegeAccess()) {
-            return lookup;
+        if (host.getModule() == ClassDefiner15.class.getModule()) {
+            return MethodHandles.privateLookupIn(host, MethodHandles.lookup());
         }
         Optional<MethodHandles.Lookup> trustedLookup = trusted.get();
         if (!trustedLookup.isPresent()) {
@@ -126,6 +129,23 @@ class ClassDefiner15 implements ClassDefiner {
                 + "to the cloner or let it use Unsafe.", host.getName()));
         }
         return trustedLookup.get().in(host);
+    }
+
+    /**
+     * Makes the module of the lookup class read the module of the cloner, whose class the defined one extends: a
+     * module of classes which are cloned need not require the cloner. A module updates itself only: the method is
+     * called as the lookup class.
+     *
+     * @param access lookup with full access to a class
+     * @param cloner module of the cloner
+     * @throws Throwable if the module cannot be updated
+     */
+    private static void read(MethodHandles.Lookup access, Module cloner) throws Throwable {
+        Module module = access.lookupClass().getModule();
+        if (!module.canRead(cloner)) {
+            access.findVirtual(Module.class, "addReads", MethodType.methodType(Module.class, Module.class))
+                .invoke(module, cloner);
+        }
     }
 
     @Override

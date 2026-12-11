@@ -288,6 +288,8 @@ Rules:
   exports its internal package to the module of the class at run time.
 - The agent starts when the cloner is a module of the application: the module exports the package of the agent to
   `java.instrument` only.
+- With the cloner on the module path the classes of the classpath and of the packages opened to the cloner get
+  generated copiers, also the classes of a module which does not require the cloner.
 
 Acceptance criteria:
 

@@ -19,15 +19,20 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 
+import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.Toolsets;
 
+import com.acme.model.Marked;
+import com.acme.model.Marker;
 import com.acme.modular.exported.Point;
 import com.acme.modular.open.Invoice;
 import com.acme.modular.open.Line;
+import com.acme.modular.open.Parcel;
 
 /**
  * Clones the classes of the application and tells which optional modules the JVM resolved. The arguments are the
@@ -59,6 +64,8 @@ public final class Main {
         Invoice invoice = new Invoice("i-1", "tea", "milk");
         results.put("open.copyConstructor", check("open.copyConstructor", () -> hasCopyConstructor(Invoice.class)
             && Cloners.clone(invoice).isCopyOf(invoice)));
+        results.put("open.generated", String.valueOf(isCopiedByGeneratedCopier(new Parcel())));
+        results.put("model.generated", String.valueOf(isCopiedByGeneratedCopier(new Marked())));
         System.out.println(Toolsets.defaults());
         results.forEach((name, value) -> System.out.println(name + "=" + value));
         for (String arg : args) {
@@ -98,6 +105,29 @@ public final class Main {
             }
         }
         return true;
+    }
+
+    /**
+     * Tells whether the fields of the object, which holds a marker, are copied by a copier generated for its class:
+     * a hidden class in the nest of the class, a subclass of the generated copiers of the cloner.
+     */
+    private static boolean isCopiedByGeneratedCopier(Object holder) {
+        boolean[] generated = new boolean[1];
+        Cloner cloner = Cloners.builder()
+            .copier(Marker.class, (original, context) -> {
+                generated[0] = StackWalker.getInstance(Set.of(StackWalker.Option.RETAIN_CLASS_REFERENCE,
+                    StackWalker.Option.SHOW_HIDDEN_FRAMES))
+                    .walk(frames -> frames.anyMatch(frame -> isGeneratedCopier(frame.getDeclaringClass())));
+                return context.register(new Marker());
+            })
+            .build();
+        cloner.clone(holder);
+        return generated[0];
+    }
+
+    private static boolean isGeneratedCopier(Class<?> type) {
+        Class<?> superclass = type.getSuperclass();
+        return type.isHidden() && superclass != null && "GeneratedFieldsCopier".equals(superclass.getSimpleName());
     }
 
     private static boolean isResolved(String module) {

@@ -15,7 +15,16 @@ java {
     }
 }
 
+// a module of classes which does not require the cloner
+val model = sourceSets.create("model")
+
+val modelJar = tasks.register<Jar>("modelJar") {
+    archiveBaseName.set("model")
+    from(model.output)
+}
+
 dependencies {
+    implementation(files(modelJar))
     // the multi-release jar, as users get it
     implementation(project(":sugar-cubes-cloner")) {
         attributes {
@@ -48,7 +57,8 @@ fun JavaExec.modulePathCheck(vararg expected: String) {
 // without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments
 // and by the copy constructors which the build tools add, fields are reached by reflection in open packages only
 val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails",
-    "exported.record=true", "open.copyConstructor=true", "agent=false")
+    "exported.record=true", "open.copyConstructor=true", "agent=false", "open.generated=false",
+    "model.generated=false")
 val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
     "exported.record=true", "open.copyConstructor=true")
 
@@ -59,7 +69,9 @@ val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
 
 val addModulesCheck = tasks.register<JavaExec>("addModulesCheck") {
     description = "Runs the application on the module path with --add-modules jdk.unsupported,org.objectweb.asm."
-    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=false")
+    // Unsafe gives the trusted lookup, ASM writes the classes: the copiers of the classes of open packages are generated
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=false", "open.generated=true",
+        "model.generated=true")
     jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
 }
 
@@ -71,7 +83,8 @@ val clonerJar = configurations.runtimeClasspath.map { files ->
 val agentCheck = tasks.register<JavaExec>("agentCheck") {
     description = "Runs the application on the module path with the agent of the cloner, which is a module of it."
     // the agent adds a copy constructor to the class of its masks when the class is loaded
-    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=true")
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=true", "open.generated=true",
+        "model.generated=true")
     jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${clonerJar.get()}") })
 }
@@ -145,8 +158,9 @@ val unresolvedImageCheck = tasks.register<ImageCheck>("unresolvedImageCheck") {
 val unsupportedImageCheck = tasks.register<ImageCheck>("unsupportedImageCheck") {
     description = "Runs the application in a jlink image with jdk.unsupported added to the options of its launcher."
     // the space: jlink takes a value starting with -- for its own option
+    // the image has no ASM: no generated copiers on JDK 17
     imageCheck("unsupported", listOf(appModule, "jdk.unsupported"), listOf("--add-options= --add-modules=jdk.unsupported"),
-        *withUnsupported)
+        *withUnsupported, "open.generated=false", "model.generated=false")
 }
 
 tasks.named("check") {

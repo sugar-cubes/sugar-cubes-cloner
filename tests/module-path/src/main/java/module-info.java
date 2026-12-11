@@ -19,6 +19,7 @@
 module com.acme.modular {
 
     requires io.github.sugarcubes.cloner;
+    requires com.acme.model;
 
     opens com.acme.modular.open to io.github.sugarcubes.cloner;
 
