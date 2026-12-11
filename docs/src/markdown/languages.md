@@ -38,7 +38,9 @@ by the fields of their classes. Tested on JDK 8 to 25 and OpenJ9 with:
 ### Kotlin classes
 
 - Data classes and ordinary classes are copied by their fields, including `val` properties (final fields),
-  `private set` and `lateinit var`. No constructors run, `init` blocks neither.
+  `private set` and `lateinit var`. No constructors run, `init` blocks neither. Unlike `copy()` of a data class, which
+  shares its mutable lists and maps, a clone gets copies of them, see the
+  [example](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/examples/kotlin/src/main/kotlin/com/acme/examples/kotlin/Orders.kt).
 - `listOf`, `mapOf`, `setOf` return collections of the JDK, which the cloner rebuilds; `Pair`, ranges, value classes,
   sealed hierarchies and enums are handled as any other classes.
 - Lambdas are handled as Java lambdas, see [JDK types](jdk-types.md#lambdas): a capturing lambda gets the copies of the
