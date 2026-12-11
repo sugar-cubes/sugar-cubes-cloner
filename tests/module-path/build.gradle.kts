@@ -48,7 +48,7 @@ fun JavaExec.modulePathCheck(vararg expected: String) {
 // without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments
 // and by the copy constructors which the build tools add, fields are reached by reflection in open packages only
 val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails",
-    "exported.record=true", "open.copyConstructor=true")
+    "exported.record=true", "open.copyConstructor=true", "agent=false")
 val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
     "exported.record=true", "open.copyConstructor=true")
 
@@ -59,8 +59,21 @@ val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
 
 val addModulesCheck = tasks.register<JavaExec>("addModulesCheck") {
     description = "Runs the application on the module path with --add-modules jdk.unsupported,org.objectweb.asm."
-    modulePathCheck("org.objectweb.asm=true", *withUnsupported)
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=false")
     jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
+}
+
+// the jar of the cloner, also its agent
+val clonerJar = configurations.runtimeClasspath.map { files ->
+    files.single { it.name.startsWith("sugar-cubes-cloner-") }
+}
+
+val agentCheck = tasks.register<JavaExec>("agentCheck") {
+    description = "Runs the application on the module path with the agent of the cloner, which is a module of it."
+    // the agent adds a copy constructor to the class of its masks when the class is loaded
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=true")
+    jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${clonerJar.get()}") })
 }
 
 /**
@@ -137,5 +150,5 @@ val unsupportedImageCheck = tasks.register<ImageCheck>("unsupportedImageCheck") 
 }
 
 tasks.named("check") {
-    dependsOn(modulePathCheck, addModulesCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
+    dependsOn(modulePathCheck, addModulesCheck, agentCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
 }

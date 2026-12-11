@@ -12,7 +12,8 @@ listed classes when they are loaded, without a change of the build, and opens th
 java -javaagent:/path/to/sugar-cubes-cloner.jar -jar app.jar
 ```
 
-The arguments of the agent are not used yet.
+The arguments of the agent are not used yet. The agent also starts when the cloner is a module of the application
+(`--module-path`), and adds copy constructors to the classes of named modules.
 
 ## Copy constructors at load time
 
@@ -39,7 +40,9 @@ by `new` and writes final fields directly, without `Unsafe` and without reflecti
   see [Kotlin, Scala, Groovy](languages.md#build-tools).
 
 Problems are logged by `java.util.logging`, the logger `io.github.sugarcubes.cloner.agent.CopyConstructorTransformer`,
-see [Troubleshooting](troubleshooting.md).
+see [Troubleshooting](troubleshooting.md). On JDK 9+ the agent logs by `System.Logger`: it is `java.util.logging`
+unless the application has another logger finder, and the standard error stream in a runtime without the module
+`java.logging`, which the cloner does not require.
 
 ## Module opening
 

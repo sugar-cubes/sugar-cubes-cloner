@@ -49,6 +49,7 @@ public final class Main {
         results.put("org.objectweb.asm", String.valueOf(isResolved("org.objectweb.asm")));
         com.acme.modular.open.Order open = new com.acme.modular.open.Order("o-1", "tea", "milk");
         results.put("open", check("open", () -> Cloners.clone(open).isCopyOf(open)));
+        results.put("agent", String.valueOf(hasCopyConstructor(com.acme.modular.open.Order.class)));
         Line line = new Line("tea", 2);
         results.put("open.noArgs", check("open.noArgs", () -> Cloners.clone(line).isCopyOf(line)));
         com.acme.modular.closed.Order closed = new com.acme.modular.closed.Order("o-2", "sugar");
@@ -84,8 +85,8 @@ public final class Main {
     }
 
     /**
-     * Tells whether the build tools have added a copy constructor to the class and to its superclass: they leave the
-     * number of the fields it copies in a static field.
+     * Tells whether the build tools or the agent have added a copy constructor to the class and to its superclass:
+     * they leave the number of the fields it copies in a static field.
      */
     private static boolean hasCopyConstructor(Class<?> type) {
         for (Class<?> declaring = type; declaring != Object.class; declaring = declaring.getSuperclass()) {

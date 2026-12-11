@@ -25,8 +25,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -46,8 +44,6 @@ import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
  * @author Maxim Butov
  */
 final class CopyConstructorTransformer implements ClassFileTransformer {
-
-    private static final Logger LOGGER = Logger.getLogger(CopyConstructorTransformer.class.getName());
 
     private static final String COPY_CONSTRUCTORS = "io.github.sugarcubes.cloner.generation.CopyConstructors";
 
@@ -103,8 +99,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         }
         catch (RuntimeException | LinkageError e) {
             // the boundary of the JVM, which would drop the exception silently
-            LOGGER.log(Level.WARNING, String.format("Copy constructors: cannot enhance %s.",
-                className.replace('/', '.')), e);
+            AgentLog.warning(String.format("Copy constructors: cannot enhance %s.", className.replace('/', '.')), e);
             return null;
         }
     }
@@ -134,7 +129,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
                 return result.getBytes();
             case SKIPPED:
             case UNSUPPORTED:
-                LOGGER.warning(String.format("Copy constructors: %s gets no copy constructor: %s.",
+                AgentLog.warning(String.format("Copy constructors: %s gets no copy constructor: %s.",
                     className.replace('/', '.'), result.getProblem()));
                 return null;
             case ALREADY_ENHANCED:
@@ -151,7 +146,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
                 return ClassMasks.read(key);
             }
             catch (UncheckedIOException | IllegalArgumentException e) {
-                LOGGER.log(Level.WARNING, String.format("Copy constructors: cannot read the masks of %s.", key), e);
+                AgentLog.warning(String.format("Copy constructors: cannot read the masks of %s.", key), e);
                 return ClassMasks.NONE;
             }
         });
@@ -172,7 +167,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
 
     private void reportOnce(ClassLoader loader, String format, Object... args) {
         if (reported.put(loader, Boolean.TRUE) == null) {
-            LOGGER.warning(String.format(format, args));
+            AgentLog.warning(String.format(format, args));
         }
     }
 

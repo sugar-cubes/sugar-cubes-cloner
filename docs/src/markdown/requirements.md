@@ -280,11 +280,14 @@ The cloner works on the classpath and as the named module `io.github.sugarcubes.
 
 Rules:
 
-- The module exports the packages `io.github.sugarcubes.cloner` and `io.github.sugarcubes.cloner.spi` only.
+- The module exports to all modules the packages `io.github.sugarcubes.cloner` and `io.github.sugarcubes.cloner.spi`
+  only.
 - The module requires only `java.base`. Every other module it uses is optional.
 - The cloner and the build tools are modules of one module path.
 - A class of a named module with a copy constructor added by the build tools or the agent is cloned by it: the cloner
   exports its internal package to the module of the class at run time.
+- The agent starts when the cloner is a module of the application: the module exports the package of the agent to
+  `java.instrument` only.
 
 Acceptance criteria:
 
@@ -332,7 +335,7 @@ Acceptance criteria:
 - NFR-13. A message of an exception names the type and, where there is one, the field or the holder of the object,
   and tells a remedy.
 - NFR-14. The cloner writes nothing to the standard streams. The agent reports the classes it cannot enhance to
-  `java.util.logging`. The JVM itself prints its warnings about `Unsafe` and native access once.
+  `java.util.logging`, on JDK 9+ through `System.Logger`. The JVM itself prints its warnings about `Unsafe` and native access once.
 
 ## Constraints and assumptions
 

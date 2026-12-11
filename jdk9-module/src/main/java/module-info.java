@@ -25,6 +25,9 @@ module io.github.sugarcubes.cloner {
     exports io.github.sugarcubes.cloner;
     exports io.github.sugarcubes.cloner.spi;
 
+    // the JVM calls the agent when the cloner is a module of the application
+    exports io.github.sugarcubes.cloner.agent to java.instrument;
+
     requires static java.instrument;
     requires static jdk.unsupported;
 
