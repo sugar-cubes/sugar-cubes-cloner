@@ -95,6 +95,11 @@ public final class ReflectionCopierProvider implements CopierProvider {
      */
     private final ClassConstants classConstants;
 
+    /**
+     * References of the originals, see {@link #references()}.
+     */
+    private final References references;
+
     private ReflectionCopierProvider(Builder builder) {
         this.toolset = builder.toolset;
         this.objectPolicy = builder.objectPolicy;
@@ -112,6 +117,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
         builder.copiers.forEach(this.copiers::putIfAbsent);
         this.customCopierTypes = new HashSet<>(builder.copiers.keySet());
         this.holeFields = new HoleFields(toolset.getFieldAdapterFactory(), builder.caches);
+        this.references = new References(toolset.getFieldAdapterFactory(), builder.caches);
         this.classConstants = new ClassConstants(toolset.getFieldAdapterFactory(), fieldsCopiers::generatedStaticValues,
             value -> !isConstant(value), this::isCreatedByApi, !builder.sharedConstants, builder.caches);
     }
@@ -146,6 +152,11 @@ public final class ReflectionCopierProvider implements CopierProvider {
     @Override
     public boolean keepsConstants(Class<?> type) {
         return classConstants.areKept(type);
+    }
+
+    @Override
+    public References references() {
+        return references;
     }
 
     /**

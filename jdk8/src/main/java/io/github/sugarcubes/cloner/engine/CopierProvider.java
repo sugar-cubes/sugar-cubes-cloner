@@ -82,4 +82,14 @@ public interface CopierProvider {
         throw new ClonerException(String.format("%s does not support copy constructors.", getClass().getName()));
     }
 
+    /**
+     * Returns the references of the originals, which a copy context completes before a record reads through them, see
+     * {@link References}.
+     *
+     * @return references, {@code null} if the provider does not know them
+     */
+    default References references() {
+        return null;
+    }
+
 }

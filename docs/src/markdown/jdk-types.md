@@ -138,12 +138,12 @@ the accessors: an accessor which computes, hides or wraps a value does not chang
 package is not open to the cloner, e.g. a public record of an exported package of a named module with a toolset
 without module opening, is read by its accessors. The components are
 complete together with what they reference: a constructor may read through them, e.g. check the elements of a list or
-copy them into a set. A record in a reference cycle which needs itself ready is reported, see
-[Modes](modes.md#shared-references-and-cycles).
+copy them into a set, also when the record shares a component with the rest of the graph and the component was
+copied before the record, while what it references was still waiting to be copied. A record in a reference cycle
+which needs itself ready is reported, see [Modes](modes.md#shared-references-and-cycles).
 
-One case is not covered yet: an object which the record shares with the rest of the graph and which was copied before
-the record, while the objects it references still wait to be copied: they reach the constructor incomplete. It is
-rare with the default depth-first traversal, more likely with the breadth-first one and in the parallel mode.
+Records, immutable collections and capturing lambdas nested in each other may be nested to any depth, also through
+lists and objects copied by their fields, see [Depth of the graph](modes.md#depth-of-the-graph).
 
 ## Arrays
 

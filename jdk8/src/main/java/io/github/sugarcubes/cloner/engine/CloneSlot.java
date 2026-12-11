@@ -64,6 +64,12 @@ abstract class CloneSlot {
     private static final int BUSY = 16;
 
     /**
+     * The clone is complete together with everything it references, see
+     * {@link AbstractCopyContext#completeDeeply(CloneSlot)}.
+     */
+    private static final int DEEPLY_COMPLETED = 32;
+
+    /**
      * The original object, the key of the slot in a {@link SlotMap}; final, so a slot published by a race is seen
      * with its original.
      */
@@ -134,7 +140,8 @@ abstract class CloneSlot {
     CloneSlot(Object original, Object clone) {
         this.original = original;
         this.clone = clone;
-        this.state = COMPLETED;
+        // the context completes nothing which it references
+        this.state = COMPLETED | DEEPLY_COMPLETED;
     }
 
     /**
@@ -187,6 +194,22 @@ abstract class CloneSlot {
 
     boolean isFailed() {
         return is(FAILED);
+    }
+
+    /**
+     * Tells whether the clone is complete together with everything it references.
+     *
+     * @return {@code true} if known so
+     */
+    boolean isDeeplyCompleted() {
+        return is(DEEPLY_COMPLETED);
+    }
+
+    /**
+     * The clone is complete together with everything it references.
+     */
+    void deeplyCompleted() {
+        state |= DEEPLY_COMPLETED;
     }
 
     boolean isClaimable() {

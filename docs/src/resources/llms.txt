@@ -72,9 +72,9 @@ Order clone = cloner.clone(order);
 - A custom `ObjectCopier` must call `context.register(clone)` exactly once and return it; `context.copy(value)` clones
   referenced objects. For types in reference cycles extend `TwoPhaseObjectCopier` (`allocate()`, then `deepCopy()`).
   A class may implement `Copyable<T>` to copy itself.
-- Modes: `mode(CloningMode.SEQUENTIAL)` (default, no recursion: also records and immutable collections nested in
-  each other; a chain alternating records with lists or objects copied by fields, about a thousand levels deep, and
-  nested `Copyable` objects are refused with `ClonerException`),
+- Modes: `mode(CloningMode.SEQUENTIAL)` (default, no recursion: also records, immutable collections and lambdas
+  nested to any depth; only nested `Copyable` objects and single-phase custom copiers, about a thousand levels deep,
+  are refused with `ClonerException`),
   `RECURSIVE` (for diagnostics: an
   `UncopyableObjectException` names the whole path from the root; deep graphs overflow the stack), `PARALLEL`
   (`executor(pool)`, pays off only for large graphs).

@@ -276,10 +276,12 @@ Each decision names the forces behind it and what it costs.
 - Context: a record runs its constructor on the copied components, and the constructor may read through them.
 - Decision: before such an object is created, the context completes its values together with what they reference.
   The sequential context runs its queue down to a mark, the parallel one completes the objects the thread met.
-- Consequences: this nesting is recursion up to a depth of 64; beyond it the copier of such objects creates the
-  nested ones from frames in the heap. A chain which alternates them with two-phase objects is still recursion, one
-  nested second phase per level, and a value shared with the rest of the graph and copied earlier is not completed
-  again. Both are open, see [Known deviations](requirements.md#known-deviations).
+- Consequences: this nesting is recursion up to a depth of 64. Beyond it the copier of such objects creates the
+  nested ones from frames in the heap (`ValuesDriver`), and a second phase which meets one of them leaves a hole,
+  which the driver fills before the object waiting for it is created: chains of any depth, also through lists and
+  objects copied by their fields. A value shared with the rest of the graph and completed earlier is walked
+  (`completeDeeply`, by the references of the originals) and what it references is completed; a walk which finds
+  everything complete marks the objects, so a shared value is walked once.
 
 ### D-4. `Unsafe` first, reflection behind it, copy constructors ahead
 
@@ -331,8 +333,8 @@ Known weaknesses of the structure, with the direction of a remedy:
 
 - The API package creates the implementation through seven entry points. A next major version separates interfaces
   from the implementation, which also allows an artifact of annotations only.
-- Deep completeness (D-3) is a procedure of each context, not a state of a slot. Making it a state closes the two
-  open deviations of records.
+- Deep completeness (D-3) is found by a walk of the originals, not kept as a state of a slot as the second phases
+  run: a value shared by many records costs one walk, but the walk reads the fields of the originals.
 - The knowledge about JDK types is spread over the chains of `TypeKinds` and `TypeModels`. One registry of decisions
   as data would be reviewed and printed into the page [JDK types](jdk-types.md).
 - `CopyContext` serves the authors of simple copiers and the copiers of the engine with one interface.

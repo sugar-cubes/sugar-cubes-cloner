@@ -50,6 +50,17 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     private int completing;
 
     /**
+     * A completed object not known deeply complete was met in the current copy of complete values: the value is
+     * walked, see {@link #completeDeeply(CloneSlot)}.
+     */
+    private boolean uncertain;
+
+    /**
+     * See {@link #notDeepCount()}.
+     */
+    private int notDeep;
+
+    /**
      * Creates an object instance.
      *
      * @param copierProvider copier provider
@@ -128,9 +139,21 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     @HotPath
     @Override
     void met(CloneSlot slot) {
-        if (completing != 0 && !slot.isCompleted()) {
-            queue.offer(slot);
+        if (completing != 0 && !slot.isDeeplyCompleted()) {
+            if (!slot.isCompleted()) {
+                queue.offer(slot);
+            }
+            // completed before, or being completed up the stack: what it references may wait
+            if (slot.isCompleted() || slot.isBusy()) {
+                uncertain = true;
+            }
         }
+    }
+
+    @HotPath
+    @Override
+    int notDeepCount() {
+        return notDeep;
     }
 
     /**
@@ -144,6 +167,9 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     public <T> T copyComplete(T original) throws Exception {
         Deque<Object> queue = this.queue;
         int mark = queue.size();
+        boolean outerUncertain = uncertain;
+        int notDeepBefore = notDeep;
+        uncertain = false;
         completing++;
         try {
             T clone = copy(original);
@@ -153,11 +179,35 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
             while (queue.size() > mark) {
                 run(queue.pollLast());
             }
-            completeSlot(slotOf(original));
+            CloneSlot slot = slotOf(original);
+            completeSlot(slot);
+            completeDeeply(slot, uncertain, notDeepBefore);
             return clone;
         }
         finally {
             completing--;
+            // what was met inside was met by the enclosing copy too
+            uncertain |= outerUncertain;
+        }
+    }
+
+    /**
+     * Makes the value deeply complete after its objects created or met here are complete: known so if nothing met was
+     * completed before and not known deeply complete, walked otherwise, see {@link #completeDeeply(CloneSlot)}.
+     */
+    @HotPath
+    private void completeDeeply(CloneSlot slot, boolean metUncertain, int notDeepBefore) throws Exception {
+        if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
+            if (metUncertain) {
+                // also what it references and was copied before, waiting in the queue below the mark
+                completeDeeply(slot);
+            }
+            else if (notDeep == notDeepBefore) {
+                slot.deeplyCompleted();
+            }
+        }
+        if (!slot.isDeeplyCompleted()) {
+            notDeep++;
         }
     }
 

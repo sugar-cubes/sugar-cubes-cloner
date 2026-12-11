@@ -163,14 +163,29 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     }
 
     /**
-     * Depth of nested copy constructors.
+     * Depth of the objects created whole nested in each other, see {@link #constructionDepth()}.
      */
     private final int[] constructionDepth = new int[1];
+
+    /**
+     * Driver of the objects created from values without recursion, see {@link #getDriver()}.
+     */
+    private ValuesDriver driver;
 
     @HotPath
     @Override
     int[] constructionDepth() {
         return constructionDepth;
+    }
+
+    @Override
+    ValuesDriver getDriver() {
+        return driver;
+    }
+
+    @Override
+    void setDriver(ValuesDriver driver) {
+        this.driver = driver;
     }
 
     @HotPath

@@ -265,6 +265,69 @@ class RecordComponentsTest {
         Assertions.assertEquals(6, ((Total) clone[3]).total());
     }
 
+    /**
+     * An element copied by its fields, which may refer to a record.
+     */
+    static final class Item {
+
+        String product;
+
+        int quantity;
+
+        Object note;
+
+        Item(String product, int quantity) {
+            this.product = product;
+            this.quantity = quantity;
+        }
+
+    }
+
+    /**
+     * Reads the elements of its component.
+     */
+    record CheckedItems(List<Item> items) {
+
+        CheckedItems {
+            for (Item item : items) {
+                if (item.product == null || item.quantity <= 0) {
+                    throw new IllegalArgumentException("An item is not filled");
+                }
+            }
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void elementsOfAComponentCompletedBeforeTheRecordAreCompleteForItsConstructor(CloningMode mode) {
+        // the traversal is chosen in the sequential mode only
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            for (boolean listFirst : new boolean[] {true, false}) {
+                String name = traversal + ", list first: " + listFirst;
+                List<Item> items = new ArrayList<>(List.of(new Item("a", 1), new Item("b", 2), new Item("c", 3)));
+                // the record is met through an object copied by its fields: the list may be copied and filled
+                // before, its items created then and filled later
+                Item holder = new Item("holder", 1);
+                holder.note = new CheckedItems(items);
+                Object[] original = listFirst ? new Object[] {items, holder} : new Object[] {holder, items};
+                ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+                if (traversal != null) {
+                    builder.traversalAlgorithm(traversal);
+                }
+
+                Object[] clone = builder.build().clone(original);
+
+                List<?> listClone = (List<?>) clone[listFirst ? 0 : 1];
+                CheckedItems recordClone = (CheckedItems) ((Item) clone[listFirst ? 1 : 0]).note;
+                Assertions.assertSame(listClone, recordClone.items(), name);
+                Assertions.assertEquals("b", recordClone.items().get(1).product, name);
+            }
+        }
+    }
+
     @ParameterizedTest
     @EnumSource(CloningMode.class)
     void constructorWithDefensiveCopy(CloningMode mode) {

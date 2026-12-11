@@ -15,10 +15,15 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -141,6 +146,21 @@ public abstract class AbstractCopyContext implements CopyContext {
     abstract int[] constructionDepth();
 
     /**
+     * Returns the driver which creates objects created from values without recursion in the current thread, see
+     * {@link ValuesDriver}.
+     *
+     * @return driver or {@code null}
+     */
+    abstract ValuesDriver getDriver();
+
+    /**
+     * Sets the driver of the current thread.
+     *
+     * @param driver driver or {@code null}
+     */
+    abstract void setDriver(ValuesDriver driver);
+
+    /**
      * Returns the adapter of a field, for the holes left by copy constructors.
      *
      * @param declaringClass class declaring the field
@@ -197,12 +217,38 @@ public abstract class AbstractCopyContext implements CopyContext {
             met(slot);
             return existing;
         }
-        if (copier instanceof ConstructorCopier && constructionDepth()[0] >= MAX_CREATION_DEPTH) {
-            // created later, the caller subscribes to the clone
-            thenInvoke(() -> copy(original));
+        if (isCreatedLater(original, copier, slot)) {
+            // the caller subscribes to the clone
             return PENDING;
         }
         return slot.start() ? create(original, copier, slot) : PENDING;
+    }
+
+    /**
+     * Beyond {@link #MAX_CREATION_DEPTH} an object which is created whole is not created nested in a second phase: an
+     * object of a copy constructor is created later, by a task, an object created from values by the driver of the
+     * thread, see {@link ValuesDriver}, before what waits for it.
+     *
+     * @return {@code true} if the object is created later
+     */
+    @HotPath
+    private boolean isCreatedLater(Object original, ObjectCopier<Object> copier, CloneSlot slot) throws Exception {
+        boolean constructor = copier instanceof ConstructorCopier;
+        if ((!constructor && !(copier instanceof ValuesCopier)) || constructionDepth()[0] < MAX_CREATION_DEPTH) {
+            return false;
+        }
+        if (constructor) {
+            thenInvoke(() -> copy(original));
+            return true;
+        }
+        ValuesDriver driver = getDriver();
+        if (driver == null) {
+            return false;
+        }
+        if (slot.start()) {
+            driver.defer(original, (ValuesCopier<?>) copier, slot);
+        }
+        return true;
     }
 
     @HotPath
@@ -299,6 +345,59 @@ public abstract class AbstractCopyContext implements CopyContext {
                 return;
             }
         }
+    }
+
+    /**
+     * Completes the objects which the completed object references, also those copied before and waiting in the queue
+     * or in other threads: a record may read through its component, e.g. the elements of a list created when the list
+     * was filled, before the record. Walks the originals reachable from the object, see {@link References}, without
+     * recursion, and completes the incomplete ones; an object which
+     * waits for an object being created up the stack (a reference cycle) stays incomplete, as in
+     * {@link #completeSlot(CloneSlot)}. If everything is complete, the objects walked are known deeply complete and
+     * are not walked again.
+     *
+     * @param start slot of a completed object
+     * @throws Exception if copying fails
+     */
+    void completeDeeply(CloneSlot start) throws Exception {
+        References references = copierProvider.references();
+        if (references == null) {
+            return;
+        }
+        ArrayDeque<CloneSlot> pending = new ArrayDeque<>();
+        Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        List<CloneSlot> walked = new ArrayList<>();
+        boolean deep = true;
+        pending.add(start);
+        visited.add(start.original);
+        Consumer<Object> reference = referenceCollector(visited, pending);
+        for (CloneSlot slot; (slot = pending.poll()) != null; ) {
+            if (!slot.isCompleted()) {
+                completeSlot(slot);
+            }
+            if (!slot.isCompleted() || slot.getClone() == null) {
+                deep = false;
+                continue;
+            }
+            walked.add(slot);
+            references.forEach(slot.original, copierOf(slot.original), reference);
+        }
+        if (deep) {
+            walked.forEach(CloneSlot::deeplyCompleted);
+        }
+    }
+
+    /**
+     * Collects the slots of the references not visited yet and not known deeply complete, see
+     * {@link #completeDeeply(CloneSlot)}.
+     */
+    private Consumer<Object> referenceCollector(Set<Object> visited, ArrayDeque<CloneSlot> pending) {
+        return original -> {
+            CloneSlot slot = original != null && visited.add(original) ? clones.get(original) : null;
+            if (slot != null && !slot.isDeeplyCompleted()) {
+                pending.add(slot);
+            }
+        };
     }
 
     /**
@@ -503,11 +602,16 @@ public abstract class AbstractCopyContext implements CopyContext {
         // a single-phase copier gets clones at once, it has no second phase to complete later
         CloneSlot owner = getOwner();
         setOwner(null);
+        // an object created from values whose components all are deeply complete is deeply complete too
+        int notDeep = copier instanceof ValuesCopier ? notDeepCount() : -1;
         try {
             RegistrationContext registration = new RegistrationContext(this, original, slot);
             T clone = checkClone(original, copier.copy(original, registration));
             registration.check(clone);
             slot.completed();
+            if (notDeep >= 0 && notDeep == notDeepCount()) {
+                slot.deeplyCompleted();
+            }
             return clone;
         }
         catch (UncopyableObjectException e) {
@@ -540,13 +644,30 @@ public abstract class AbstractCopyContext implements CopyContext {
      *
      * @param slot slot started by {@link #startFromValues(Object)}
      * @param clone clone
+     * @param deep whether all its components are deeply complete
      * @throws Exception if a subscriber fails
      */
-    void createdFromValues(CloneSlot slot, Object clone) throws Exception {
+    void createdFromValues(CloneSlot slot, Object clone, boolean deep) throws Exception {
         if (!register(slot, clone)) {
             throw Checks.mustNotHappen();
         }
         slot.completed();
+        if (deep) {
+            slot.deeplyCompleted();
+        }
+    }
+
+    /**
+     * Returns the number of the copies of complete values by the current thread which ended with the value not known
+     * deeply complete, see {@link #copyComplete(Object)}: an object created from values is deeply complete if the
+     * number does not change while its components are copied. Not counted in the recursive mode, where every value
+     * is complete when it is copied.
+     *
+     * @return number
+     */
+    @HotPath
+    int notDeepCount() {
+        return 0;
     }
 
     /**

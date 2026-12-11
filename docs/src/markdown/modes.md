@@ -24,16 +24,15 @@ of copying, not the result.
 ## Depth of the graph
 
 Objects copied by their fields and rebuilt collections may be nested to any depth in the sequential and the parallel
-modes. So may records, immutable collections (`List.of()`) and capturing lambdas nested directly in each other, e.g.
-a linked list made of records, in every mode: such an object needs its components before its constructor runs, and
-beyond a depth of 64 the cloner creates the nested ones from frames in the heap, not by recursion.
+modes. So may records, immutable collections (`List.of()`) and capturing lambdas, in every mode, nested in each other
+or through lists and objects copied by their fields, e.g. a linked list made of records, or a record whose list holds
+the next record: such an object needs its components complete before its constructor runs, and beyond a depth of 64
+the cloner creates the nested ones from frames in the heap, not by recursion.
 
 What still takes a level of the stack per object: `Copyable` objects and single-phase custom copiers nested in each
-other (they are code which calls the context itself), and a chain which alternates objects created from values with
-objects copied by their fields or collections, e.g. a record whose list holds the next record: the list is filled
-before the record is created, nested. With the default stack of a thread several hundred such levels fit. A deeper
-graph, and any graph deeper than the stack in the recursive mode, fails with a `ClonerException` whose cause is the
-`StackOverflowError`; the cloner works afterwards. Clone such a graph in a thread with a larger stack:
+other, because they are code which calls the context itself, and every level of a graph in the recursive mode. With
+the default stack of a thread several hundred such levels fit. A deeper graph fails with a `ClonerException` whose
+cause is the `StackOverflowError`; the cloner works afterwards. Clone such a graph in a thread with a larger stack:
 
 ```java
 Thread thread = new Thread(null, () -> result.set(cloner.clone(graph)), "clone", 512L * 1024 * 1024);

@@ -43,6 +43,17 @@ final class DeepCompletion {
     private int depth;
 
     /**
+     * A completed object not known deeply complete was met in the current copy of complete values, see
+     * {@link AbstractCopyContext#completeDeeply(CloneSlot)}.
+     */
+    boolean uncertain;
+
+    /**
+     * See {@link AbstractCopyContext#notDeepCount()}.
+     */
+    int notDeep;
+
+    /**
      * Tells whether a copier waits for complete values.
      *
      * @return {@code true} while it waits

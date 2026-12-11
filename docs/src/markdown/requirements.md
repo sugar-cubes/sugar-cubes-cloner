@@ -158,8 +158,10 @@ The application chooses how the graph is traversed, see [Modes](modes.md).
 
 Rules:
 
-- The sequential mode copies in one thread without recursion over the objects copied by their fields and over
-  rebuilt containers. It is the default.
+- The sequential mode copies in one thread without recursion over the objects copied by their fields, rebuilt
+  containers, records, immutable collections and capturing lambdas, nested in each other to any depth. It is the
+  default. `Copyable` objects and single-phase copiers of the application are called nested, one level of the stack
+  each.
 - The recursive mode copies in one thread by recursion and names the whole path to an object in its errors.
 - The parallel mode copies by the tasks of an executor. `clone()` returns when all tasks are done.
 - All modes give equal clones for the same graph and configuration.
@@ -365,12 +367,4 @@ Assumptions:
 
 ## Known deviations
 
-The cloner does not meet these requirements yet. Each has an issue.
-
-- [F-jdk-types](#F-jdk-types): a record whose constructor reads through its components gets a component
-  incomplete, if the component is shared with the rest of the graph and was copied before the record
-  ([#14](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/14)).
-- [F-modes](#F-modes): a chain which alternates records or immutable collections with objects copied by their fields
-  or collections (a record whose list holds the next record) is copied by recursion, so about a thousand such levels
-  are too deep for the default stack and are refused
-  ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
+None known. A deviation found later is listed here with its issue until it is fixed.

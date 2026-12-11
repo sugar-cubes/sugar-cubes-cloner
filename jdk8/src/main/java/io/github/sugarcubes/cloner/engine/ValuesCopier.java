@@ -16,14 +16,12 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
-import java.util.ArrayDeque;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
-import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.HotPath;
@@ -40,7 +38,7 @@ import io.github.sugarcubes.cloner.util.PrimitiveType;
  * reads it (defensive copy, validation), the object cannot be cloned and {@link ClonerException} is thrown.</p>
  *
  * <p>Objects created from values nested in each other are created by recursion up to a depth of the thread, see
- * {@link AbstractCopyContext#MAX_CREATION_DEPTH}; beyond it the copier creates the rest of the nested ones itself,
+ * {@link AbstractCopyContext#MAX_CREATION_DEPTH}; beyond it {@link ValuesDriver} creates the rest of the nested ones,
  * from frames in the heap, so a chain of any length fits the stack.</p>
  *
  * @param <T> type
@@ -48,7 +46,7 @@ import io.github.sugarcubes.cloner.util.PrimitiveType;
  */
 public class ValuesCopier<T> implements ObjectCopier<T> {
 
-    private final ValuesModel<T> model;
+    final ValuesModel<T> model;
 
     private final CopyPolicy<Field> policy;
 
@@ -66,7 +64,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
     /**
      * What the clone gets in a component.
      */
-    private static final class Rule {
+    static final class Rule {
 
         static final Rule COPY = new Rule(null, null);
 
@@ -113,7 +111,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         this.shallow = shallow;
     }
 
-    private Rule[] rules(int count) {
+    Rule[] rules(int count) {
         Rule[] known = rules;
         if (known == null || known.length < count) {
             known = new Rule[count];
@@ -156,7 +154,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         RegistrationContext registration = (RegistrationContext) context;
         int[] depth = registration.creationDepth();
         if (depth[0] >= AbstractCopyContext.MAX_CREATION_DEPTH) {
-            return context.register(new Driver(registration.context()).create(this, original));
+            return context.register(ValuesDriver.create(registration.context(), this, original));
         }
         depth[0]++;
         try {
@@ -185,7 +183,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
      * Returns what the clone gets in a component.
      */
     @HotPath
-    private static Object copyOf(Rule rule, Object value, CopyContext context) throws Exception {
+    static Object copyOf(Rule rule, Object value, CopyContext context) throws Exception {
         if (rule == Rule.ORIGINAL) {
             return value;
         }
@@ -196,7 +194,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
      * Creates the clone from the values of its components.
      */
     @HotPath
-    private T create(T original, Object[] originals, Rule[] rules, Object[] copies, CopyContext context) {
+    T create(T original, Object[] originals, Rule[] rules, Object[] copies, CopyContext context) {
         // checked after all copies: copying of a later component may complete an earlier one
         boolean[] incomplete = null;
         for (int k = 0; k < originals.length; k++) {
@@ -239,123 +237,6 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         return new ClonerException(String.format("Cannot clone %s: it is part of a reference cycle, so some of its "
             + "components are not completely copied when the clone is created, and %s.",
             original.getClass().getName(), reason), cause);
-    }
-
-
-    /**
-     * Creates nested objects created from values without recursion: a frame in the heap for every object whose
-     * components are being copied. A component which is an object created from values not started yet gets a frame of
-     * its own, its slot started by the current thread; the other components are copied by
-     * {@link CopyContext#copyComplete(Object)}, as by the recursion.
-     */
-    private static final class Driver {
-
-        private final AbstractCopyContext context;
-
-        private final ArrayDeque<Frame> frames = new ArrayDeque<>();
-
-        Driver(AbstractCopyContext context) {
-            this.context = context;
-        }
-
-        /**
-         * An object whose components are being copied.
-         */
-        private static final class Frame {
-
-            final ValuesCopier<Object> copier;
-
-            final Object original;
-
-            /**
-             * Slot of the object, {@code null} for the object the driver was started for: its creation is registered
-             * by the context which called the copier.
-             */
-            final CloneSlot slot;
-
-            final Object[] originals;
-
-            final Rule[] rules;
-
-            final Object[] copies;
-
-            int index;
-
-            Frame(ValuesCopier<Object> copier, Object original, CloneSlot slot) {
-                this.copier = copier;
-                this.original = original;
-                this.slot = slot;
-                this.originals = copier.model.read(original);
-                this.rules = copier.rules(originals.length);
-                this.copies = new Object[originals.length];
-            }
-
-        }
-
-        /**
-         * Creates the clone of the object and of the objects created from values nested in it.
-         */
-        @SuppressWarnings("unchecked")
-        <T> T create(ValuesCopier<T> copier, T original) throws Exception {
-            frames.push(new Frame((ValuesCopier<Object>) copier, original, null));
-            try {
-                while (true) {
-                    Frame frame = frames.peek();
-                    if (frame.index < frame.originals.length) {
-                        next(frame);
-                        continue;
-                    }
-                    Object clone = frame.copier.create(frame.original, frame.originals, frame.rules, frame.copies,
-                        context);
-                    frames.pop();
-                    if (frame.slot == null) {
-                        return (T) clone;
-                    }
-                    context.createdFromValues(frame.slot, clone);
-                    Frame outer = frames.peek();
-                    outer.copies[outer.index++] = clone;
-                }
-            }
-            catch (Throwable e) {
-                failed(e);
-                throw e;
-            }
-        }
-
-        /**
-         * Copies the next component of the frame, or starts the frame of the component.
-         */
-        @SuppressWarnings("unchecked")
-        private void next(Frame frame) throws Exception {
-            int k = frame.index;
-            Rule rule = frame.rules[k];
-            Object value = frame.originals[k];
-            if (rule == Rule.COPY) {
-                CloneSlot slot = context.startFromValues(value);
-                if (slot != null) {
-                    frames.push(new Frame((ValuesCopier<Object>) context.copierOf(value), value, slot));
-                    return;
-                }
-            }
-            frame.copies[k] = copyOf(rule, value, context);
-            frame.index++;
-        }
-
-        /**
-         * The objects of the frames are not created: the objects waiting for them fail. The holders of an uncopyable
-         * object are the objects of the frames, the innermost first, as by the recursion.
-         */
-        private void failed(Throwable e) {
-            for (Frame frame; (frame = frames.poll()) != null; ) {
-                if (frame.slot != null) {
-                    if (e instanceof UncopyableObjectException) {
-                        ((UncopyableObjectException) e).addHolder(frame.original.getClass());
-                    }
-                    context.failedFromValues(frame.slot);
-                }
-            }
-        }
-
     }
 
 }

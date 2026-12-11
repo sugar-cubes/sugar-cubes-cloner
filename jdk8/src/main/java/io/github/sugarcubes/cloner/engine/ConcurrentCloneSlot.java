@@ -75,6 +75,16 @@ final class ConcurrentCloneSlot extends CloneSlot {
     }
 
     @Override
+    synchronized boolean isDeeplyCompleted() {
+        return super.isDeeplyCompleted();
+    }
+
+    @Override
+    synchronized void deeplyCompleted() {
+        super.deeplyCompleted();
+    }
+
+    @Override
     synchronized boolean isClaimable() {
         return super.isClaimable();
     }

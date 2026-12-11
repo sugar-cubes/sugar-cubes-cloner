@@ -76,9 +76,8 @@ registration in its default mode, see [Alternatives](alternatives.md).
 | 10 arrays of 100000 ints                      |    0.38 ms |  0.31 ms |  0.31 ms |  0.39 ms |
 | an array of 20000 small objects               |    1.01 ms |  1.28 ms |  2.77 ms |  2.85 ms |
 
-The recursive libraries overflow the stack on the linked list, the cloner copies such a chain without recursion (see
-[the depth of the graph](modes.md#depth-of-the-graph) for records nested in each other). Fory and Kryo are faster on
-the arrays of primitives.
+The recursive libraries overflow the stack on the linked list, the cloner copies such a chain without recursion, see
+[the depth of the graph](modes.md#depth-of-the-graph). Fory and Kryo are faster on the arrays of primitives.
 How to run the benchmarks is told in
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#benchmarks).
 

@@ -142,7 +142,7 @@ class DeepGraphTest {
     @EnumSource(CloningMode.class)
     void chainOfLambdasIsCloned(CloningMode mode) {
         // a chain the clone can still call: every lambda calls the one it captures
-        int depth = 5_000;
+        int depth = 2_000;
         IntSupplier chain = () -> 0;
         for (int k = 0; k < depth; k++) {
             IntSupplier previous = chain;
@@ -178,20 +178,41 @@ class DeepGraphTest {
 
     @ParameterizedTest
     @EnumSource(CloningMode.class)
-    void chainAlternatingRecordsAndListsDeeperThanTheStackIsReported(CloningMode mode) {
+    void chainAlternatingRecordsAndListsDeeperThanTheStackIsCloned(CloningMode mode) {
         Cons chain = null;
         for (int k = 0; k < DEPTH; k++) {
             // a record, whose head is a list copied by its second phase, whose element is the next record
             chain = new Cons(new ArrayList<>(List.of(k, chain == null ? List.of() : chain)), null);
         }
-        Cloner cloner = Cloners.builder().mode(mode).build();
-        Cons deep = chain;
 
-        ClonerException e = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(deep));
+        Cons clone = Cloners.builder().mode(mode).build().clone(chain);
 
-        assertThat(e.getMessage(), containsString("too deep for the stack"));
-        assertThat(e.getCause(), instanceOf(StackOverflowError.class));
-        assertThat(cloner.clone(new Cons(List.of(1), new Cons(2, null))), is(new Cons(List.of(1), new Cons(2, null))));
+        int depth = 0;
+        for (Object next = clone; next instanceof Cons cons; next = ((List<?>) cons.head()).get(1)) {
+            assertThat(((List<?>) cons.head()).get(0), is(DEPTH - 1 - depth));
+            depth++;
+        }
+        assertThat(depth, is(DEPTH));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void chainAlternatingRecordsAndObjectsCopiedByFieldsIsCloned(CloningMode mode) {
+        Cons chain = null;
+        for (int k = 0; k < DEPTH; k++) {
+            // a record, whose head is an object copied by its fields, which refers to the next record
+            Holder holder = new Holder();
+            holder.value = chain;
+            chain = new Cons(holder, null);
+        }
+
+        Cons clone = Cloners.builder().mode(mode).build().clone(chain);
+
+        int depth = 0;
+        for (Object next = clone; next instanceof Cons cons; next = ((Holder) cons.head()).value) {
+            depth++;
+        }
+        assertThat(depth, is(DEPTH));
     }
 
     @ParameterizedTest

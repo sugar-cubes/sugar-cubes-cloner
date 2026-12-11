@@ -92,9 +92,15 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     /**
-     * Depth of nested copy constructors run by the thread.
+     * Depth of the objects created whole nested in each other by the thread, see {@link #constructionDepth()}.
      */
     private final ThreadLocal<int[]> constructionDepth = ThreadLocal.withInitial(() -> new int[1]);
+
+    /**
+     * Driver of the objects created from values without recursion by the thread, see {@link #getDriver()}.
+     */
+    @SuppressWarnings("ThreadLocalUsage")
+    private final ThreadLocal<ValuesDriver> driver = new ThreadLocal<>();
 
     /**
      * Objects which the thread completes for a copier which needs complete values.
@@ -105,9 +111,21 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     void met(CloneSlot slot) {
         DeepCompletion deep = deepCompletion.get();
-        if (deep.isActive() && !slot.isCompleted()) {
-            deep.add(slot);
+        if (deep.isActive()) {
+            if (!slot.isCompleted()) {
+                deep.add(slot);
+            }
+            // another thread may complete it, and what it references is completed by the tasks
+            if (!slot.isDeeplyCompleted()) {
+                deep.uncertain = true;
+            }
         }
+    }
+
+    @HotPath
+    @Override
+    int notDeepCount() {
+        return deepCompletion.get().notDeep;
     }
 
     /**
@@ -136,24 +154,50 @@ public class ParallelCopyContext extends AbstractCopyContext {
     public <T> T copyComplete(T original) throws Exception {
         DeepCompletion deep = deepCompletion.get();
         int mark = deep.enter();
+        boolean outerUncertain = deep.uncertain;
+        int notDeepBefore = deep.notDeep;
+        deep.uncertain = false;
         try {
             T clone = copy(original);
             if (clone == null || clone == original) {
                 return clone;
             }
-            deep.add(slotOf(original));
-            for (Object work; (work = deep.next(mark)) != null; ) {
-                if (work instanceof CloneSlot) {
-                    completeSlot((CloneSlot) work);
+            CloneSlot slot = slotOf(original);
+            deep.add(slot);
+            completeCollected(deep, mark);
+            if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
+                if (deep.uncertain) {
+                    // also what it references and other threads, or this one, copied before; the second phases and
+                    // the tasks of the objects which the walk creates are collected too
+                    completeDeeply(slot);
+                    completeCollected(deep, mark);
                 }
-                else {
-                    ((Callable<?>) work).call();
+                else if (deep.notDeep == notDeepBefore) {
+                    slot.deeplyCompleted();
                 }
+            }
+            if (!slot.isDeeplyCompleted()) {
+                deep.notDeep++;
             }
             return clone;
         }
         finally {
             deep.exit(mark);
+            deep.uncertain |= outerUncertain;
+        }
+    }
+
+    /**
+     * Completes the slots and runs the tasks collected after the mark, see {@link DeepCompletion}.
+     */
+    private void completeCollected(DeepCompletion deep, int mark) throws Exception {
+        for (Object work; (work = deep.next(mark)) != null; ) {
+            if (work instanceof CloneSlot) {
+                completeSlot((CloneSlot) work);
+            }
+            else {
+                ((Callable<?>) work).call();
+            }
         }
     }
 
@@ -161,6 +205,21 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     int[] constructionDepth() {
         return constructionDepth.get();
+    }
+
+    @Override
+    ValuesDriver getDriver() {
+        return driver.get();
+    }
+
+    @Override
+    void setDriver(ValuesDriver driver) {
+        if (driver != null) {
+            this.driver.set(driver);
+        }
+        else {
+            this.driver.remove();
+        }
     }
 
     @HotPath
