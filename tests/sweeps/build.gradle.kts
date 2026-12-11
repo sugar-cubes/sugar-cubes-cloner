@@ -59,6 +59,10 @@ tasks.named<JavaCompile>(stressEnhanced.compileJavaTaskName) {
 
 fun Test.sweeps() {
     maxHeapSize = "2g"
+    // the message of a failure is the report of the program: the build shows it
+    testLogging {
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
     val classes = mapOf("records" to records, "stress" to stress, "stressEnhanced" to stressEnhanced)
     classes.forEach { (name, sourceSet) ->
         inputs.files(sourceSet.output).withPropertyName(name).withNormalizer(ClasspathNormalizer::class)
