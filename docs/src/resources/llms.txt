@@ -64,13 +64,17 @@ Order clone = cloner.clone(order);
 - `CopyAction`: `DEFAULT` (copy unless immutable or shared by default), `ORIGINAL` (same object), `CLEAR` (`null`,
   `0`, `false`).
 - Precedence: builder policies, then builder actions, then annotations (`@TypePolicy`, `@FieldPolicy`,
-  `@TypeCopier`), then defaults. `fieldValue` wins over actions and policies of the field.
+  `@TypeCopier`), then defaults. `fieldValue` wins over actions and policies of the field. A type gets one of an
+  action, a copier and `shallow()`, an object one of an action, `clone(original, clone)` and `singleton()`: a second
+  setting fails in the builder.
 - Object actions and object policies (`objectAction`, `objectPolicy`) are asked for every object and slow cloning
   down: prefer type and field actions; `singleton()` and `clone(original, clone)` cost nothing.
 - A custom `ObjectCopier` must call `context.register(clone)` exactly once and return it; `context.copy(value)` clones
   referenced objects. For types in reference cycles extend `TwoPhaseObjectCopier` (`allocate()`, then `deepCopy()`).
   A class may implement `Copyable<T>` to copy itself.
-- Modes: `mode(CloningMode.SEQUENTIAL)` (default, no recursion, any depth), `RECURSIVE` (for diagnostics: an
+- Modes: `mode(CloningMode.SEQUENTIAL)` (default, no recursion for plain objects; records and immutable collections
+  nested in each other are created by recursion, a chain of about a thousand is refused with `ClonerException`),
+  `RECURSIVE` (for diagnostics: an
   `UncopyableObjectException` names the whole path from the root; deep graphs overflow the stack), `PARALLEL`
   (`executor(pool)`, pays off only for large graphs).
 
@@ -85,7 +89,8 @@ Order clone = cloner.clone(order);
   empty arrays; also loggers (`java.util.logging`, SLF4J, Log4j, Commons Logging, JBoss Logging), `SecureRandom`,
   `ResourceBundle` and the objects of the cloner (cloners, toolsets, copiers, policies).
 - Rebuilt from copied elements: JDK lists, sets, maps, `List.of()` and similar, with the modification counter of the
-  original. Records: by the canonical constructor.
+  original. Records: by the canonical constructor, with the copies of the values of their fields (not of the
+  accessors).
 - Capturing lambdas are recreated with copied captured values; non-capturing ones are shared.
 - Constants of classes are shared: before the first object of a class is copied, the values of the `static final`
   fields of the class and its superclasses (with the elements of arrays and of `List.of()`-like collections; not
@@ -96,7 +101,9 @@ Order clone = cloner.clone(order);
 - Fails with `UncopyableObjectException` until configured: threads, executors, futures (`CompletableFuture`),
   references (so `WeakHashMap`), files, streams, sockets, channels, processes, timers, JDBC connections, statements
   and result sets (a `CachedRowSet` filled by `populate()` keeps its source in the field `resultSet`: clear it),
-  Kotlin coroutine jobs, Scala futures.
+  Kotlin coroutine jobs, Scala futures, a `ReentrantLock` or `ReentrantReadWriteLock` held by a thread, iterators of
+  collections which the clone rebuilds (`LinkedList`, `ArrayDeque`, `HashMap`, `HashSet`, `ConcurrentHashMap` and the
+  like; iterators of `ArrayList` are copied).
 - Not detected: native resources kept as numbers (a pointer of a native library in a `long` field); share them with
   `CopyAction.ORIGINAL`. Canonical instances of user classes, identity, static and thread-local state, monitors.
   Framework objects (Spring and CDI proxies, managed Hibernate entities) reach their containers: share them by type,
