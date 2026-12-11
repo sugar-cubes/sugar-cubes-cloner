@@ -100,6 +100,17 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     }
 
     @Override
+    public void export(Class<?> support, Class<?> user) {
+        Module cloner = support.getModule();
+        String packageName = support.getPackageName();
+        Module module = user.getModule();
+        if (!cloner.isExported(packageName, module)) {
+            // the caller is in the module of the cloner, so it may export the package
+            cloner.addExports(packageName, module);
+        }
+    }
+
+    @Override
     public boolean hidesStackTraces() {
         return false;
     }

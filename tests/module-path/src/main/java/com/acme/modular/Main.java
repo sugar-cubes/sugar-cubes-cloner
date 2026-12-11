@@ -26,6 +26,7 @@ import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.Toolsets;
 
 import com.acme.modular.exported.Point;
+import com.acme.modular.open.Invoice;
 import com.acme.modular.open.Line;
 
 /**
@@ -54,6 +55,9 @@ public final class Main {
         results.put("closed", check("closed", () -> Cloners.clone(closed).isCopyOf(closed)));
         Point point = new Point(1, new ArrayList<>(List.of("a")));
         results.put("exported.record", check("exported.record", () -> Cloners.clone(point).isCopyOf(point)));
+        Invoice invoice = new Invoice("i-1", "tea", "milk");
+        results.put("open.copyConstructor", check("open.copyConstructor", () -> hasCopyConstructor(Invoice.class)
+            && Cloners.clone(invoice).isCopyOf(invoice)));
         System.out.println(Toolsets.defaults());
         results.forEach((name, value) -> System.out.println(name + "=" + value));
         for (String arg : args) {
@@ -77,6 +81,22 @@ public final class Main {
             System.out.println(name + ": " + e.getMessage());
             return "fails";
         }
+    }
+
+    /**
+     * Tells whether the build tools have added a copy constructor to the class and to its superclass: they leave the
+     * number of the fields it copies in a static field.
+     */
+    private static boolean hasCopyConstructor(Class<?> type) {
+        for (Class<?> declaring = type; declaring != Object.class; declaring = declaring.getSuperclass()) {
+            try {
+                declaring.getDeclaredField("$copiedFields");
+            }
+            catch (NoSuchFieldException e) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static boolean isResolved(String module) {

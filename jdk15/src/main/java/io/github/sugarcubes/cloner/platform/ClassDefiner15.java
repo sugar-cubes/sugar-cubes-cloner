@@ -57,11 +57,7 @@ class ClassDefiner15 implements ClassDefiner {
     @Override
     public MethodHandle defineNestmate(Class<?> host, byte[] bytes, Class<?> support, MethodType constructor,
         List<?> classData) {
-        Module cloner = support.getModule();
-        if (!cloner.isExported(support.getPackageName(), host.getModule())) {
-            // the caller is in the module of the cloner, so it may export the package
-            cloner.addExports(support.getPackageName(), host.getModule());
-        }
+        JdkPlatform.current().lowLevelAccess().export(support, host);
         return ClonerExceptionUtils.replaceException(() -> {
             MethodHandles.Lookup lookup = defineHidden(fullAccess(host), bytes, classData);
             return lookup.findConstructor(lookup.lookupClass(), constructor);

@@ -80,6 +80,16 @@ public interface LowLevelAccess {
     MethodHandles.Lookup trustedLookup();
 
     /**
+     * Lets the code of a class use a class of the cloner whose package the module of the cloner does not export:
+     * the copy constructor which the build tools or the agent add to the class, a copier defined in its nest. On JDK
+     * 9+ exports the package to the module of the class, if it is not exported yet.
+     *
+     * @param support class of the cloner
+     * @param user class whose code uses it
+     */
+    void export(Class<?> support, Class<?> user);
+
+    /**
      * Tells whether the JVM checks the mutation of final fields by deep reflection (JEP 500, JDK 26+): it warns about
      * the first one in a module or denies it, depending on {@code --illegal-final-field-mutation}. {@code Unsafe},
      * JNI and the constructors are not checked.

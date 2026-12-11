@@ -283,6 +283,8 @@ Rules:
 - The module exports the packages `io.github.sugarcubes.cloner` and `io.github.sugarcubes.cloner.spi` only.
 - The module requires only `java.base`. Every other module it uses is optional.
 - The cloner and the build tools are modules of one module path.
+- A class of a named module with a copy constructor added by the build tools or the agent is cloned by it: the cloner
+  exports its internal package to the module of the class at run time.
 
 Acceptance criteria:
 

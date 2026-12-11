@@ -33,6 +33,7 @@ import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
+import io.github.sugarcubes.cloner.platform.LowLevelAccess;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
@@ -205,6 +206,11 @@ final class ModelCopiers {
         Optional<? extends Constructor<?>> constructor = CopyConstructors.findCallable(type);
         if (!constructor.isPresent() || !copiesAllFieldsByDefault(type)) {
             return Optional.empty();
+        }
+        // the copy constructors call the class of the cloner, which its module exports to nobody
+        LowLevelAccess lowLevelAccess = JdkPlatform.current().lowLevelAccess();
+        for (Class<?> declaring = type; declaring != Object.class; declaring = declaring.getSuperclass()) {
+            lowLevelAccess.export(CopyConstructors.class, declaring);
         }
         Reflection reflection = toolset.getReflection();
         MethodHandle handle = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup()

@@ -23,6 +23,13 @@ dependencies {
         }
     }
     runtimeOnly(libs.asm)
+    // adds copy constructors to the classes of the masks
+    annotationProcessor(project(":sugar-cubes-cloner-tools"))
+}
+
+tasks.compileJava {
+    options.compilerArgs.add(
+        "-Asugarcubes.cloner.targets=com.acme.modular.open.Invoice,com.acme.modular.exported.Document")
 }
 
 val appModule = "com.acme.modular"
@@ -38,12 +45,12 @@ fun JavaExec.modulePathCheck(vararg expected: String) {
     args(expected.toList())
 }
 
-// without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments,
-// fields are reached by reflection in open packages only
+// without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments
+// and by the copy constructors which the build tools add, fields are reached by reflection in open packages only
 val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails",
-    "exported.record=true")
+    "exported.record=true", "open.copyConstructor=true")
 val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
-    "exported.record=true")
+    "exported.record=true", "open.copyConstructor=true")
 
 val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
     description = "Runs the application on the module path: the optional modules of the cloner are not resolved."

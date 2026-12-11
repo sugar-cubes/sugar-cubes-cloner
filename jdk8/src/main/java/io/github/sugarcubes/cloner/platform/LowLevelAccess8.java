@@ -82,6 +82,11 @@ class LowLevelAccess8 implements LowLevelAccess {
     }
 
     @Override
+    public void export(Class<?> support, Class<?> user) {
+        // no modules
+    }
+
+    @Override
     public boolean hidesStackTraces() {
         // Throwable.backtrace is filtered from reflection
         return true;
