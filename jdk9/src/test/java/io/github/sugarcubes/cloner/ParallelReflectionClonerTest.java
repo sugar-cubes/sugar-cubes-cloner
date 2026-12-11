@@ -190,4 +190,56 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
         }
     }
 
+
+    /**
+     * An object whose copier is still running when another one fails.
+     */
+    static final class Busy {
+    }
+
+    /**
+     * An object whose copier fails.
+     */
+    static final class Broken {
+    }
+
+    @Test
+    void failureWaitsForTheRunningTasks() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(4);
+        CountDownLatch busyStarted = new CountDownLatch(1);
+        AtomicBoolean busyFinished = new AtomicBoolean();
+        AtomicInteger copiedRest = new AtomicInteger();
+        try {
+            Cloner cloner = Cloners.builder().executor(executor)
+                .copier(Busy.class, (original, context) -> {
+                    busyStarted.countDown();
+                    Thread.sleep(500);
+                    busyFinished.set(true);
+                    return context.register(new Busy());
+                })
+                .copier(Broken.class, (original, context) -> {
+                    Assertions.assertTrue(busyStarted.await(10, TimeUnit.SECONDS));
+                    throw new IllegalStateException("broken");
+                })
+                .copier(Rest.class, (original, context) -> {
+                    copiedRest.incrementAndGet();
+                    return new Rest();
+                })
+                .build();
+            // the inner arrays are filled by the tasks of the pool; clone() learns of the failure first
+            Object[] original = {new Object[] {new Broken()}, new Object[] {new Busy()}};
+
+            ClonerException exception = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(original));
+
+            Assertions.assertEquals("broken", exception.getCause().getMessage());
+            // clone() has waited for the copier which was running, nothing is copied after it has thrown
+            Assertions.assertTrue(busyFinished.get());
+            executor.shutdown();
+            Assertions.assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+        }
+        finally {
+            executor.shutdown();
+        }
+    }
+
 }

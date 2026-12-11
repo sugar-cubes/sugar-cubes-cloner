@@ -373,5 +373,3 @@ The cloner does not meet these requirements yet. Each has an issue.
 - [F-modes](#F-modes): records and immutable collections nested in each other are created by recursion in every
   mode, so a chain of about a thousand of them is too deep for the default stack and is refused
   ([#26](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/26)).
-- [F-errors](#F-errors): after a failure in the parallel mode the running tasks are not awaited
-  ([#25](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/25)).

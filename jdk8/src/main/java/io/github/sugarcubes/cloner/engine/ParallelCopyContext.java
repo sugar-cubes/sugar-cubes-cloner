@@ -68,7 +68,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
-        this.tasks = new ParallelTasks(executor);
+        this.tasks = new ParallelTasks(executor, slot -> runSecondPhase(slot, slot.original));
     }
 
     @Override
@@ -122,7 +122,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
             deep.add(slot);
         }
         else {
-            tasks.submit(() -> runSecondPhase(slot, slot.original));
+            tasks.submitSecondPhase(slot);
         }
     }
 
@@ -220,6 +220,13 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     /**
+     * Tells whether nobody completes the object any more: its copying or the copy has failed.
+     */
+    private boolean isAbandoned(CloneSlot slot) {
+        return slot.isFailed() || !tasks.isActive();
+    }
+
+    /**
      * Waits for other threads; a thread which has to wait for something which in turn waits for this thread (through
      * busy threads, holes and waiting threads) has found a reference cycle which cannot be copied.
      */
@@ -230,7 +237,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
         waits.put(current, slot);
         try {
             while (!ready.test(slot)) {
-                if (slot.isFailed()) {
+                if (isAbandoned(slot)) {
                     throw failed(original);
                 }
                 if (slot.isClaimable()) {

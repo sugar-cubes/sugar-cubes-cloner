@@ -335,5 +335,3 @@ Known weaknesses of the structure, with the direction of a remedy:
 - The knowledge about JDK types is spread over the chains of `TypeKinds` and `TypeModels`. One registry of decisions
   as data would be reviewed and printed into the page [JDK types](jdk-types.md).
 - `CopyContext` serves the authors of simple copiers and the copiers of the engine with one interface.
-- The parallel mode has no owner of the state of a copy (running, failed, cancelled), see
-  [#25](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/25).

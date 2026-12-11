@@ -65,7 +65,10 @@ with many objects; for small ones the sequential mode is faster.
 `clone()` waits for the tasks: if its thread is interrupted, it throws `ClonerException` with the
 `InterruptedException` as the cause and keeps the interrupt flag, the clone is not returned.
 If a copier fails in a thread of the executor, `clone()` throws the same exception as in the sequential mode.
-After a failure or an interrupt the tasks which have not started are not run.
+After a failure or an interrupt the copy stops: the tasks which have not started are not run, and the running ones
+stop waiting for objects of other threads. After a failure `clone()` throws when the running tasks have ended, so
+nothing copies in the background afterwards; after an interrupt it throws at once, and a running copier finishes the
+object it copies.
 
 Do not call `clone()` of a parallel cloner from the threads of its own bounded executor, e.g. a fixed pool: when
 every thread of the pool is such a caller (the only thread of a pool of one), the tasks wait for a thread and the
