@@ -67,6 +67,11 @@ with many objects; for small ones the sequential mode is faster.
 If a copier fails in a thread of the executor, `clone()` throws the same exception as in the sequential mode.
 After a failure or an interrupt the tasks which have not started are not run.
 
+Do not call `clone()` of a parallel cloner from the threads of its own bounded executor, e.g. a fixed pool: when
+every thread of the pool is such a caller (the only thread of a pool of one), the tasks wait for a thread and the
+threads wait for the tasks, so `clone()` never returns. A `ForkJoinPool`, also the common pool, runs the tasks of a
+thread which waits for them.
+
 ## Shared references and cycles
 
 Every object of the graph is copied once: if two objects reference the same object, their clones reference the same

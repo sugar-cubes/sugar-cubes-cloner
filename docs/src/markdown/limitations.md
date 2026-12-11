@@ -19,7 +19,7 @@ gets: `CopyAction.ORIGINAL` shares the object, `CopyAction.CLEAR` leaves `null`,
 | Kind                  | Types                                                                                                             |
 |-----------------------|-------------------------------------------------------------------------------------------------------------------|
 | threads               | `Thread` (also virtual threads), `ThreadGroup`; a lock of `java.util.concurrent` held by a thread                  |
-| running computations  | `ExecutorService` (also `ForkJoinPool`), `Future` and `CompletionStage` (`CompletableFuture`, `FutureTask`, `SwingWorker`), `Timer`; Kotlin coroutine jobs, Scala futures |
+| running computations  | `ExecutorService` (also `ForkJoinPool`), `Future` and `CompletionStage` (`CompletableFuture`, `FutureTask`, `SwingWorker`, a `ForkJoinTask` of your own such as a `RecursiveTask`, also one never forked), `Timer`; Kotlin coroutine jobs, Scala futures |
 | references            | `WeakReference`, `SoftReference`, `PhantomReference`, `ReferenceQueue`, `Cleaner`                                  |
 | files and streams     | `FileDescriptor`, `FileInputStream`, `FileOutputStream`, `RandomAccessFile`, channels, selectors, file locks        |
 | network               | `Socket`, `ServerSocket`, `DatagramSocket`, socket channels                                                        |
@@ -39,7 +39,8 @@ Many other objects fail because they hold one of these:
   and gzip streams;
 - `System.out`, `System.err` and `System.in`, which write to and read from file streams, and logging handlers writing to
   them;
-- AWT and Swing components, which reach the thread group of their `AppContext`; `Graphics2D`;
+- AWT and Swing components, which reach the thread group of their `AppContext`; `Graphics2D`; Swing documents
+  (`PlainDocument`, `DefaultStyledDocument`), which keep their positions by references;
 - `HttpClient`, URL connections, JFR recordings;
 - connection pools and everything which reaches them: data sources, entity managers and sessions of JPA, transaction
   managers.
@@ -59,7 +60,9 @@ The cloner decides by types. Objects which look like plain data are copied field
 - **Native resources kept as numbers.** An object of a native library which keeps a pointer or a handle in a `long`
   field is copied with the number: the copy and the original share the resource, and closing both may free it twice
   and crash the JVM. Share such a type with `CopyAction.ORIGINAL` or give it a [copier](configuration.md#custom-copiers).
-- **Canonical instances of your classes.** A singleton kept by `readResolve()` gets a second instance in the clone.
+- **Canonical instances of your classes.** An instance kept in a `static final` field of its own class is shared; a
+  canonical instance kept in another way, e.g. in a registry asked by `readResolve()`, gets a second instance in the
+  clone.
   [Constants of classes](configuration.md#constants-of-classes) are shared from the first object of their class on;
   a constant met before it, or of a class whose objects are not copied, is copied unless the class is named by
   `constants()`. Share others with `singleton()` or `typeAction(..., CopyAction.ORIGINAL)`.

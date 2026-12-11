@@ -43,7 +43,7 @@ Cloner cloner = Cloners.builder()
 | `Toolsets.defaults()`      | chosen for the running JVM, see above                                                |
 | `Toolsets.conservative()`  | reflection, `Unsafe` only for fields reflection cannot access, `ReflectionFactory` (`Unsafe` for classes it refuses on JDK 28+), no module opening; the same on every JVM |
 | `Toolsets.reflection()`    | reflection for fields: fields of closed packages cannot be copied; on JDK 26+ final fields need `--enable-final-field-mutation` if the JVM denies their mutation |
-| `Toolsets.unsafe()`        | `Unsafe` for allocation and fields; a capturing lambda of a closed package (`Comparator.comparing(...)` of the JDK) needs its package open, `Unsafe` does not read the fields of hidden classes |
+| `Toolsets.unsafe()`        | `Unsafe` for allocation and fields; a capturing lambda or a record of a closed package of the JDK (`Comparator.comparing(...)`; `Collectors.toList()`, a record since JDK 21) needs its package open, as with `conservative()`: `Unsafe` does not read the fields of hidden classes, a record is created by its constructor |
 | `Toolsets.narcissus()`     | the [Narcissus](https://github.com/toolfactory/narcissus) library for fields         |
 
 ## A custom toolset

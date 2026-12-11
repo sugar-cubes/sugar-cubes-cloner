@@ -27,7 +27,7 @@ by `new` and writes final fields directly, without `Unsafe` and without reflecti
   are.
 - **Bytecode engine.** The class files are changed by the ClassFile API of the JVM on JDK 24+, by ASM on older JDKs:
   `org.ow2.asm:asm` must be on the classpath of the cloner or of the class loader of the class. Without an engine the
-  classes stay as they are, and the agent warns once.
+  classes stay as they are, and the agent warns once for a class loader.
 - **Started with the JVM only.** Only the classes loaded after the agent started get copy constructors: the JVM does
   not let an agent add constructors to loaded classes, so the agent loaded into a running JVM by the Attach API adds
   none.

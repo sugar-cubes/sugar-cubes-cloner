@@ -46,7 +46,8 @@ configuration share their copiers: the default cloner and `Cloners.clone(object)
 
 Everything that goes wrong while cloning is a `ClonerException`, an unchecked exception; checked exceptions of
 custom copiers are wrapped into it. A graph nested deeper than the stack of the thread allows is reported so too,
-with the `StackOverflowError` as the cause (see [Modes](modes.md#depth-of-the-graph)).
+with the `StackOverflowError` as the cause (see [Modes](modes.md#depth-of-the-graph)). Other errors of the JVM, e.g.
+an `OutOfMemoryError`, pass as they are.
 
 `UncopyableObjectException`, a subclass of it, means that the graph contains an object which cannot be copied
 meaningfully: a thread, a reference, an open file, a socket, a process, an executor. Decide what the clone gets:

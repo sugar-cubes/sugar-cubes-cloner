@@ -10,7 +10,8 @@ The cloner knows how to treat the types of the JDK; your [configuration](configu
 ## Shared: immutable values
 
 The clone references the same instances: strings, boxed primitives, `BigInteger`, `BigDecimal`, `java.time` values
-(also `WeekFields` and every `TemporalField` and `TemporalUnit`),
+(also `WeekFields` and every `TemporalField` and `TemporalUnit`; the dates of the other calendars, e.g.
+`JapaneseDate` of `java.time.chrono`, are copied),
 `UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, AWT fonts (`Font`), the
 empty collections of `Collections`, enums and `Class` objects. A font used for text refers to the font of the platform,
 which keeps its glyphs by soft references: a copy would fail. The color spaces, color profiles and color models of
@@ -146,8 +147,10 @@ a `Throwable` which is not built yet.
 
 ## Classes with serialization hooks
 
-The cloner copies fields; it does not call `writeObject()`, `readObject()` or `readResolve()`. A class which keeps a
-single or canonical instance by `readResolve()` gets a second instance in the clone unless it is shared:
+The cloner copies fields; it does not call `writeObject()`, `readObject()` or `readResolve()`. A single or canonical
+instance kept in a `static final` field of its own class is shared by default, as a [constant of the
+class](configuration.md#constants-of-classes). A class which keeps such instances in another way, e.g. in a registry
+asked by `readResolve()`, gets a second instance in the clone unless it is shared:
 
 ```java
 Cloner cloner = Cloners.builder()

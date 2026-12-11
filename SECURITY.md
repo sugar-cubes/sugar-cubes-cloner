@@ -26,6 +26,7 @@ advisory is published with it.
 - **A clone has everything the original had**, also passwords, keys and tokens kept in fields. A clone is not a way
   to strip data: map the object to a DTO instead.
 - **Cloning runs little code of the copied classes**, unlike deserialization: no constructors and no `readObject()`.
-  It does run `hashCode()` and `equals()` of the keys of hash containers it rebuilds, the canonical constructors of
-  records and of capturing lambdas, the copy constructors added by the build tools, `clone()` of some JDK classes and
-  the copiers you configure.
+  It does run `hashCode()` and `equals()` of the keys of hash containers it rebuilds, `clear()`, `put()` and `add()`
+  of a subclass of a hash table which it rebuilds, the canonical constructors of records and of capturing lambdas,
+  the accessors of records whose fields it cannot read, the copy constructors added by the build tools, `clone()` of
+  some JDK classes and the copiers you configure.

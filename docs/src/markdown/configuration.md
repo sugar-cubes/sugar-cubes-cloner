@@ -65,15 +65,16 @@ clone, so mutable values are not shared between clones:
 Cloner cloner = Cloners.builder()
     // a new entity: no id, the first version, created now
     .fieldValue(Predicates.annotatedWith(Id.class), () -> null)
-    .fieldValue(Order.class, "version", () -> 0)
+    .fieldValue(Order.class, "version", () -> 0)    // 0L for a long field
     .fieldValue(Order.class, "createdAt", Instant::now)
     // every clone gets its own empty list
     .fieldValue(Order.class, "lines", ArrayList::new)
     .build();
 ```
 
-A value has priority over the actions and policies of the field. A primitive field takes a boxed value; a value which
-does not fit the field fails cloning with a `ClonerException`. Values apply to the components of records too.
+A value has priority over the actions and policies of the field. A value has exactly the type of the field: a
+primitive field takes the boxed value of its own type, `0L` and not `0` for a `long`. A value which does not fit the
+field fails cloning with a `ClonerException`. Values apply to the components of records too.
 
 ## Objects
 

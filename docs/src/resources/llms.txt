@@ -2,8 +2,8 @@
 
 > Deep cloning of any Java objects, Java 8 to 28: object graphs with shared references and cycles, JDK collections,
 > records, classes without any code in them. Maven coordinates `io.github.sugar-cubes:sugar-cubes-cloner:${cloner.version}`, one
-> multi-release jar, the module `io.github.sugarcubes.cloner`, no required dependencies. The whole public API is in
-> the package `io.github.sugarcubes.cloner`.
+> multi-release jar, the module `io.github.sugarcubes.cloner`, no required dependencies. The public API is the
+> package `io.github.sugarcubes.cloner`; the package `io.github.sugarcubes.cloner.spi` is for extensions of the toolsets.
 
 Notes for coding agents:
 
@@ -17,7 +17,8 @@ Notes for coding agents:
 - Build a configured `Cloner` once and keep it (a static field or a bean): it is thread safe and caches its copiers.
 - Keep the default toolset. Do not switch to `Toolsets.unsafe()` or `Toolsets.reflection()` to fix an error, read the
   message instead: it tells the remedy.
-- `ClonerException` (unchecked) is the only exception of cloning. `UncopyableObjectException` means a live object in
+- `ClonerException` (unchecked) is the exception of cloning, also for a graph too deep for the stack; other errors
+  of the JVM (`OutOfMemoryError`) pass as they are. `UncopyableObjectException` means a live object in
   the graph (thread, executor, future, socket, open file, reference, Kotlin job): decide what the clone gets by
   `CopyAction.ORIGINAL` (share) or `CopyAction.CLEAR` (null) for its type or the field holding it. Do not write a
   custom copier for that.
@@ -25,7 +26,7 @@ Notes for coding agents:
 ## When to use
 
 - Use it for deep copies of mutable object graphs: snapshots and undo, editing a copy, defensive copies from caches
-  and services, isolation between threads, a new entity from a template (with `fieldValue` for id and version), test
+  and services, isolation between threads, a new entity from a template (with `fieldValue` for id and version, the value of exactly the type of the field), test
   data, branching state in simulations.
 - Prefer it to `clone()` (code in every class, final fields stay shared), Java serialization (`Serializable`
   everywhere, slow), a JSON round trip (loses types and cycles), hand-written copy constructors (forgotten fields) and
