@@ -18,14 +18,18 @@ package io.github.sugarcubes.cloner;
 import java.net.Proxy;
 import java.time.chrono.JapaneseDate;
 import java.time.chrono.JapaneseEra;
+import java.time.temporal.TemporalField;
+import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -193,6 +197,54 @@ class JdkSentinelsTest {
 
         Assertions.assertEquals(1, clone.getSuppressed().length);
         Assertions.assertTrue(Objects.equals(original.getMessage(), clone.getMessage()));
+    }
+
+    /**
+     * Reaches the map of a tree set, through the iterator, before the set.
+     */
+    static final class Cursor {
+
+        final Iterator<String> position;
+
+        final TreeSet<String> names;
+
+        Cursor(TreeSet<String> names) {
+            this.names = names;
+            this.position = names.iterator();
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void treeSetReachedAfterItsMapRemoves(CloningMode mode) {
+        Cursor original = new Cursor(new TreeSet<>(Arrays.asList("a", "b")));
+
+        // the traversal is a setting of the sequential mode
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+            Cursor clone = (traversal != null ? builder.traversalAlgorithm(traversal) : builder).build().clone(original);
+
+            Assertions.assertEquals("a", clone.position.next());
+            Assertions.assertTrue(clone.names.remove("b"), String.valueOf(traversal));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void fieldsOfWeekFieldsAreShared(CloningMode mode) {
+        WeekFields week = WeekFields.of(Locale.US);
+        Map<TemporalField, String> original = new HashMap<>();
+        original.put(week.dayOfWeek(), "day");
+        original.put(week.weekOfYear(), "week");
+
+        Map<TemporalField, String> clone = clone(mode, original);
+
+        Assertions.assertEquals("day", clone.get(week.dayOfWeek()));
+        Assertions.assertEquals("week", clone.get(WeekFields.of(Locale.US).weekOfYear()));
+        Assertions.assertSame(week, clone(mode, new Object[] {week})[0]);
     }
 
 }

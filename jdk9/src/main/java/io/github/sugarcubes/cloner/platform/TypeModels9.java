@@ -65,12 +65,13 @@ class TypeModels9 extends TypeModels8 {
     }
 
     /**
-     * Creates an immutable list of the elements.
+     * Creates an immutable list of the elements, of the kind of the original.
      *
+     * @param original original list, {@code null} if the list is not a clone
      * @param values elements
      * @return immutable list
      */
-    List<Object> immutableList(Object[] values) {
+    List<Object> immutableList(List<Object> original, Object[] values) {
         return List.of(values);
     }
 

@@ -58,6 +58,7 @@ class TypeKinds8 implements TypeKinds {
         java.time.LocalTime.class, java.time.MonthDay.class, java.time.OffsetDateTime.class,
         java.time.OffsetTime.class, java.time.Period.class, java.time.Year.class, java.time.YearMonth.class,
         java.time.ZonedDateTime.class, java.time.format.DateTimeFormatter.class,
+        java.time.temporal.WeekFields.class,
         java.util.Currency.class, java.util.Locale.class, java.util.UUID.class, java.util.regex.Pattern.class,
         Collections.emptyEnumeration().getClass(), Collections.emptyIterator().getClass(),
         Collections.emptyList().getClass(), Collections.emptyListIterator().getClass(),
@@ -79,6 +80,9 @@ class TypeKinds8 implements TypeKinds {
         java.nio.file.Path.class,
         java.time.ZoneId.class,
         java.time.chrono.Chronology.class,
+        // the fields and units of WeekFields, IsoFields, JulianFields: canonical, without equals()
+        java.time.temporal.TemporalField.class,
+        java.time.temporal.TemporalUnit.class,
         // canonical constants compared by identity: attribute keys of text (TextAttribute, DateFormat.Field, ...),
         // Unicode blocks
         java.text.AttributedCharacterIterator.Attribute.class,

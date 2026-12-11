@@ -17,11 +17,11 @@ package io.github.sugarcubes.cloner.platform;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * {@link TypeModels} of JDK 16+: records are created from the values of their components, immutable lists may contain
@@ -37,10 +37,36 @@ class TypeModels16 extends TypeModels9 {
         return type.isRecord() ? Optional.of(new RecordValuesModel(type, reflection)) : super.valuesModel(type, reflection);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A list of {@link List#of} does not accept nulls and fails when it is asked about one, a list of
+     * {@link java.util.stream.Stream#toList()}, of the same class, accepts them and answers: the clone is a list of
+     * the kind of the original.</p>
+     */
+    @HotPath("every copied immutable list")
     @Override
-    List<Object> immutableList(Object[] values) {
-        // List.of() does not accept nulls, Stream.toList() does
-        return Arrays.stream(values).anyMatch(Objects::isNull) ? Arrays.stream(values).toList() : super.immutableList(values);
+    List<Object> immutableList(List<Object> original, Object[] values) {
+        return acceptsNulls(original, values) ? listAcceptingNulls(values) : super.immutableList(original, values);
+    }
+
+    /**
+     * The only way to such a list; not the common case.
+     */
+    private static List<Object> listAcceptingNulls(Object[] values) {
+        return Arrays.stream(values).toList();
+    }
+
+    @HotPath
+    private static boolean acceptsNulls(List<Object> original, Object[] values) {
+        for (Object value : values) {
+            if (value == null) {
+                return true;
+            }
+        }
+        // List.copyOf() returns a list which refuses nulls as it is and makes such a list of any other one; the
+        // original has no nulls here: a null is copied to a null
+        return original != null && List.copyOf(original) != original;
     }
 
 }

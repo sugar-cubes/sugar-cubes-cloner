@@ -89,4 +89,17 @@ public interface ValuesModel<T> {
      */
     T create(Object[] values);
 
+    /**
+     * Creates the clone of an object from the copied values of its components. By default the same as
+     * {@link #create(Object[])}; a model whose instances differ in more than the values takes the rest from the
+     * original, e.g. whether a list answers a question about {@code null}.
+     *
+     * @param original original object
+     * @param values values of the components of the clone
+     * @return new instance
+     */
+    default T createLike(T original, Object[] values) {
+        return create(values);
+    }
+
 }

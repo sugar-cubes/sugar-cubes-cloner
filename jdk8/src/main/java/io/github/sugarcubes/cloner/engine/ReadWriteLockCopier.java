@@ -20,33 +20,47 @@ import java.util.concurrent.locks.ReentrantReadWriteLock;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
+import io.github.sugarcubes.cloner.spi.FieldAdapter;
 
 /**
- * Copier of a {@code ReentrantReadWriteLock} by its fields: a free lock gets a free clone with the same fairness and
- * its own read hold counts. A lock held by a thread cannot be copied, as a {@code ReentrantLock} whose owner is a
- * thread: the holds of the clone would belong to nobody, and a read hold of the original has no thread in its fields.
+ * Copier of the synchronizer of a {@code ReentrantReadWriteLock} by its fields: a free lock gets a free clone with
+ * the same fairness and its own read hold counts. A lock held by a thread cannot be copied, as a
+ * {@code ReentrantLock} whose owner is a thread: the holds of the clone would belong to nobody, and a read hold of the
+ * original has no thread in its fields. The lock and its two views, which an object may keep without the lock, all
+ * refer to the synchronizer, so the check is here.
  *
- * @param <T> type of the lock
+ * @param <T> type of the synchronizer
  * @author Maxim Butov
  */
 final class ReadWriteLockCopier<T> extends TwoPhaseObjectCopier<T> {
 
+    /**
+     * Name of the class of the synchronizers.
+     */
+    static final String SYNCHRONIZER = "java.util.concurrent.locks.ReentrantReadWriteLock$Sync";
+
     private final TwoPhaseObjectCopier<T> copier;
+
+    /**
+     * The field of the synchronizer with the numbers of the read and write holds.
+     */
+    private final FieldAdapter state;
 
     /**
      * Creates the copier.
      *
-     * @param copier copier of the lock by its fields
+     * @param copier copier of the synchronizer by its fields
+     * @param state adapter of the field {@code AbstractQueuedSynchronizer.state}
      */
-    ReadWriteLockCopier(TwoPhaseObjectCopier<T> copier) {
+    ReadWriteLockCopier(TwoPhaseObjectCopier<T> copier, FieldAdapter state) {
         this.copier = copier;
+        this.state = state;
     }
 
     @Override
     public T allocate(T original) throws Exception {
-        ReentrantReadWriteLock lock = (ReentrantReadWriteLock) original;
-        if (lock.isWriteLocked() || lock.getReadLockCount() != 0) {
-            throw new UncopyableObjectException(original.getClass(), "the lock is held by a thread", null);
+        if (state.getInt(original) != 0) {
+            throw new UncopyableObjectException(ReentrantReadWriteLock.class, "the lock is held by a thread", null);
         }
         return copier.allocate(original);
     }

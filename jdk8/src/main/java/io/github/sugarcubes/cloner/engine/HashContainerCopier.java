@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.function.Supplier;
 
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
@@ -147,14 +148,31 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
         return HashKeys.knownAtOnce(model.elements(original), model.isMap());
     }
 
+    /**
+     * Clears the clone and fills it again by the methods of its class, which may refuse.
+     */
+    private void rebuild(T original, T clone, Object[] elements) throws Exception {
+        try {
+            model.clear(clone);
+            rebuilding.fill(original, clone, elements);
+        }
+        catch (ClonerException e) {
+            throw e;
+        }
+        catch (RuntimeException e) {
+            throw new ClonerException(String.format("Cannot copy %s: the hash codes of its keys are other in the "
+                + "clone, so the clone is cleared and filled again by the methods of the class, which failed. Set a "
+                + "copier for the class.", clone.getClass().getName()), e);
+        }
+    }
+
     @HotPath
     private void rebuildIfKeysNotFound(T original, T clone) throws Exception {
         Object[] elements = model.elements(clone);
         int step = model.isMap() ? 2 : 1;
         for (int k = 0; k < elements.length; k += step) {
             if (!model.containsKey(clone, elements[k])) {
-                model.clear(clone);
-                rebuilding.fill(original, clone, elements);
+                rebuild(original, clone, elements);
                 return;
             }
         }

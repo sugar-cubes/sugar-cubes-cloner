@@ -20,12 +20,15 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -69,6 +72,7 @@ final class ClassConstants {
     private static final String IMMUTABLE_COLLECTIONS = "java.util.ImmutableCollections$";
 
     private static final String UNMODIFIABLE_VIEWS = "java.util.Collections$Unmodifiable";
+
 
     private final FieldAdapterFactory adapters;
 
@@ -163,12 +167,30 @@ final class ClassConstants {
             // the classes a class of the JDK is nested in; the outer classes of other classes are left alone
             for (Class<?> outer = current; outer != null && classes.add(outer);
                 outer = jdk ? outer.getEnclosingClass() : null) {
-                for (Object value : declared.get(outer)) {
-                    result.add(value);
+                result.addAll(declared.get(outer));
+                // also for a nested class: an entry of the map may be reached before the map
+                Class<?> kept = keepsConstantsOf(outer);
+                if (kept != null && classes.add(kept)) {
+                    result.addAll(declared.get(kept));
                 }
             }
         }
         return result.toArray();
+    }
+
+    /**
+     * Returns the class of the JDK whose constant the objects of the given class keep: a set keeps its marker of a
+     * present element as the values of its map, which may be reached before the set, e.g. through an iterator of the
+     * set.
+     *
+     * @param type class
+     * @return class whose constants are met in the objects of the class, or {@code null}
+     */
+    private static Class<?> keepsConstantsOf(Class<?> type) {
+        if (type == HashMap.class) {
+            return HashSet.class;
+        }
+        return type == TreeMap.class ? TreeSet.class : null;
     }
 
     private Object[] declaredBy(Class<?> type) {
@@ -252,6 +274,12 @@ final class ClassConstants {
         void add(Object value) {
             if (seen.add(value)) {
                 ordered.add(value);
+            }
+        }
+
+        void addAll(Object[] values) {
+            for (Object value : values) {
+                add(value);
             }
         }
 

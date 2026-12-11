@@ -9,7 +9,8 @@ The cloner knows how to treat the types of the JDK; your [configuration](configu
 
 ## Shared: immutable values
 
-The clone references the same instances: strings, boxed primitives, `BigInteger`, `BigDecimal`, `java.time` values,
+The clone references the same instances: strings, boxed primitives, `BigInteger`, `BigDecimal`, `java.time` values
+(also `WeekFields` and every `TemporalField` and `TemporalUnit`),
 `UUID`, `URI`, `URL`, `File`, `Path`, `Locale`, `Currency`, `Charset`, `ZoneId`, `Pattern`, AWT fonts (`Font`), the
 empty collections of `Collections`, enums and `Class` objects. A font used for text refers to the font of the platform,
 which keeps its glyphs by soft references: a copy would fail. The color spaces, color profiles and color models of
@@ -89,7 +90,10 @@ Cloner cloner = Cloners.builder()
 
 Locks of `java.util.concurrent` (`ReentrantLock`, `ReentrantReadWriteLock`) are copied when no thread holds them: the
 clone is a free lock with the same fairness and its own read hold counts. A lock held by a thread, or with threads
-waiting for it, is not copied.
+waiting for it, is not copied, also when the graph has only the `readLock()` or the `writeLock()` of a
+`ReentrantReadWriteLock`. The rule is about these two classes: the other synchronizers, e.g. a `StampedLock` or a
+`Semaphore`, are copied in the state they are in, a `StampedLock` held for writing gives a clone which nobody will
+unlock.
 
 A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
 `.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.
@@ -105,7 +109,8 @@ The full list, the objects which fail because they hold one of these, and what t
 
 `ArrayList`, `LinkedList`, `ArrayDeque`, `Vector`, `Stack`, `HashSet`, `LinkedHashSet`, `HashMap`, `LinkedHashMap`,
 `Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`, `EnumMap` and the immutable collections of `List.of()`,
-`Set.of()`, `Map.of()` are rebuilt from the copied elements. Hash-based collections are rebuilt after their elements
+`List.of()`, `Set.of()`, `Map.of()` are rebuilt from the copied elements; the clone of a list of `Stream.toList()`,
+which accepts nulls and answers `contains(null)`, is such a list too. Hash-based collections are rebuilt after their elements
 are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
 of the original, so its views copied with it keep working, and so do the copied iterators of an `ArrayList` or a
 `Vector`, which keep an index. An iterator or a spliterator of a linked list, a deque or a hash table keeps a position
@@ -113,7 +118,8 @@ in the structure of the original (a node, an index of the array, a bucket), whic
 is not copied, cloning fails with `UncopyableObjectException` as for the live objects. Clear the field which holds it
 (`CopyAction.CLEAR`) or give it a copier. A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
 copied by its fields, keeping its own state, and rebuilt by its own `put()` after the whole graph is copied if a key
-is not found in it, e.g. a key hashed by identity. Other collections, e.g. `TreeMap`, are copied by their fields. The clone of an `ArrayBlockingQueue` does not
+is not found in it, e.g. a key hashed by identity; if its `clear()` or `put()` refuses, cloning fails with a
+`ClonerException` which names the class: set a copier for it. Other collections, e.g. `TreeMap`, are copied by their fields. The clone of an `ArrayBlockingQueue` does not
 get the list of the iterators of the original, as a queue which has never had iterators; an iterator of such a queue
 in the graph is not copied either.
 

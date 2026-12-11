@@ -15,20 +15,42 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.lang.reflect.Method;
+
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 
 /**
  * Gives the clone of a throwable the stack trace of the original, see
  * {@link io.github.sugarcubes.cloner.platform.LowLevelAccess#hidesStackTraces()}: the original builds it from the
- * hidden field when asked, a copy by fields does not get it.
+ * hidden field when asked, a copy by fields does not get it. The original is made to build its stack trace and to
+ * keep it in the field which is copied, by the private method of {@code Throwable}: the public methods may be
+ * overridden, and {@code setStackTrace()} does nothing for an error which the JVM has created without a constructor
+ * (a {@code StackOverflowError}).
  *
  * @param <T> type of the throwable
  * @author Maxim Butov
  */
 final class StackTraceCopier<T> extends TwoPhaseObjectCopier<T> {
 
+    /**
+     * The method of {@code Throwable} which builds the stack trace and keeps it, {@code null} if the JVM has none.
+     */
+    private static final Method BUILD = buildMethod();
+
     private final TwoPhaseObjectCopier<T> copier;
+
+    private static Method buildMethod() {
+        try {
+            Method method = Throwable.class.getDeclaredMethod("getOurStackTrace");
+            method.setAccessible(true);
+            return method;
+        }
+        catch (NoSuchMethodException | SecurityException e) {
+            // another implementation of the class library
+            return null;
+        }
+    }
 
     /**
      * Creates the copier.
@@ -46,9 +68,15 @@ final class StackTraceCopier<T> extends TwoPhaseObjectCopier<T> {
 
     @Override
     public void deepCopy(T original, T clone, CopyContext context) throws Exception {
-        copier.deepCopy(original, clone, context);
-        // the original builds its stack trace from the hidden field, the elements are immutable
-        ((Throwable) clone).setStackTrace(((Throwable) original).getStackTrace());
+        if (BUILD != null) {
+            BUILD.invoke(original);
+            copier.deepCopy(original, clone, context);
+        }
+        else {
+            copier.deepCopy(original, clone, context);
+            // the original builds its stack trace from the hidden field, the elements are immutable
+            ((Throwable) clone).setStackTrace(((Throwable) original).getStackTrace());
+        }
     }
 
 }

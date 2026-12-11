@@ -167,7 +167,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
             anyIncomplete |= incomplete[k];
         }
         if (!anyIncomplete) {
-            return context.register(model.create(copies));
+            return context.register(model.createLike(original, copies));
         }
         return context.register(createWithIncomplete(original, copies, incomplete));
     }
@@ -181,7 +181,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
     private T createWithIncomplete(T original, Object[] copies, boolean[] incomplete) {
         T clone;
         try {
-            clone = model.create(copies);
+            clone = model.createLike(original, copies);
         }
         catch (ClonerException e) {
             throw cycleError(original, "its constructor fails", e.getCause());

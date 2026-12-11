@@ -20,6 +20,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 import io.github.sugarcubes.cloner.spi.ValuesModel;
@@ -40,13 +41,16 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
 
     private final Function<T, Object[]> reader;
 
-    private final Function<Object[], T> factory;
+    /**
+     * Creates a collection of the kind of the original from the values, or of the common kind without an original.
+     */
+    private final BiFunction<T, Object[], T> factory;
 
     private final boolean hashes;
 
     private final boolean map;
 
-    private ImmutableCollectionModel(Class<T> type, Function<T, Object[]> reader, Function<Object[], T> factory,
+    private ImmutableCollectionModel(Class<T> type, Function<T, Object[]> reader, BiFunction<T, Object[], T> factory,
         boolean hashes, boolean map) {
         this.type = type;
         this.reader = reader;
@@ -56,19 +60,20 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
     }
 
     @SuppressWarnings("unchecked")
-    static ValuesModel<?> list(Class<?> type, Function<Object[], List<Object>> factory) {
+    static ValuesModel<?> list(Class<?> type, BiFunction<List<Object>, Object[], List<Object>> factory) {
         return new ImmutableCollectionModel<>((Class<List<Object>>) type, Collection::toArray, factory, false, false);
     }
 
     @SuppressWarnings("unchecked")
     static ValuesModel<?> set(Class<?> type) {
-        return new ImmutableCollectionModel<>((Class<Set<Object>>) type, Collection::toArray, Set::of, true, false);
+        return new ImmutableCollectionModel<>((Class<Set<Object>>) type, Collection::toArray,
+            (original, values) -> Set.of(values), true, false);
     }
 
     @SuppressWarnings("unchecked")
     static ValuesModel<?> map(Class<?> type) {
         return new ImmutableCollectionModel<>((Class<Map<Object, Object>>) type, ImmutableCollectionModel::entries,
-            ImmutableCollectionModel::ofEntries, true, true);
+            (original, values) -> ofEntries(values), true, true);
     }
 
     @HotPath
@@ -130,7 +135,13 @@ final class ImmutableCollectionModel<T> implements ValuesModel<T> {
 
     @Override
     public T create(Object[] values) {
-        return factory.apply(Arrays.copyOf(values, values.length));
+        return createLike(null, values);
+    }
+
+    @HotPath
+    @Override
+    public T createLike(T original, Object[] values) {
+        return factory.apply(original, Arrays.copyOf(values, values.length));
     }
 
 }

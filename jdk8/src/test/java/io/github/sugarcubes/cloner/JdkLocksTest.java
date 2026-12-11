@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner;
 
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.locks.Lock;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
@@ -164,6 +165,71 @@ class JdkLocksTest {
         Assertions.assertTrue(clone.isFair());
         Assertions.assertFalse(original.isWriteLocked());
         clone.writeLock().unlock();
+    }
+
+    /**
+     * Keeps the two views of a lock, not the lock.
+     */
+    static final class Guard {
+
+        final Lock read;
+
+        final Lock write;
+
+        Guard(ReentrantReadWriteLock lock) {
+            this.read = lock.readLock();
+            this.write = lock.writeLock();
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void viewsOfFreeReadWriteLock(CloningMode mode) {
+        Guard original = new Guard(new ReentrantReadWriteLock());
+
+        Guard clone = clone(mode, original);
+        clone.read.lock();
+
+        Assertions.assertFalse(clone.write.tryLock());
+        Assertions.assertTrue(original.write.tryLock());
+        original.write.unlock();
+        clone.read.unlock();
+        Assertions.assertTrue(clone.write.tryLock());
+    }
+
+    @Test
+    void viewsOfReadWriteLockHeldByAnotherReaderAreNotCopied() throws Exception {
+        Guard original = new Guard(new ReentrantReadWriteLock());
+        // this thread reads first and leaves, another thread still reads: the lock has no reader thread in its fields
+        original.read.lock();
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch done = new CountDownLatch(1);
+        Thread reader = new Thread(() -> {
+            original.read.lock();
+            locked.countDown();
+            try {
+                done.await();
+            }
+            catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            finally {
+                original.read.unlock();
+            }
+        });
+        reader.start();
+        locked.await();
+        original.read.unlock();
+        try {
+            UncopyableObjectException e =
+                Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(original));
+            Assertions.assertTrue(e.getMessage().contains("the lock is held by a thread"), e.getMessage());
+        }
+        finally {
+            done.countDown();
+            reader.join();
+        }
     }
 
 }

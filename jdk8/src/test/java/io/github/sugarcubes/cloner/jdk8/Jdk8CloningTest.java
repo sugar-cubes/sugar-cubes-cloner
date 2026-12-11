@@ -135,4 +135,54 @@ class Jdk8CloningTest {
         Assertions.assertTrue(clone.getStackTrace().length > 0);
     }
 
+    private static int depth(int level) {
+        return depth(level + 1) + 1;
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void errorCreatedByTheJvmKeepsItsStackTrace(CloningMode mode) {
+        // the JVM creates the error without its constructor: on JDK 8 its stack trace is only in the hidden field
+        StackOverflowError original = Assertions.assertThrows(StackOverflowError.class, () -> depth(0));
+
+        StackOverflowError clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertTrue(clone.getStackTrace().length > 0);
+        Assertions.assertArrayEquals(original.getStackTrace(), clone.getStackTrace());
+    }
+
+    /**
+     * An exception which does not let its stack trace be replaced and shows none.
+     */
+    static final class GuardedException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public void setStackTrace(StackTraceElement[] stackTrace) {
+            throw new UnsupportedOperationException("guarded");
+        }
+
+        @Override
+        public StackTraceElement[] getStackTrace() {
+            return new StackTraceElement[0];
+        }
+
+        StackTraceElement[] realStackTrace() {
+            return super.getStackTrace();
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void throwableWithItsOwnStackTraceMethodsKeepsItsStackTrace(CloningMode mode) {
+        GuardedException original = new GuardedException();
+
+        GuardedException clone = Cloners.builder().mode(mode).build().clone(original);
+
+        Assertions.assertTrue(clone.realStackTrace().length > 0);
+        Assertions.assertArrayEquals(original.realStackTrace(), clone.realStackTrace());
+    }
+
 }

@@ -30,6 +30,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -176,6 +177,53 @@ class HashSubclassesTest {
             names.add(node.name);
         }
         return names;
+    }
+
+    /**
+     * A map which refuses changes after it is filled.
+     */
+    static final class FrozenMap<K, V> extends HashMap<K, V> {
+
+        private static final long serialVersionUID = 1L;
+
+        private boolean frozen;
+
+        FrozenMap<K, V> freeze() {
+            frozen = true;
+            return this;
+        }
+
+        @Override
+        public V put(K key, V value) {
+            if (frozen) {
+                throw new UnsupportedOperationException("frozen");
+            }
+            return super.put(key, value);
+        }
+
+        @Override
+        public void clear() {
+            if (frozen) {
+                throw new UnsupportedOperationException("frozen");
+            }
+            super.clear();
+        }
+
+    }
+
+    @Test
+    void subclassWhichRefusesToBeRebuiltIsNamed() {
+        FrozenMap<Node, String> original = new FrozenMap<>();
+        for (int k = 0; k < 20; k++) {
+            original.put(new Node("key " + k), "value " + k);
+        }
+        original.freeze();
+
+        ClonerException e = Assertions.assertThrows(ClonerException.class, () -> Cloners.clone(original));
+
+        Assertions.assertTrue(e.getMessage().contains(FrozenMap.class.getName()), e.getMessage());
+        Assertions.assertTrue(e.getMessage().contains("hash codes"), e.getMessage());
+        Assertions.assertInstanceOf(UnsupportedOperationException.class, e.getCause());
     }
 
 }
