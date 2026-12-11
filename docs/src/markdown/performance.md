@@ -38,8 +38,8 @@ accesses memory by `Unsafe`; without both the class is copied as usual.
 `Cloners.builder().generatedCopiers(false)` disables them.
 
 In the benchmark of the project (`MechanismsBenchmark`, a list of 1000 orders with 10 lines each, JDK 25) a clone
-takes 1.4 ms with generated copiers, whatever the field access, 1.6 ms by fields with `Unsafe` field access, 2.2 ms by
-fields with reflection or var handles. Narcissus accesses fields by native calls: 80 ms by fields, 2.3 ms with
+takes 1.0 ms with generated copiers, whatever the field access, 1.2 ms by fields with `Unsafe` field access, 1.9 ms by
+fields with reflection or var handles. Narcissus accesses fields by native calls: 80 ms by fields, 2.9 ms with
 generated copiers.
 
 ## Other libraries
@@ -49,36 +49,36 @@ with reference tracking, so shared objects and cycles are kept as the cloner kee
 [Apache Fory](https://fory.apache.org) 1.7.8 (`copy()` in the Java mode with reference tracking, the same reason),
 [Cloning](https://github.com/kostaskougios/cloning) 1.13.0 and Java serialization to a byte array and back. Three
 graphs: 1000 orders of own classes with 10 lines each, a large random graph of JDK types (collections, maps, arrays,
-boxed values, dates), a small one of them for the cost of a call. Time of a clone, JMH, Intel Core i7-9700F, JDK
+boxed values, dates), a small one of them for the cost of a call. Time of a clone, JMH, Intel Core i7-7700, JDK
 17.0.15 and 25.0.5:
 
 | Library        | Orders, JDK 17 | Orders, JDK 25 | JDK types, JDK 17 | JDK types, JDK 25 | Small, JDK 17 | Small, JDK 25 |
 |----------------|---------------:|---------------:|------------------:|------------------:|--------------:|--------------:|
-| the cloner     |        1.26 ms |        1.28 ms |           7.0 ms  |           7.0 ms  |        3.4 us |        3.6 us |
-| Fory           |        1.07 ms |        1.75 ms |          fails    |          fails    |        2.0 us |        2.1 us |
-| Kryo           |        2.08 ms |        1.80 ms |          12.4 ms  |          10.3 ms  |        3.8 us |        2.7 us |
-| Cloning        |        1.55 ms |        1.54 ms |          11.7 ms  |          12.4 ms  |        7.5 us |        8.0 us |
-| serialization  |        7.71 ms |        7.26 ms |          42.0 ms  |          40.2 ms  |       99 us   |       94 us   |
+| the cloner     |        1.04 ms |        1.05 ms |           6.9 ms  |           7.2 ms  |        3.2 us |        3.2 us |
+| Fory           |        1.27 ms |        1.83 ms |          fails    |          fails    |        2.3 us |        2.3 us |
+| Kryo           |        2.37 ms |        1.85 ms |          12.7 ms  |          17.7 ms  |        4.5 us |        3.4 us |
+| Cloning        |        1.77 ms |        1.70 ms |          12.4 ms  |          21.8 ms  |        8.3 us |        8.6 us |
+| serialization  |        8.56 ms |        7.89 ms |          46.5 ms  |          46.9 ms  |      106 us   |      105 us   |
 
-The cloner is the fastest on the graph of JDK types, where Fory fails on the entries of a `Hashtable`, and on the
-orders on JDK 25; on JDK 17 Fory copies the orders faster. On a small graph Fory and Kryo on JDK 25 are ahead by one
-or two microseconds, the cost of the context of a clone. Serialization is 6-29 times slower than the cloner and needs
-`Serializable` classes. Fory and Kryo copy by their serializers: they need the configuration above, and Fory a class
+The cloner is the fastest on the orders and on the graph of JDK types, where Fory fails on the entries of a
+`Hashtable`. On a small graph Fory is ahead by about one microsecond, the cost of the context of a clone. Serialization
+is 6-33 times slower than the cloner and needs `Serializable` classes. Fory and Kryo copy by their serializers: they need the configuration above, and Fory a class
 registration in its default mode, see [Alternatives](alternatives.md).
 
 `ShapesBenchmark` compares the same libraries on graphs of one shape each, JDK 25:
 
 | Shape                                         | the cloner | Fory     | Kryo     | Cloning  |
 |-----------------------------------------------|-----------:|---------:|---------:|---------:|
-| 20000 objects of 10 primitives and 2 strings  |    1.31 ms |  3.97 ms |  5.16 ms |  2.58 ms |
-| a linked list of 2000 nodes                   |    0.09 ms |  fails   |  fails   |  fails   |
-| a binary tree of 16383 nodes                  |    0.90 ms |  1.12 ms |  1.07 ms |  1.21 ms |
-| a hash map of 10000 entries                   |    0.86 ms |  0.76 ms |  2.47 ms |  0.97 ms |
-| 10 arrays of 100000 ints                      |    0.32 ms |  0.27 ms |  0.27 ms |  0.32 ms |
-| an array of 20000 small objects               |    1.19 ms |  1.10 ms |  2.71 ms |  2.69 ms |
+| 20000 objects of 10 primitives and 2 strings  |    1.07 ms |  4.20 ms |  9.84 ms |  2.76 ms |
+| a linked list of 2000 nodes                   |    0.06 ms |  fails   |  fails   |  fails   |
+| a binary tree of 16383 nodes                  |    0.67 ms |  1.27 ms |  1.16 ms |  1.33 ms |
+| a hash map of 10000 entries                   |    0.76 ms |  0.83 ms |  2.48 ms |  1.01 ms |
+| 10 arrays of 100000 ints                      |    0.38 ms |  0.31 ms |  0.31 ms |  0.39 ms |
+| an array of 20000 small objects               |    1.01 ms |  1.28 ms |  2.77 ms |  2.85 ms |
 
-The recursive libraries overflow the stack on the linked list, the cloner copies a graph of any depth without
-recursion. Fory is faster on the hash map, on the arrays of primitives and, by a few percent, on the array of objects.
+The recursive libraries overflow the stack on the linked list, the cloner copies such a chain without recursion (see
+[the depth of the graph](modes.md#depth-of-the-graph) for records nested in each other). Fory and Kryo are faster on
+the arrays of primitives.
 How to run the benchmarks is told in
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#benchmarks).
 
