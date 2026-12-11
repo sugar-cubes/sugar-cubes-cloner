@@ -17,15 +17,14 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
 import java.util.Optional;
-import java.util.concurrent.locks.AbstractQueuedSynchronizer;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.ClassUtils;
-import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
  * Copiers of the JDK types whose state is not all in their fields: the clone of a throwable whose stack trace may be
@@ -34,6 +33,8 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  * @author Maxim Butov
  */
 final class JdkStateCopiers {
+
+    private static final String STATE = "state";
 
     private JdkStateCopiers() {
     }
@@ -55,15 +56,32 @@ final class JdkStateCopiers {
             return new StackTraceCopier<>((TwoPhaseObjectCopier) copier);
         }
         if (ClassUtils.isSubtype(type, ReadWriteLockCopier.SYNCHRONIZER)) {
-            Field state = ClonerExceptionUtils.replaceException(
-                () -> AbstractQueuedSynchronizer.class.getDeclaredField("state"));
+            Field state = stateField(type);
             // a toolset which cannot read the field cannot copy the synchronizer either
             Optional<FieldAdapter> adapter = toolset.getFieldAdapterFactory().newAdapter(state);
             if (adapter.isPresent()) {
-                return new ReadWriteLockCopier<>((TwoPhaseObjectCopier) copier, adapter.get());
+                return new ReadWriteLockCopier<>((TwoPhaseObjectCopier) copier, adapter.get(),
+                    state.getType() == long.class);
             }
         }
         return copier;
+    }
+
+    /**
+     * Finds the field with the numbers of the holds among the superclasses of the synchronizer: an {@code int} of
+     * {@code AbstractQueuedSynchronizer} up to JDK 24, a {@code long} of {@code AbstractQueuedLongSynchronizer} since
+     * JDK 25.
+     */
+    private static Field stateField(Class<?> synchronizer) {
+        for (Class<?> type = synchronizer; type != null; type = type.getSuperclass()) {
+            for (Field field : type.getDeclaredFields()) {
+                if (STATE.equals(field.getName()) && (field.getType() == int.class || field.getType() == long.class)) {
+                    return field;
+                }
+            }
+        }
+        throw new ClonerException(String.format("No field '%s' in the superclasses of %s.", STATE,
+            synchronizer.getName()));
     }
 
 }

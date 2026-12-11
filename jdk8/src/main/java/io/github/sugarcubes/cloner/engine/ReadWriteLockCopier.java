@@ -47,19 +47,26 @@ final class ReadWriteLockCopier<T> extends TwoPhaseObjectCopier<T> {
     private final FieldAdapter state;
 
     /**
+     * Tells whether the field is a {@code long}, as since JDK 25, not an {@code int}.
+     */
+    private final boolean wide;
+
+    /**
      * Creates the copier.
      *
      * @param copier copier of the synchronizer by its fields
-     * @param state adapter of the field {@code AbstractQueuedSynchronizer.state}
+     * @param state adapter of the field {@code state} of the superclass of the synchronizer
+     * @param wide tells whether the field is a {@code long}
      */
-    ReadWriteLockCopier(TwoPhaseObjectCopier<T> copier, FieldAdapter state) {
+    ReadWriteLockCopier(TwoPhaseObjectCopier<T> copier, FieldAdapter state, boolean wide) {
         this.copier = copier;
         this.state = state;
+        this.wide = wide;
     }
 
     @Override
     public T allocate(T original) throws Exception {
-        if (state.getInt(original) != 0) {
+        if ((wide ? state.getLong(original) : state.getInt(original)) != 0) {
             throw new UncopyableObjectException(ReentrantReadWriteLock.class, "the lock is held by a thread", null);
         }
         return copier.allocate(original);

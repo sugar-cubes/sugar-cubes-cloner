@@ -86,14 +86,23 @@ class SweepsTest {
             .collect(Collectors.toList());
     }
 
-    private static void assertNoDifferences(List<String> report, boolean checkRefused) {
-        List<String> differences = cases(report, "DIFF ");
+    /**
+     * A toolset other than the default one may refuse an object which is never copied for a reason of its own
+     * before the cloner looks at its type, e.g. a final field which the JVM does not let reflection write: a
+     * refusal of another kind, not a wrong clone.
+     */
+    private static final String REFUSED_IN_ANOTHER_WAY = " | expected UncopyableObjectException, got ClonerException";
+
+    private static void assertNoDifferences(List<String> report, boolean defaults) {
+        List<String> differences = cases(report.stream()
+            .filter(line -> defaults || !line.contains(REFUSED_IN_ANOTHER_WAY))
+            .collect(Collectors.toList()), "DIFF ");
         if (OPENJ9) {
             differences.removeIf(KNOWN_ON_OPENJ9::contains);
         }
         Assertions.assertEquals(List.of(), differences, () -> String.join("\n", report));
         Assertions.assertTrue(report.stream().anyMatch(line -> line.startsWith("# ok ")), report.toString());
-        if (checkRefused) {
+        if (defaults) {
             // the name of a case ends with the kind of its elements
             List<String> unexpected = cases(report, "CLONEFAIL ").stream()
                 .map(name -> name.replaceFirst("<\\w+>$", ""))
