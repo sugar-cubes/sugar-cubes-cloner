@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.util;
 
+import java.lang.reflect.Field;
+
 import io.github.sugarcubes.cloner.ClonerException;
 
 /**
@@ -60,6 +62,19 @@ public final class ClonerExceptionUtils {
         catch (Throwable e) {
             throw new ClonerException(e);
         }
+    }
+
+    /**
+     * Creates the exception for a field which the toolset cannot access, with the ways to give the access.
+     *
+     * @param action what cannot be done, e.g. "access" or "read"
+     * @param field field
+     * @return exception
+     */
+    public static ClonerException inaccessibleField(String action, Field field) {
+        return new ClonerException(String.format("Cannot %s field %s: open its package to the cloner with --add-opens "
+            + "JVM option, start the JVM with the cloner agent (-javaagent), which opens it, or use a toolset with "
+            + "Unsafe field access, if the JVM allows the memory access of Unsafe.", action, field));
     }
 
     /**

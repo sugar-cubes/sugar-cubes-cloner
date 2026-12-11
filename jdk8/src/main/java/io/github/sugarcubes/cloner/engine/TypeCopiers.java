@@ -93,7 +93,8 @@ final class TypeCopiers {
             return ObjectCopier.NOOP;
         }
         if (type.isArray()) {
-            return new EmptyArraySharingCopier(arrayCopier(type));
+            // the shallow copy of an array is its clone(): the elements are shared
+            return new EmptyArraySharingCopier(shallows.contains(type) ? ObjectCopier.CLONEABLE : arrayCopier(type));
         }
         TypeCopier annotation = type.getDeclaredAnnotation(TypeCopier.class);
         if (annotation != null) {

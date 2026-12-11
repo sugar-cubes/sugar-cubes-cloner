@@ -86,10 +86,10 @@ public final class RegistrationContext implements PendingFieldContext {
      * Throws exception with message describing registration error.
      */
     private void registrationMismatch() {
-        throw new ClonerException(String.format("Registration mismatch when cloning '%s'. " +
+        throw new ClonerException(String.format("Registration mismatch when cloning %s. " +
             "If you use custom ObjectCopier or Copyable objects, " +
             "ensure that you call CopyContext.register(clone) method " +
-            "and call it exactly once.", original));
+            "and call it exactly once.", AbstractCopyContext.describe(original)));
     }
 
     @HotPath

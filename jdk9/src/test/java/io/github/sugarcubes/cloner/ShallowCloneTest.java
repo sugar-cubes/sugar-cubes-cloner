@@ -71,4 +71,26 @@ public class ShallowCloneTest {
         assertThat(clone.inner, not(sameInstance(original.inner)));
     }
 
+    @Test
+    void shallowArrayTypeSharesItsElements() {
+        Cloner cloner = Cloners.builder().shallow(Object[].class).build();
+        Object[] objects = {new Object(), new Object[] {new Object()}};
+        StringBuilder[] builders = {new StringBuilder("a")};
+        Object[] original = {objects, builders};
+
+        Object[] clone = cloner.clone(original);
+
+        // the array is copied, its elements are not
+        assertThat(clone, not(sameInstance(original)));
+        assertThat(clone[0], sameInstance(original[0]));
+        assertThat(clone[1], sameInstance(original[1]));
+        // also when the array is met in another one
+        Object[] nested = cloner.clone(new Object[][] {objects})[0];
+        assertThat(nested, not(sameInstance(objects)));
+        assertThat(nested[0], sameInstance(objects[0]));
+        // an array of another type is copied as usual
+        StringBuilder[] copied = cloner.clone(builders);
+        assertThat(copied[0], not(sameInstance(builders[0])));
+    }
+
 }

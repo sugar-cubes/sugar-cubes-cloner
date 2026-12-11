@@ -580,7 +580,8 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers type to be copied in shallow mode, i.e. field values won't be cloned. A type gets one of an action
+     * Registers type to be copied in shallow mode, i.e. field values won't be cloned; for an array type, the array is
+     * copied and its elements are not. A type gets one of an action
      * ({@link #typeAction(Class, CopyAction)}), a copier ({@link #copier(Class, ObjectCopier)}) and the shallow mode,
      * whatever the order of the calls.
      *

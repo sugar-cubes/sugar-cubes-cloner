@@ -65,7 +65,7 @@ final class HoleFields {
         Field declared = find(declaringClass, name, descriptor);
         return cache.get(declaringClass).computeIfAbsent(declared, key -> adapters.newAdapter(key)
             .orElseThrow(() -> new ClonerException(String.format("Cannot write field %s of a reference cycle: use a "
-                + "toolset with Unsafe field access.", key))));
+                + "toolset with Unsafe field access, if the JVM allows the memory access of Unsafe.", key))));
     }
 
     private static Field find(Class<?> declaringClass, String name, String descriptor) {

@@ -197,7 +197,8 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
-Instances of `Snapshot` are copied, but their fields reference the same values as the original.
+Instances of `Snapshot` are copied, but their fields reference the same values as the original. For an array type,
+e.g. `shallow(Order[].class)`, the arrays of exactly that type are copied and their elements are shared.
 
 ## Custom copiers
 

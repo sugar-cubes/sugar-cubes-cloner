@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
@@ -31,6 +30,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
  * Plan of the copier class of a type: how each declared field is copied, with the field policy applied, which final
@@ -89,9 +89,8 @@ final class CopierPlan {
             }
             else if (plan.isFinal) {
                 plan.index = adapters.size();
-                adapters.add(model.adapter(field).orElseThrow(() -> new ClonerException(String.format("Cannot "
-                    + "access field %s: open its package to the cloner with --add-opens JVM option or use a toolset "
-                    + "with Unsafe field access.", field))));
+                adapters.add(model.adapter(field)
+                    .orElseThrow(() -> ClonerExceptionUtils.inaccessibleField("access", field)));
             }
             else if (plan.isHole()) {
                 plan.index = holes.size();

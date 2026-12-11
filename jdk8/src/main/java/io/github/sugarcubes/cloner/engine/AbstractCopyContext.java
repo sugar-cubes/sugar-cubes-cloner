@@ -508,7 +508,7 @@ public abstract class AbstractCopyContext implements CopyContext {
     @HotPath
     private static <T> T checkClone(T original, T clone) {
         if (clone == null) {
-            throw new ClonerException(String.format("Non-null clone expected for '%s'.", original));
+            throw new ClonerException(String.format("Non-null clone expected for %s.", describe(original)));
         }
         return clone;
     }
