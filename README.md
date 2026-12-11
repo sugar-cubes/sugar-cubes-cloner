@@ -51,7 +51,7 @@ They describe the latest release; the documentation of the `main` branch, with t
 - [When to use](https://sugar-cubes.github.io/sugar-cubes-cloner/when-to-use/): good fits, cases for other tools
   (immutable data, copy constructors, serialization, DTOs), use in production
 - [Examples](examples/README.md): undo, a new entity from a template, a new JPA entity from a loaded one, objects
-  holding services, defensive copies, each with a test
+  holding services, defensive copies, records with mutable components, each with a test
 - [Migrating from cloning](https://sugar-cubes.github.io/sugar-cubes-cloner/migration/): every method of
   `com.rits.cloning.Cloner` and its equivalent
 - [llms.txt](https://sugar-cubes.github.io/sugar-cubes-cloner/llms.txt): a summary for AI coding agents,
