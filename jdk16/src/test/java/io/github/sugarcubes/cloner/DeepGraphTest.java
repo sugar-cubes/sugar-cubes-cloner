@@ -15,7 +15,9 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.function.IntSupplier;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,10 +26,14 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.sameInstance;
 
 /**
- * Graphs deeper than the stack of a thread: the levels which a mode copies by recursion end in a
- * {@link ClonerException}, not in a raw {@link StackOverflowError}, and the cloner works afterwards.
+ * Graphs deeper than the stack of a thread. Objects created from values nested in each other (records, immutable
+ * collections, capturing lambdas) are created without recursion beyond a depth, in every mode; the levels which a
+ * mode still copies by recursion end in a {@link ClonerException}, not in a raw {@link StackOverflowError}, and the
+ * cloner works afterwards.
  *
  * @author Maxim Butov
  */
@@ -42,6 +48,19 @@ class DeepGraphTest {
     }
 
     /**
+     * A record which checks its tail, as a constructor which reads its components.
+     */
+    record Checked(int value, Checked tail) {
+
+        Checked {
+            if (tail != null && tail.value() != value - 1) {
+                throw new IllegalArgumentException("The tail of " + value + " is " + tail.value());
+            }
+        }
+
+    }
+
+    /**
      * A list of objects copied by their fields.
      */
     static final class Node {
@@ -50,12 +69,120 @@ class DeepGraphTest {
 
     }
 
+    /**
+     * An object copied by its fields, which refers to a record.
+     */
+    static final class Holder {
+
+        Object value;
+
+    }
+
+    private static Cons chain(int depth) {
+        Cons chain = null;
+        for (int k = 0; k < depth; k++) {
+            chain = new Cons(k, chain);
+        }
+        return chain;
+    }
+
+    private static int length(Cons chain) {
+        int length = 0;
+        for (Cons cons = chain; cons != null; cons = cons.tail()) {
+            length++;
+        }
+        return length;
+    }
+
     @ParameterizedTest
     @EnumSource(CloningMode.class)
-    void chainOfRecordsDeeperThanTheStackIsReported(CloningMode mode) {
+    void chainOfRecordsDeeperThanTheStackIsCloned(CloningMode mode) {
+        Cons chain = chain(DEPTH);
+
+        Cons clone = Cloners.builder().mode(mode).build().clone(chain);
+
+        assertThat(clone, not(sameInstance(chain)));
+        assertThat(length(clone), is(DEPTH));
+        assertThat(clone.head(), is(DEPTH - 1));
+        assertThat(clone.tail().tail().head(), is(DEPTH - 3));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void recordsDeepInTheChainGetTheirComponentsComplete(CloningMode mode) {
+        Checked chain = null;
+        for (int k = 0; k < DEPTH; k++) {
+            chain = new Checked(k, chain);
+        }
+
+        Checked clone = Cloners.builder().mode(mode).build().clone(chain);
+
+        assertThat(clone.value(), is(DEPTH - 1));
+        assertThat(clone.tail().value(), is(DEPTH - 2));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void nestedImmutableListsDeeperThanTheStackAreCloned(CloningMode mode) {
+        List<Object> nested = List.of();
+        for (int k = 0; k < DEPTH; k++) {
+            nested = List.of(k, nested);
+        }
+
+        List<Object> clone = Cloners.builder().mode(mode).build().clone(nested);
+
+        int depth = 0;
+        for (List<?> list = clone; !list.isEmpty(); list = (List<?>) list.get(1)) {
+            depth++;
+        }
+        assertThat(depth, is(DEPTH));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void chainOfLambdasIsCloned(CloningMode mode) {
+        // a chain the clone can still call: every lambda calls the one it captures
+        int depth = 5_000;
+        IntSupplier chain = () -> 0;
+        for (int k = 0; k < depth; k++) {
+            IntSupplier previous = chain;
+            chain = () -> previous.getAsInt() + 1;
+        }
+
+        IntSupplier clone = Cloners.builder().mode(mode).build().clone(chain);
+
+        assertThat(clone, not(sameInstance(chain)));
+        assertThat(clone.getAsInt(), is(depth));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void cycleThroughAChainOfRecordsIsCloned(CloningMode mode) {
+        Holder holder = new Holder();
+        Cons chain = new Cons(holder, null);
+        for (int k = 0; k < 1_000; k++) {
+            chain = new Cons(k, chain);
+        }
+        // the deepest record refers back to the first one, through an object copied by its fields, which the
+        // record keeps as it is: the object is completed after the first record is created
+        holder.value = chain;
+
+        Cons clone = Cloners.builder().mode(mode).build().clone(chain);
+
+        Cons last = clone;
+        while (last.tail() != null) {
+            last = last.tail();
+        }
+        assertThat(((Holder) last.head()).value, sameInstance(clone));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void chainAlternatingRecordsAndListsDeeperThanTheStackIsReported(CloningMode mode) {
         Cons chain = null;
         for (int k = 0; k < DEPTH; k++) {
-            chain = new Cons(k, chain);
+            // a record, whose head is a list copied by its second phase, whose element is the next record
+            chain = new Cons(new ArrayList<>(List.of(k, chain == null ? List.of() : chain)), null);
         }
         Cloner cloner = Cloners.builder().mode(mode).build();
         Cons deep = chain;

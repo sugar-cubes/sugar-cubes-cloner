@@ -28,6 +28,7 @@ import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
+import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -43,10 +44,12 @@ import io.github.sugarcubes.cloner.util.HotPath;
 public abstract class AbstractCopyContext implements CopyContext {
 
     /**
-     * Depth of nested copy constructors after which objects created by copy constructors are created later, as the
-     * second phases of two-phase copiers are: a long chain of such objects would overflow the stack.
+     * Depth of objects created whole nested on the stack of a thread (by copy constructors, from copied values) after
+     * which the creation goes on without recursion: objects created by copy constructors are created later, as the
+     * second phases of two-phase copiers are, objects created from values by frames in the heap. A long chain of such
+     * objects would overflow the stack.
      */
-    private static final int MAX_CONSTRUCTION_DEPTH = 64;
+    static final int MAX_CREATION_DEPTH = 64;
 
     /**
      * Copier provider.
@@ -130,7 +133,8 @@ public abstract class AbstractCopyContext implements CopyContext {
     abstract void setOwner(CloneSlot owner);
 
     /**
-     * Returns the depth of nested copy constructors run by the current thread, a mutable holder.
+     * Returns the depth of the objects created whole by the current thread, nested in each other (by copy constructors,
+     * from copied values), a mutable holder; see {@link #MAX_CREATION_DEPTH}.
      *
      * @return holder of the depth
      */
@@ -193,7 +197,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             met(slot);
             return existing;
         }
-        if (copier instanceof ConstructorCopier && constructionDepth()[0] >= MAX_CONSTRUCTION_DEPTH) {
+        if (copier instanceof ConstructorCopier && constructionDepth()[0] >= MAX_CREATION_DEPTH) {
             // created later, the caller subscribes to the clone
             thenInvoke(() -> copy(original));
             return PENDING;
@@ -513,6 +517,45 @@ public abstract class AbstractCopyContext implements CopyContext {
         finally {
             setOwner(owner);
         }
+    }
+
+    /**
+     * Starts the creation of an object created from values, a component of another one, by the current thread without
+     * recursion, see {@link ValuesCopier}.
+     *
+     * @param original original object
+     * @return slot of the object started by the current thread, {@code null} if the object is not created from
+     *     values, or it is copied, or another thread or a copier up the stack is creating it
+     */
+    CloneSlot startFromValues(Object original) {
+        if (original == null || !(copierOf(original) instanceof ValuesCopier)) {
+            return null;
+        }
+        CloneSlot slot = clones.getOrCreate(original, slotFactory);
+        return slot.getClone() == null && slot.start() ? slot : null;
+    }
+
+    /**
+     * Registers the clone of an object created from values without recursion, as {@link #createSinglePhase} does.
+     *
+     * @param slot slot started by {@link #startFromValues(Object)}
+     * @param clone clone
+     * @throws Exception if a subscriber fails
+     */
+    void createdFromValues(CloneSlot slot, Object clone) throws Exception {
+        if (!register(slot, clone)) {
+            throw Checks.mustNotHappen();
+        }
+        slot.completed();
+    }
+
+    /**
+     * The object created from values without recursion is not created: the objects waiting for it fail.
+     *
+     * @param slot slot started by {@link #startFromValues(Object)}
+     */
+    void failedFromValues(CloneSlot slot) {
+        failSubscriptions(slot.release(false));
     }
 
     @HotPath

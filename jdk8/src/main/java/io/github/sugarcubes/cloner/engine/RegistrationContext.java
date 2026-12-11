@@ -92,6 +92,26 @@ public final class RegistrationContext implements PendingFieldContext {
             "and call it exactly once.", AbstractCopyContext.describe(original)));
     }
 
+    /**
+     * Returns the context of the copy.
+     *
+     * @return context
+     */
+    AbstractCopyContext context() {
+        return context;
+    }
+
+    /**
+     * Returns the depth of the objects created whole by the current thread, see
+     * {@link AbstractCopyContext#constructionDepth()}.
+     *
+     * @return holder of the depth
+     */
+    @HotPath
+    int[] creationDepth() {
+        return context.constructionDepth();
+    }
+
     @HotPath
     @Override
     public <T> T register(T clone) {
