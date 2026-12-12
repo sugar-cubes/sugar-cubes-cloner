@@ -66,7 +66,7 @@
     <rule ref="category/java/design.xml/GodClass">
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
-                (: accepted, hot :) 'AbstractCopyContext', 'CloneSlot')]"/>
+                (: accepted, hot :) 'AbstractCopyContext', 'CloneSlot', 'ParallelTasks')]"/>
         </properties>
     </rule>
     <rule ref="category/java/design.xml/CouplingBetweenObjects">
@@ -89,7 +89,8 @@
     <rule ref="category/java/design.xml/TooManyMethods">
         <properties>
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
-                (: accepted, hot :) 'AbstractCopyContext', 'ParallelCopyContext', 'CloneSlot', 'ConcurrentCloneSlot',
+                (: accepted, hot :) 'AbstractCopyContext', 'ParallelCopyContext', 'ParallelTasks', 'CloneSlot',
+                'ConcurrentCloneSlot',
                 (: accepted, the methods of CopierProvider and the reads of the builder :) 'ReflectionCopierProvider',
                 (: accepted, API :) 'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder', 'UnsafeBridge',
                 'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter', 'Emitter', 'CodeLengthBound',

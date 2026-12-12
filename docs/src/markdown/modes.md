@@ -16,7 +16,7 @@ Cloner cloner = Cloners.builder()
 |------------------------|------------------------------------------------------------------------------------------|
 | `SEQUENTIAL` (default) | one thread, without recursion over the objects copied by their fields: a linked list of millions of nodes is fine |
 | `RECURSIVE`            | one thread, by recursion: errors name the whole path to the object, the stack limits the depth of the graph |
-| `PARALLEL`             | experimental, not recommended: the objects are copied by the tasks of an executor        |
+| `PARALLEL`             | experimental, not recommended: the calling thread and the threads of an executor copy the graph |
 
 In the sequential mode the traversal algorithm is `DEPTH_FIRST` (default) or `BREADTH_FIRST`; it changes the order
 of copying, not the result.
@@ -62,25 +62,25 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
-The parallel mode is experimental and not recommended: it is slower than the sequential mode on graphs of small
-objects of any size: a task per object costs more than the copy of a small object. In the benchmark of the project
-(`ParallelBenchmark`, JDK 25, 6 CPUs) it was 1.1 to 9 times slower with the common pool and 4 to 14 times slower with
-a fixed pool, also on a graph of 256000 objects; it was faster, by 15-22 %, only on a graph of large arrays.
+The parallel mode is experimental and not recommended: on graphs of small objects it is slower than the sequential
+mode, the copy of every object costs more when threads share the graph. In the benchmark of the project
+(`ParallelBenchmark`, JDK 25, 6 CPUs) it was 1.5 to 3.2 times slower on graphs of up to 20000 objects, and faster on
+large graphs: 2.1 times with the common pool on a graph of 256000 objects, 1.2 times on a graph of large arrays.
 
 Without an executor the parallel mode uses `ForkJoinPool.commonPool()`.
 
-`clone()` waits for the tasks: if its thread is interrupted, it throws `ClonerException` with the
+A thread copies the objects it creates itself, as the sequential mode does, and gives the older half of its work to
+the other threads when they have nothing to do. The thread which calls `clone()` copies too: it does its own work
+and the work which no thread of the executor has taken, and waits only for the work they have taken. So `clone()`
+may be called from the threads of its own executor, also from the only thread of a pool of one.
+
+If the thread which calls `clone()` is interrupted, `clone()` throws `ClonerException` with the
 `InterruptedException` as the cause and keeps the interrupt flag, the clone is not returned.
 If a copier fails in a thread of the executor, `clone()` throws the same exception as in the sequential mode.
-After a failure or an interrupt the copy stops: the tasks which have not started are not run, and the running ones
-stop waiting for objects of other threads. After a failure `clone()` throws when the running tasks have ended, so
-nothing copies in the background afterwards; after an interrupt it throws at once, and a running copier finishes the
-object it copies.
-
-Do not call `clone()` of a parallel cloner from the threads of its own bounded executor, e.g. a fixed pool: when
-every thread of the pool is such a caller (the only thread of a pool of one), the tasks wait for a thread and the
-threads wait for the tasks, so `clone()` never returns. A `ForkJoinPool`, also the common pool, runs the tasks of a
-thread which waits for them.
+After a failure or an interrupt the copy stops: no work starts, and the threads stop waiting for objects of other
+threads. After a failure `clone()` throws when the threads of the executor have ended their work, so nothing copies
+in the background afterwards; after an interrupt it throws at once, and a running copier finishes the object it
+copies.
 
 ## Shared references and cycles
 

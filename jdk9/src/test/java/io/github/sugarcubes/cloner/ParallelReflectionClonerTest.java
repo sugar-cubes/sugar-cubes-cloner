@@ -69,12 +69,40 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
         }
     }
 
+    private static int depth(Node node) {
+        return node == null ? 0 : 1 + Math.max(depth(node.left), depth(node.right));
+    }
+
+    @Test
+    void cloneInTheOnlyThreadOfItsPoolReturns() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(1);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            Node original = Node.tree(12);
+
+            // the thread which clones does the work no thread of the pool takes
+            Node clone = executor.submit(() -> cloner.clone(original)).get(20, TimeUnit.SECONDS);
+
+            Assertions.assertNotSame(original, clone);
+            Assertions.assertEquals(depth(original), depth(clone));
+        }
+        finally {
+            executor.shutdownNow();
+        }
+    }
+
     /**
      * A root which copies itself, so the calling thread copies its values and may wait for a thread of the pool.
      */
     static final class Root implements Copyable<Root> {
 
         List<Object> list;
+
+        /**
+         * Copied after the list: the calling thread has two pieces of work then and gives the older one, the list,
+         * to the pool.
+         */
+        Object next;
 
         Object view;
 
@@ -88,6 +116,7 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
             Root clone = context.register(new Root());
             try {
                 clone.list = context.copy(list);
+                clone.next = context.copy(next);
                 pause.run();
                 clone.view = context.copy(view);
             }
@@ -110,6 +139,7 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
             root.list.add(new Node());
         }
         root.list.add(last);
+        root.next = new Object[1];
         // created from complete values: the calling thread waits for the list, which the pool is filling
         root.view = List.of(root.list);
         return root;
@@ -164,6 +194,7 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
                 .build();
             Root original = new Root();
             original.list = new ArrayList<>(List.of(new Slow(), new Object[] {new Rest()}, new Object[] {new Rest()}));
+            original.next = new Object[1];
             original.view = List.of(original.list);
             // the calling thread comes to the view when a thread of the pool is filling the list: it has to wait
             original.pause = () -> {

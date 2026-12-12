@@ -32,7 +32,12 @@ import io.github.sugarcubes.cloner.util.HotPath;
 public class ParallelCopyContext extends AbstractCopyContext {
 
     /**
-     * Tasks submitted to the executor.
+     * What the context does for the work of the copy.
+     */
+    private final Host host = new Host();
+
+    /**
+     * The work of the copy.
      */
     private final ParallelTasks tasks;
 
@@ -64,11 +69,22 @@ public class ParallelCopyContext extends AbstractCopyContext {
         final DeepCompletion deep = new DeepCompletion();
 
         /**
+         * The work which the thread does itself unless it gives it to the other threads, see {@link ParallelTasks}.
+         */
+        final ParallelTasks.LocalWork work = new ParallelTasks.LocalWork();
+
+        /**
          * The last type whose constants the thread has found registered, see
-         * {@link ParallelCopyContext#registerConstants(Class)}; cleared after every task, so that the entry of a thread
-         * of the executor does not keep the class.
+         * {@link ParallelCopyContext#registerConstants(Class)}.
          */
         Class<?> registeredType;
+
+        /**
+         * Number of nested works of the thread for the copy, see {@link ParallelTasks.Host#enter()}: the state is
+         * removed when the outermost ends, so that a thread of the executor neither keeps it nor collects stale
+         * entries of thread locals of earlier copies.
+         */
+        int depth;
 
     }
 
@@ -104,7 +120,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
-        this.tasks = new ParallelTasks(executor, slot -> runSecondPhase(slot, slot.original), this::endOfTask);
+        this.tasks = new ParallelTasks(executor, host);
     }
 
     @Override
@@ -130,11 +146,31 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     /**
-     * Forgets what the thread of the executor keeps of the task it has run.
+     * What the context does for the work of the copy.
      */
-    @HotPath
-    private void endOfTask() {
-        threadStates.get().registeredType = null;
+    private final class Host implements ParallelTasks.Host {
+
+        @HotPath
+        @Override
+        public void runSecondPhase(CloneSlot slot) throws Exception {
+            ParallelCopyContext.this.runSecondPhase(slot, slot.original);
+        }
+
+        @Override
+        public ParallelTasks.LocalWork enter() {
+            ThreadState state = threadStates.get();
+            state.depth++;
+            return state.work;
+        }
+
+        @Override
+        public void leave() {
+            ThreadState state = threadStates.get();
+            if (--state.depth == 0) {
+                threadStates.remove();
+            }
+        }
+
     }
 
     @HotPath
@@ -151,7 +187,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
             if (!slot.isCompleted()) {
                 deep.add(slot);
             }
-            // another thread may complete it, and what it references is completed by the tasks
+            // another thread may complete it, and what it references is completed by the other threads
             if (!slot.isDeeplyCompleted()) {
                 deep.uncertain = true;
             }
@@ -171,12 +207,12 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     void scheduleSecondPhase(CloneSlot slot) throws Exception {
-        DeepCompletion deep = threadStates.get().deep;
-        if (deep.isActive()) {
-            deep.add(slot);
+        ThreadState state = threadStates.get();
+        if (state.deep.isActive()) {
+            state.deep.add(slot);
         }
         else {
-            tasks.submitSecondPhase(slot);
+            tasks.schedule(slot, state.work);
         }
     }
 
@@ -274,28 +310,29 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
-        DeepCompletion deep = threadStates.get().deep;
-        if (deep.isActive()) {
-            deep.add(task);
+        ThreadState state = threadStates.get();
+        if (state.deep.isActive()) {
+            state.deep.add(task);
         }
         else {
-            tasks.submit(task);
+            tasks.schedule(task, state.work);
         }
     }
 
     @Override
     public void complete() throws Throwable {
-        tasks.awaitAll();
+        tasks.awaitAll(threadStates.get().work);
     }
 
     /**
      * {@inheritDoc}
      *
-     * <p>A failure which the calling thread meets, in its own copying or while it waits for the tasks, stops the
+     * <p>A failure which the calling thread meets, in its own copying or while it waits for the helpers, stops the
      * copy.</p>
      */
     @Override
     <T> T copyGraph(T object) throws Throwable {
+        host.enter();
         try {
             return super.copyGraph(object);
         }
@@ -303,7 +340,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
             throw tasks.failureOfClone(e);
         }
         finally {
-            endOfTask();
+            tasks.finish();
+            host.leave();
         }
     }
 
@@ -338,7 +376,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 }
                 CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
                 if (unstarted != null) {
-                    // its creation is a task queued behind this thread, e.g. in an executor of one thread;
+                    // its creation is a task in the queue of another thread which waits, e.g. for this one;
                     // while the thread creates the object, it does not wait: a thread which needs an object
                     // created here would find this one through the entry and take it for a reference cycle
                     waits.remove(current);
@@ -346,6 +384,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
                     waits.put(current, slot);
                     continue;
                 }
+                // the work of this thread may be what the other threads wait for
+                tasks.shareAll(threadStates.get().work);
                 slot.awaitChange(ready, CYCLE_CHECK_INTERVAL_MILLIS);
             }
             return true;
