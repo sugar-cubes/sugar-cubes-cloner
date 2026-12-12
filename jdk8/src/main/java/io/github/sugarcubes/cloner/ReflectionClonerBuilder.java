@@ -217,8 +217,7 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Enables parallel mode with given executor service. The parallel mode is experimental and not recommended, see
-     * {@link CloningMode#PARALLEL}.
+     * Enables parallel mode with given executor service. The parallel mode is experimental, see {@link CloningMode#PARALLEL}.
      *
      * @param executor executor service
      * @return same builder instance

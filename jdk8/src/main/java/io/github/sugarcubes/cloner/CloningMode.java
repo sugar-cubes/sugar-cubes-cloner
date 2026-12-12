@@ -33,8 +33,8 @@ public enum CloningMode {
     SEQUENTIAL,
 
     /**
-     * The calling thread and the threads of an executor. Experimental, not recommended: slower than
-     * {@link #SEQUENTIAL} on graphs of small objects, faster on large graphs only.
+     * The calling thread and the threads of an executor. Experimental: faster than {@link #SEQUENTIAL} on large graphs,
+     * slower on graphs of small objects.
      */
     PARALLEL,
 
