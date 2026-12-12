@@ -47,27 +47,27 @@ abstract class CloneSlot {
 
     private static final CloneSlot[] NO_SLOTS = {};
 
-    private static final int COMPLETED = 1;
+    static final int COMPLETED = 1;
 
-    private static final int FAILED = 2;
+    static final int FAILED = 2;
 
     /**
      * The second phase is waiting to be claimed.
      */
-    private static final int CLAIMABLE = 4;
+    static final int CLAIMABLE = 4;
 
-    private static final int SECOND_PHASE_DONE = 8;
+    static final int SECOND_PHASE_DONE = 8;
 
     /**
      * A thread creates or completes the clone.
      */
-    private static final int BUSY = 16;
+    static final int BUSY = 16;
 
     /**
      * The clone is complete together with everything it references, see
      * {@link AbstractCopyContext#completeDeeply(CloneSlot)}.
      */
-    private static final int DEEPLY_COMPLETED = 32;
+    static final int DEEPLY_COMPLETED = 32;
 
     /**
      * The original object, the key of the slot in a {@link SlotMap}; final, so a slot published by a race is seen
@@ -171,6 +171,15 @@ abstract class CloneSlot {
 
     private boolean is(int flag) {
         return (state & flag) != 0;
+    }
+
+    /**
+     * Returns the flags of the state, for a subclass which publishes them.
+     *
+     * @return flags
+     */
+    final int state() {
+        return state;
     }
 
     private Rare rare() {

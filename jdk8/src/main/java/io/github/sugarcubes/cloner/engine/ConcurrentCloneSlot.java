@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -22,8 +23,9 @@ import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
- * Slot for the parallel context: the state machine is synchronized on the slot, waiting threads use
- * {@link Object#wait(long)}.
+ * Slot for the parallel context: the changes of the state are synchronized on the slot, waiting threads use
+ * {@link Object#wait(long)}. Every change publishes the state in a volatile field, so the state is read without the
+ * monitor: an object is looked up and checked more often than it changes.
  *
  * @author Maxim Butov
  */
@@ -31,7 +33,19 @@ import io.github.sugarcubes.cloner.util.HotPath;
 final class ConcurrentCloneSlot extends CloneSlot {
 
     /**
-     * Thread which creates or completes the clone, {@code null} if nobody does.
+     * Bit of {@link #published} after the flags of the state: the clone is set.
+     */
+    private static final int HAS_CLONE = DEEPLY_COMPLETED << 1;
+
+    /**
+     * The flags of the state and {@link #HAS_CLONE}, written under the monitor after every change: a thread which reads
+     * them sees also the clone, the copier and the busy thread written before.
+     */
+    private volatile int published;
+
+    /**
+     * Thread which creates or completes the clone, {@code null} if nobody does. Written under the monitor before
+     * {@link #published}.
      */
     private Thread busyThread;
 
@@ -47,6 +61,17 @@ final class ConcurrentCloneSlot extends CloneSlot {
      */
     ConcurrentCloneSlot(Object original) {
         super(original);
+    }
+
+    /**
+     * Publishes the state after a change, under the monitor.
+     */
+    private void publish() {
+        published = state() | (super.getClone() != null ? HAS_CLONE : 0);
+    }
+
+    private boolean is(int flag) {
+        return (published & flag) != 0;
     }
 
     @Override
@@ -73,52 +98,70 @@ final class ConcurrentCloneSlot extends CloneSlot {
     }
 
     @Override
-    synchronized Object getClone() {
-        return super.getClone();
+    Object getClone() {
+        return is(HAS_CLONE) ? super.getClone() : null;
     }
 
     @Override
-    synchronized boolean isCompleted() {
-        return super.isCompleted();
+    boolean isCompleted() {
+        return is(COMPLETED);
     }
 
     @Override
-    synchronized boolean isFailed() {
-        return super.isFailed();
+    boolean isFailed() {
+        return is(FAILED);
     }
 
     @Override
-    synchronized boolean isDeeplyCompleted() {
-        return super.isDeeplyCompleted();
+    boolean isDeeplyCompleted() {
+        return is(DEEPLY_COMPLETED);
     }
 
     @Override
     synchronized void deeplyCompleted() {
         super.deeplyCompleted();
+        publish();
     }
 
     @Override
-    synchronized boolean isClaimable() {
-        return super.isClaimable();
+    boolean isClaimable() {
+        return is(CLAIMABLE);
     }
 
     @Override
-    synchronized boolean isUnstarted() {
-        return super.isUnstarted();
+    boolean isUnstarted() {
+        return published == 0;
     }
 
     @Override
-    synchronized Thread getBusyThread() {
-        return busyThread;
+    boolean isBusy() {
+        return is(BUSY);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Read without the monitor, as the other threads walk the slots looking for a reference cycle: a stale thread
+     * is checked again by the walk.</p>
+     */
     @Override
-    synchronized boolean isBusyByCurrentThread() {
+    Thread getBusyThread() {
+        return is(BUSY) ? busyThread : null;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Only the current thread makes itself busy and not busy, so it reads its own writes without the monitor.</p>
+     */
+    @Override
+    boolean isBusyByCurrentThread() {
         return busyThread == Thread.currentThread();
     }
 
     @Override
-    synchronized void setBusy(boolean busy) {
+    void setBusy(boolean busy) {
+        // called under the monitor by the synchronized methods of the base class
         super.setBusy(busy);
         busyThread = busy ? Thread.currentThread() : null;
     }
@@ -128,24 +171,35 @@ final class ConcurrentCloneSlot extends CloneSlot {
         return super.getBlockers();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>The copier is set together with the clone, so it is read after the clone, without the monitor.</p>
+     */
     @Override
-    synchronized TwoPhaseObjectCopier<Object> getCopier() {
-        return super.getCopier();
+    TwoPhaseObjectCopier<Object> getCopier() {
+        return is(HAS_CLONE) ? super.getCopier() : null;
     }
 
     @Override
     synchronized boolean start() {
-        return super.start();
+        boolean started = super.start();
+        publish();
+        return started;
     }
 
     @Override
     synchronized List<Subscription> register(Object clone) {
-        return super.register(clone);
+        List<Subscription> subscriptions = super.register(clone);
+        publish();
+        return subscriptions;
     }
 
     @Override
     synchronized List<Subscription> created(Object clone, TwoPhaseObjectCopier<Object> copier) {
-        return super.created(clone, copier);
+        List<Subscription> subscriptions = super.created(clone, copier);
+        publish();
+        return subscriptions;
     }
 
     @Override
@@ -155,17 +209,21 @@ final class ConcurrentCloneSlot extends CloneSlot {
 
     @Override
     synchronized boolean claimSecondPhase() {
-        return super.claimSecondPhase();
+        boolean claimed = super.claimSecondPhase();
+        publish();
+        return claimed;
     }
 
     @Override
     synchronized void completed() {
         super.completed();
+        publish();
     }
 
     @Override
     synchronized void secondPhaseDone() {
         super.secondPhaseDone();
+        publish();
     }
 
     @Override
@@ -176,16 +234,31 @@ final class ConcurrentCloneSlot extends CloneSlot {
     @Override
     synchronized void holeFilled(CloneSlot blocker) {
         super.holeFilled(blocker);
+        publish();
     }
 
     @Override
     synchronized void fail() {
         super.fail();
+        publish();
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A slot which the current thread is not busy with is released without the monitor: mostly the thread has
+     * already finished with it.</p>
+     */
     @Override
-    synchronized List<Subscription> release(boolean done) {
-        return super.release(done);
+    List<Subscription> release(boolean done) {
+        if (!isBusyByCurrentThread()) {
+            return Collections.emptyList();
+        }
+        synchronized (this) {
+            List<Subscription> subscriptions = super.release(done);
+            publish();
+            return subscriptions;
+        }
     }
 
 }
