@@ -17,7 +17,8 @@ Order clone = Cloners.clone(order);
   your own copiers.
 - **Safe by default.** Threads, open files, sockets and the like are not copied silently: the cloner asks you what the
   clone gets.
-- **Sequential or parallel.** One thread without recursion, or a thread pool for large graphs.
+- **No recursion.** The default mode copies in one thread without recursion: a linked list of millions of nodes is
+  fine. The parallel mode is experimental.
 - **Java 8 to 28.** One multi-release jar, the module `io.github.sugarcubes.cloner`, tested on HotSpot and OpenJ9,
   see [Java versions](java-versions.md).
 

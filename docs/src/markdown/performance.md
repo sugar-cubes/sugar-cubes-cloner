@@ -96,4 +96,5 @@ class by default; `Cloners.builder().copyConstructors(false)` disables them.
 - Prefer type and field actions to object actions and object policies, which are asked for every object.
 - Share what does not need copying: `CopyAction.ORIGINAL` for types of immutable values the cloner does not know,
   `singleton()` for well-known instances.
-- The parallel mode pays off only for large graphs.
+- Use the sequential mode: the parallel mode is experimental and slower on graphs of small objects of any size, see
+  [Modes](modes.md#parallel-mode).

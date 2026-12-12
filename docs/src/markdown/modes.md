@@ -16,7 +16,7 @@ Cloner cloner = Cloners.builder()
 |------------------------|------------------------------------------------------------------------------------------|
 | `SEQUENTIAL` (default) | one thread, without recursion over the objects copied by their fields: a linked list of millions of nodes is fine |
 | `RECURSIVE`            | one thread, by recursion: errors name the whole path to the object, the stack limits the depth of the graph |
-| `PARALLEL`             | the objects are copied by the tasks of an executor                                       |
+| `PARALLEL`             | experimental, not recommended: the objects are copied by the tasks of an executor        |
 
 In the sequential mode the traversal algorithm is `DEPTH_FIRST` (default) or `BREADTH_FIRST`; it changes the order
 of copying, not the result.
@@ -62,8 +62,12 @@ Cloner cloner = Cloners.builder()
     .build();
 ```
 
-Without an executor the parallel mode uses `ForkJoinPool.commonPool()`. Parallel copying pays off for large graphs
-with many objects; for small ones the sequential mode is faster.
+The parallel mode is experimental and not recommended: it is slower than the sequential mode on graphs of small
+objects of any size: a task per object costs more than the copy of a small object. In the benchmark of the project
+(`ParallelBenchmark`, JDK 25, 6 CPUs) it was 1.1 to 9 times slower with the common pool and 4 to 14 times slower with
+a fixed pool, also on a graph of 256000 objects; it was faster, by 15-22 %, only on a graph of large arrays.
+
+Without an executor the parallel mode uses `ForkJoinPool.commonPool()`.
 
 `clone()` waits for the tasks: if its thread is interrupted, it throws `ClonerException` with the
 `InterruptedException` as the cause and keeps the interrupt flag, the clone is not returned.
