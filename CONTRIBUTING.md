@@ -136,7 +136,8 @@ artifact `coverage`.
 The [JMH](https://github.com/openjdk/jmh) benchmarks are in `jdk9/src/jmh`: `ClonersBenchmark` - the cloner against
 serialization, Kryo, Fory and Cloning on three graphs, `ShapesBenchmark` - the same libraries on graphs of one shape
 each (objects with primitive fields, a linked list, a tree, a hash map, arrays), `MechanismsBenchmark` - generated
-copiers against copying by fields with every field access and allocation mechanism. `./gradlew :jdk9:jmh` runs them on
+copiers against copying by fields with every field access and allocation mechanism, `ParallelBenchmark` - the parallel
+mode with the common pool and with fixed pools against the sequential mode. `./gradlew :jdk9:jmh` runs them on
 JDK 25, `-PjmhJdk=21` on another JDK, `--jmhArgs="ClonersBenchmark -p sample=orders"` passes options to JMH; the
 results are in `jdk9/build/results/jmh`. Run them on an idle machine, the numbers of
 [Performance](docs/src/markdown/performance.md) are measured so. Differences of a few percent are within the noise of
@@ -190,8 +191,9 @@ before and after.
 3. Compare the benchmarks of the changed paths and the bytes allocated per clone (`-prof gc`): `ShapesBenchmark` has
    objects with primitive fields (copiers by fields), lists and trees (references), maps (containers which hash their
    keys), arrays of primitives and of objects; `ClonersBenchmark` has a business graph, the types of the JDK and a
-   small graph (the cost of a call); `MechanismsBenchmark` the field access and allocation mechanisms. The parallel
-   mode has no benchmark.
+   small graph (the cost of a call); `MechanismsBenchmark` the field access and allocation mechanisms;
+   `ParallelBenchmark` the parallel mode: the tasks, the waits for objects copied by other threads (shared objects and
+   cycles) and large graphs.
 
 ## Code checks
 
