@@ -37,10 +37,46 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private final ParallelTasks tasks;
 
     /**
-     * Slot whose second phase the thread is running: a thread local of the context, it lives while the clone does.
+     * What the context keeps for a thread which copies.
+     */
+    private static final class ThreadState {
+
+        /**
+         * Slot whose second phase the thread is running.
+         */
+        CloneSlot owner;
+
+        /**
+         * Depth of the objects created whole nested in each other by the thread, see
+         * {@link ParallelCopyContext#constructionDepth()}.
+         */
+        final int[] constructionDepth = new int[1];
+
+        /**
+         * Driver of the objects created from values without recursion by the thread, see
+         * {@link ParallelCopyContext#getDriver()}.
+         */
+        ValuesDriver driver;
+
+        /**
+         * Objects which the thread completes for a copier which needs complete values.
+         */
+        final DeepCompletion deep = new DeepCompletion();
+
+        /**
+         * The last type whose constants the thread has found registered, see
+         * {@link ParallelCopyContext#registerConstants(Class)}; cleared after every task, so that the entry of a thread
+         * of the executor does not keep the class.
+         */
+        Class<?> registeredType;
+
+    }
+
+    /**
+     * The state of every thread which copies: one thread local of the context, it lives while the clone does.
      */
     @SuppressWarnings("ThreadLocalUsage")
-    private final ThreadLocal<CloneSlot> owner = new ThreadLocal<>();
+    private final ThreadLocal<ThreadState> threadStates = ThreadLocal.withInitial(ThreadState::new);
 
     /**
      * Types whose constants are registered as singletons. A type is added after the registration: until then every
@@ -68,7 +104,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     public ParallelCopyContext(CopierProvider copierProvider, Map<Object, Object> clones, ExecutorService executor) {
         super(copierProvider, new ConcurrentSlotMap(), clones);
-        this.tasks = new ParallelTasks(executor, slot -> runSecondPhase(slot, slot.original));
+        this.tasks = new ParallelTasks(executor, slot -> runSecondPhase(slot, slot.original), this::endOfTask);
     }
 
     @Override
@@ -76,13 +112,29 @@ public class ParallelCopyContext extends AbstractCopyContext {
         tasks.failure(e);
     }
 
+    /**
+     * The thread remembers the last type it has found registered: the objects of a graph are mostly of a few types,
+     * often of one type in a row.
+     */
     @HotPath
     @Override
     void registerConstants(Class<?> type) {
-        if (!typesWithConstants.contains(type)) {
-            registerConstantsOf(type);
-            typesWithConstants.add(type);
+        ThreadState state = threadStates.get();
+        if (state.registeredType != type) {
+            if (!typesWithConstants.contains(type)) {
+                registerConstantsOf(type);
+                typesWithConstants.add(type);
+            }
+            state.registeredType = type;
         }
+    }
+
+    /**
+     * Forgets what the thread of the executor keeps of the task it has run.
+     */
+    @HotPath
+    private void endOfTask() {
+        threadStates.get().registeredType = null;
     }
 
     @HotPath
@@ -91,26 +143,10 @@ public class ParallelCopyContext extends AbstractCopyContext {
         return new ConcurrentCloneSlot(original);
     }
 
-    /**
-     * Depth of the objects created whole nested in each other by the thread, see {@link #constructionDepth()}.
-     */
-    private final ThreadLocal<int[]> constructionDepth = ThreadLocal.withInitial(() -> new int[1]);
-
-    /**
-     * Driver of the objects created from values without recursion by the thread, see {@link #getDriver()}.
-     */
-    @SuppressWarnings("ThreadLocalUsage")
-    private final ThreadLocal<ValuesDriver> driver = new ThreadLocal<>();
-
-    /**
-     * Objects which the thread completes for a copier which needs complete values.
-     */
-    private final ThreadLocal<DeepCompletion> deepCompletion = ThreadLocal.withInitial(DeepCompletion::new);
-
     @HotPath
     @Override
     void met(CloneSlot slot) {
-        DeepCompletion deep = deepCompletion.get();
+        DeepCompletion deep = threadStates.get().deep;
         if (deep.isActive()) {
             if (!slot.isCompleted()) {
                 deep.add(slot);
@@ -125,7 +161,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     int notDeepCount() {
-        return deepCompletion.get().notDeep;
+        return threadStates.get().deep.notDeep;
     }
 
     /**
@@ -135,7 +171,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     void scheduleSecondPhase(CloneSlot slot) throws Exception {
-        DeepCompletion deep = deepCompletion.get();
+        DeepCompletion deep = threadStates.get().deep;
         if (deep.isActive()) {
             deep.add(slot);
         }
@@ -152,7 +188,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     @Override
     public <T> T copyComplete(T original) throws Exception {
-        DeepCompletion deep = deepCompletion.get();
+        DeepCompletion deep = threadStates.get().deep;
         int mark = deep.enter();
         boolean outerUncertain = deep.uncertain;
         int notDeepBefore = deep.notDeep;
@@ -204,39 +240,29 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @HotPath
     @Override
     int[] constructionDepth() {
-        return constructionDepth.get();
+        return threadStates.get().constructionDepth;
     }
 
     @Override
     ValuesDriver getDriver() {
-        return driver.get();
+        return threadStates.get().driver;
     }
 
     @Override
     void setDriver(ValuesDriver driver) {
-        if (driver != null) {
-            this.driver.set(driver);
-        }
-        else {
-            this.driver.remove();
-        }
+        threadStates.get().driver = driver;
     }
 
     @HotPath
     @Override
     CloneSlot getOwner() {
-        return owner.get();
+        return threadStates.get().owner;
     }
 
     @HotPath
     @Override
     void setOwner(CloneSlot owner) {
-        if (owner != null) {
-            this.owner.set(owner);
-        }
-        else {
-            this.owner.remove();
-        }
+        threadStates.get().owner = owner;
     }
 
     /**
@@ -248,7 +274,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
-        DeepCompletion deep = deepCompletion.get();
+        DeepCompletion deep = threadStates.get().deep;
         if (deep.isActive()) {
             deep.add(task);
         }
@@ -275,6 +301,9 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
         catch (Throwable e) {
             throw tasks.failureOfClone(e);
+        }
+        finally {
+            endOfTask();
         }
     }
 

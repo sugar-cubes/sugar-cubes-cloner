@@ -66,6 +66,11 @@ final class ParallelTasks {
     private final SecondPhase secondPhase;
 
     /**
+     * Run by the thread of the executor after every task.
+     */
+    private final Runnable endOfTask;
+
+    /**
      * Tasks which are running: counted when they start and when they end, also those which start after the copy has
      * stopped and do nothing.
      */
@@ -89,10 +94,12 @@ final class ParallelTasks {
      *
      * @param executor executor of the tasks
      * @param secondPhase the second phase of an object, which the context runs
+     * @param endOfTask run by the thread of the executor after every task
      */
-    ParallelTasks(ExecutorService executor, SecondPhase secondPhase) {
+    ParallelTasks(ExecutorService executor, SecondPhase secondPhase, Runnable endOfTask) {
         this.executor = executor;
         this.secondPhase = secondPhase;
+        this.endOfTask = endOfTask;
     }
 
     /**
@@ -142,6 +149,7 @@ final class ParallelTasks {
             return slot != null ? secondPhase.run(slot) : task.call();
         }
         finally {
+            endOfTask.run();
             running.decrement();
         }
     }

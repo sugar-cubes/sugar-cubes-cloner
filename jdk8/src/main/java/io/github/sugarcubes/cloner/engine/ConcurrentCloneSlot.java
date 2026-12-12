@@ -36,6 +36,11 @@ final class ConcurrentCloneSlot extends CloneSlot {
     private Thread busyThread;
 
     /**
+     * Number of threads waiting for a change: a change which nobody waits for notifies nobody.
+     */
+    private int waiters;
+
+    /**
      * Creates a slot for an object which is not copied yet.
      *
      * @param original original object
@@ -47,7 +52,9 @@ final class ConcurrentCloneSlot extends CloneSlot {
     @Override
     protected void signalChange() {
         // called under the monitor by the synchronized methods below
-        notifyAll();
+        if (waiters != 0) {
+            notifyAll();
+        }
     }
 
     @Override
@@ -55,7 +62,13 @@ final class ConcurrentCloneSlot extends CloneSlot {
     @SuppressWarnings("WaitNotInLoop")
     synchronized void awaitChange(Predicate<CloneSlot> ready, long timeoutMillis) throws InterruptedException {
         if (mustWait(ready)) {
-            wait(timeoutMillis);
+            waiters++;
+            try {
+                wait(timeoutMillis);
+            }
+            finally {
+                waiters--;
+            }
         }
     }
 
