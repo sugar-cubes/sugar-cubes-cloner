@@ -90,6 +90,11 @@ final class ParallelTasks {
          */
         int sinceShare;
 
+        /**
+         * Number of nested works of the thread for the copy, see {@link Host#enter()}.
+         */
+        int depth;
+
     }
 
     /**
@@ -311,14 +316,15 @@ final class ParallelTasks {
 
     /**
      * The task of a helper: does the shared work and sleeps without work until the copy ends. A thread of the
-     * executor which is interrupted leaves.
+     * executor which is interrupted leaves. A helper run by a thread which already works for the copy, by an executor
+     * which runs a task in the thread that submits it, leaves at once: the work it would wait for is up its stack.
      */
     private void help() {
         running.increment();
         Thread current = Thread.currentThread();
         LocalWork local = host.enter();
         try {
-            while (active && !finished && !current.isInterrupted()) {
+            while (local.depth == 1 && active && !finished && !current.isInterrupted()) {
                 Object[] batch = shared.poll();
                 if (batch != null) {
                     doShared(batch, local);

@@ -16,7 +16,9 @@
 package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -88,6 +90,60 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
         }
         finally {
             executor.shutdownNow();
+        }
+    }
+
+    /**
+     * Runs a task in the thread which submits it, as a pool with {@code CallerRunsPolicy} does when it is full.
+     */
+    static final class DirectExecutor extends AbstractExecutorService {
+
+        @Override
+        public void execute(Runnable command) {
+            command.run();
+        }
+
+        @Override
+        public void shutdown() {
+        }
+
+        @Override
+        public List<Runnable> shutdownNow() {
+            return Collections.emptyList();
+        }
+
+        @Override
+        public boolean isShutdown() {
+            return false;
+        }
+
+        @Override
+        public boolean isTerminated() {
+            return false;
+        }
+
+        @Override
+        public boolean awaitTermination(long timeout, TimeUnit unit) {
+            return true;
+        }
+
+    }
+
+    @Test
+    void executorWhichRunsTasksInTheSubmittingThreadClones() throws Exception {
+        ExecutorService caller = Executors.newSingleThreadExecutor();
+        try {
+            Cloner cloner = Cloners.builder().executor(new DirectExecutor()).build();
+            Node original = Node.tree(12);
+
+            // a helper run in the thread which works for the copy leaves at once
+            Node clone = caller.submit(() -> cloner.clone(original)).get(20, TimeUnit.SECONDS);
+
+            Assertions.assertNotSame(original, clone);
+            Assertions.assertEquals(depth(original), depth(clone));
+        }
+        finally {
+            caller.shutdownNow();
         }
     }
 

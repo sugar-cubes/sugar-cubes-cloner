@@ -79,13 +79,6 @@ public class ParallelCopyContext extends AbstractCopyContext {
          */
         Class<?> registeredType;
 
-        /**
-         * Number of nested works of the thread for the copy, see {@link ParallelTasks.Host#enter()}: the state is
-         * removed when the outermost ends, so that a thread of the executor neither keeps it nor collects stale
-         * entries of thread locals of earlier copies.
-         */
-        int depth;
-
     }
 
     /**
@@ -158,15 +151,16 @@ public class ParallelCopyContext extends AbstractCopyContext {
 
         @Override
         public ParallelTasks.LocalWork enter() {
-            ThreadState state = threadStates.get();
-            state.depth++;
-            return state.work;
+            ParallelTasks.LocalWork work = threadStates.get().work;
+            work.depth++;
+            return work;
         }
 
         @Override
         public void leave() {
-            ThreadState state = threadStates.get();
-            if (--state.depth == 0) {
+            // the state is removed when the outermost work ends, so that a thread of the executor neither keeps it nor
+            // collects stale entries of the thread locals of earlier copies
+            if (--threadStates.get().work.depth == 0) {
                 threadStates.remove();
             }
         }
