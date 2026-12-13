@@ -64,8 +64,8 @@ Cloner cloner = Cloners.builder()
 
 The parallel mode is experimental and pays off on large graphs only: on graphs of small objects it is slower than the
 sequential mode, the copy of every object costs more when threads share the graph. In the benchmark of the project
-(`ParallelBenchmark`, JDK 25, 6 CPUs) it was 1.5 to 3.2 times slower on graphs of up to 20000 objects, and faster on
-large graphs: 2.1 times with the common pool on a graph of 256000 objects, 1.2 times on a graph of large arrays.
+(`ParallelBenchmark`, JDK 25, 6 CPUs) it was 1.3 to 2.9 times slower on graphs of up to 20000 objects, and faster on
+large graphs: 2.5 times with the common pool on a graph of 256000 objects, 1.2 times on a graph of large arrays.
 
 Without an executor the parallel mode uses `ForkJoinPool.commonPool()`.
 
