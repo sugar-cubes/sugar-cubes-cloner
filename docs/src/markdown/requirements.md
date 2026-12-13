@@ -361,7 +361,8 @@ Assumptions:
 - A-1. No other thread changes the graph while it is cloned. The cloner does not lock the originals.
 - A-2. `hashCode()` and `equals()` of the keys of hash containers are consistent and do not fail on a key whose
   fields are copied.
-- A-3. The canonical constructor of a record accepts the copies of the values which the original holds.
+- A-3. The canonical constructor of a record accepts the copies of the values which the original holds and keeps
+  them: it changes no value and has no effects, see [Records](jdk-types.md#records).
 - A-4. The state of an object is in its fields. State kept elsewhere is named by the application in the
   configuration.
 

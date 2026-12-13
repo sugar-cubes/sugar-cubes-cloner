@@ -142,6 +142,20 @@ copy them into a set, also when the record shares a component with the rest of t
 copied before the record, while what it references was still waiting to be copied. A record in a reference cycle
 which needs itself ready is reported, see [Modes](modes.md#shared-references-and-cycles).
 
+The clone is equal to the original only if the canonical constructor keeps the values it gets: it may check them or
+copy a collection into an equal one. A constructor which changes a value (scales a number, appends to a string, wraps
+a list) changes it again in the clone; one which has effects (registers the record, counts, logs, takes a new
+identifier or the current time) has them again; a check which depends on the time or on other state may refuse the
+clone. A defensive copy (`List.copyOf()`) gives the clone a new collection, not the copy of the collection of the
+original, so the other objects of the clone which referenced the same collection do not share it with the record.
+Every constructor of a record ends in the canonical one, so a copier cannot avoid it either. For such a record:
+
+- share it, if its components are immutable: `typeAction(MyRecord.class, CopyAction.ORIGINAL)`, see
+  [Types](configuration.md#types);
+- give it a copier which passes the constructor the values it turns into those of the original, see
+  [Custom copiers](configuration.md#custom-copiers);
+- or keep the canonical constructor plain and move the conversion into a static factory method of the record.
+
 Records, immutable collections and capturing lambdas nested in each other may be nested to any depth, also through
 lists and objects copied by their fields, see [Depth of the graph](modes.md#depth-of-the-graph).
 
