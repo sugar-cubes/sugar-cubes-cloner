@@ -365,31 +365,18 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (references == null) {
             return;
         }
-        WalkMemory memory = walkMemory();
         Walk walk = new Walk(start);
         for (int k = 0; k < walk.slots.size(); k++) {
             CloneSlot slot = walk.slots.get(k);
-            if (memory != null && walk.settled(k, memory)) {
-                continue;
-            }
             if (!slot.isCompleted()) {
                 completeSlot(slot);
             }
-            if (walk.walksReferences(k, memory)) {
+            if (walk.walksReferences(k)) {
                 walk.from = k;
                 references.forEach(slot.original, copierOf(slot.original), walk);
             }
         }
-        walk.markDeeplyCompleted(memory);
-    }
-
-    /**
-     * Returns what the walks of the current thread have found, see {@link WalkMemory}.
-     *
-     * @return memory of the walks, {@code null} if the context does not walk
-     */
-    WalkMemory walkMemory() {
-        return null;
+        walk.markDeeplyCompleted();
     }
 
     /**
@@ -417,11 +404,6 @@ public abstract class AbstractCopyContext implements CopyContext {
          * Index of the object whose references are being collected.
          */
         int from;
-
-        /**
-         * The completed objects of the frontier of the memory have been added to the walk.
-         */
-        boolean frontierTaken;
 
         Walk(CloneSlot start) {
             slots.add(start);
@@ -459,45 +441,22 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
 
         /**
-         * Tells whether the object is settled in the memory, see {@link WalkMemory}: it is not walked again, the
-         * objects of the frontier completed since are.
+         * Tells whether the references of the object are walked: of a complete one, and of an incomplete one whose
+         * second phase has run and which waits for a hole, e.g. of an object given to the driver by the second phase,
+         * which has allocated other objects of it to complete. Not of an object whose second phase is running up the
+         * stack: it is in a reference cycle with the value, and the objects it has met so far would be walked by every
+         * value of the cycle again. An incomplete object is not deep.
          *
          * @param index index of the object
-         * @param memory memory of the walks
-         * @return {@code true} if the object is settled
-         */
-        boolean settled(int index, WalkMemory memory) {
-            if (!memory.settled.contains(slots.get(index))) {
-                return false;
-            }
-            incomplete(index);
-            if (!frontierTaken) {
-                // what is new below a settled object is reachable through the objects of the frontier completed since
-                frontierTaken = true;
-                memory.takeCompleted().forEach(this::add);
-            }
-            return true;
-        }
-
-        /**
-         * Tells whether the references of the object are walked: of a complete one, and of an incomplete one which is
-         * created, e.g. waiting for a hole of an object given to the driver by its second phase, which has allocated
-         * other objects of it to complete. An incomplete object is not deep, and in the frontier of the memory.
-         *
-         * @param index index of the object
-         * @param memory memory of the walks, may be {@code null}
          * @return {@code true} if the references are walked
          */
-        boolean walksReferences(int index, WalkMemory memory) {
+        boolean walksReferences(int index) {
             CloneSlot slot = slots.get(index);
             if (slot.isCompleted()) {
                 return true;
             }
             incomplete(index);
-            if (memory != null) {
-                memory.addFrontier(slot);
-            }
-            return slot.getClone() != null;
+            return slot.getClone() != null && !slot.isBusyByCurrentThread();
         }
 
         void incomplete(int index) {
@@ -506,22 +465,14 @@ public abstract class AbstractCopyContext implements CopyContext {
 
         /**
          * Marks deeply complete the objects from which no incomplete object is reachable: follows the references back
-         * from the incomplete objects. The other complete objects are settled in the memory.
-         *
-         * @param memory memory of the walks, may be {@code null}
+         * from the incomplete objects.
          */
-        void markDeeplyCompleted(WalkMemory memory) {
+        void markDeeplyCompleted() {
             if (!notDeep.isEmpty()) {
                 spreadNotDeep();
             }
-            for (int k = 0; k < slots.size(); k++) {
-                CloneSlot slot = slots.get(k);
-                if (!notDeep.get(k)) {
-                    slot.deeplyCompleted();
-                }
-                else if (memory != null && slot.isCompleted() && slot.getClone() != null) {
-                    memory.settled.add(slot);
-                }
+            for (int k = notDeep.nextClearBit(0); k < slots.size(); k = notDeep.nextClearBit(k + 1)) {
+                slots.get(k).deeplyCompleted();
             }
         }
 

@@ -61,8 +61,7 @@ final class SingleThreadCloneSlot extends CloneSlot {
 
     @Override
     protected void signalChange() {
-        // nobody waits, a walk may watch the slot
-        tellWatcher();
+        // nobody waits
     }
 
     @Override

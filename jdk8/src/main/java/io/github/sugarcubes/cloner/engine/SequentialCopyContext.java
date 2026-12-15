@@ -61,11 +61,6 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     private int notDeep;
 
     /**
-     * See {@link #walkMemory()}, created by the first walk.
-     */
-    private WalkMemory walkMemory;
-
-    /**
      * Creates an object instance.
      *
      * @param copierProvider copier provider
@@ -159,14 +154,6 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     @Override
     int notDeepCount() {
         return notDeep;
-    }
-
-    @Override
-    WalkMemory walkMemory() {
-        if (walkMemory == null) {
-            walkMemory = new WalkMemory(true);
-        }
-        return walkMemory;
     }
 
     /**

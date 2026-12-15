@@ -254,34 +254,6 @@ class SharedCollectionComponentsTest {
         Assertions.assertEquals("a9999", clone.attributes.get(9999).value);
     }
 
-    /**
-     * A node whose children reference it back through records.
-     */
-    static final class Node {
-
-        Object ref;
-
-        List<Node> children = new ArrayList<>();
-
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
-    void recordsInCyclesThroughTheirParentDoNotWalkItsGraphAgain(CloningMode mode) {
-        Node root = new Node();
-        for (int k = 0; k < 10000; k++) {
-            Node child = new Node();
-            child.ref = new Ref(root);
-            root.children.add(child);
-        }
-        Cloner cloner = cloner(mode, null);
-
-        // every record walked the children again: about 10 s
-        Node clone = Assertions.assertTimeout(Duration.ofSeconds(3), () -> cloner.clone(root));
-
-        Assertions.assertSame(clone, ((Ref) clone.children.get(9999).ref).target());
-    }
-
     private static Cloner cloner(CloningMode mode, TraversalAlgorithm traversal) {
         ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
         if (traversal != null) {

@@ -104,11 +104,6 @@ abstract class CloneSlot {
          */
         private CloneSlot[] blockers = NO_SLOTS;
 
-        /**
-         * Memory of the walks told when the slot is completed, see {@link #watchCompletion(WalkMemory)}.
-         */
-        private WalkMemory watcher;
-
     }
 
     /**
@@ -185,28 +180,6 @@ abstract class CloneSlot {
      */
     final int state() {
         return state;
-    }
-
-    /**
-     * Tells the memory of the walks of a single thread when the slot is completed: the slot is incomplete in its
-     * frontier.
-     *
-     * @param memory memory of the walks
-     */
-    final void watchCompletion(WalkMemory memory) {
-        rare().watcher = memory;
-    }
-
-    /**
-     * Tells the memory of the walks that the slot is completed if it watches the slot, see
-     * {@link #watchCompletion(WalkMemory)}; called by {@link #signalChange()} of a single-thread slot.
-     */
-    final void tellWatcher() {
-        Rare known = rare;
-        if (known != null && known.watcher != null && is(COMPLETED)) {
-            known.watcher.completed(this);
-            known.watcher = null;
-        }
     }
 
     private Rare rare() {

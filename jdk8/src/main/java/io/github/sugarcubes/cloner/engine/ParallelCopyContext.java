@@ -69,11 +69,6 @@ public class ParallelCopyContext extends AbstractCopyContext {
         final DeepCompletion deep = new DeepCompletion();
 
         /**
-         * What the walks of the thread have found, created by the first walk.
-         */
-        WalkMemory walkMemory;
-
-        /**
          * The work which the thread does itself unless it gives it to the other threads, see {@link ParallelTasks}.
          */
         final ParallelTasks.LocalWork work = new ParallelTasks.LocalWork();
@@ -276,15 +271,6 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     int[] constructionDepth() {
         return threadStates.get().constructionDepth;
-    }
-
-    @Override
-    WalkMemory walkMemory() {
-        ThreadState state = threadStates.get();
-        if (state.walkMemory == null) {
-            state.walkMemory = new WalkMemory(false);
-        }
-        return state.walkMemory;
     }
 
     @Override
