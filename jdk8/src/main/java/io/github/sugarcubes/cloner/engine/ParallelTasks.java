@@ -126,9 +126,9 @@ final class ParallelTasks {
     private final int maxHelpers;
 
     /**
-     * The task of a helper, the same for every helper.
+     * Tasks of the helpers given to the executor, which drop the copy when it ends, see {@link ParallelHelper}.
      */
-    private final Runnable helper = this::help;
+    private final Queue<ParallelHelper> submitted = new ConcurrentLinkedQueue<>();
 
     /**
      * Helpers which are running: counted when they start and when they end, also those which start after the copy
@@ -278,6 +278,8 @@ final class ParallelTasks {
     private void startHelper() {
         for (int count; (count = helpers.get()) < maxHelpers; ) {
             if (helpers.compareAndSet(count, count + 1)) {
+                ParallelHelper helper = new ParallelHelper(this);
+                submitted.add(helper);
                 try {
                     executor.execute(helper);
                 }
@@ -319,7 +321,7 @@ final class ParallelTasks {
      * executor which is interrupted leaves. A helper run by a thread which already works for the copy, by an executor
      * which runs a task in the thread that submits it, leaves at once: the work it would wait for is up its stack.
      */
-    private void help() {
+    void help() {
         running.increment();
         Thread current = Thread.currentThread();
         LocalWork local = host.enter();
@@ -509,6 +511,9 @@ final class ParallelTasks {
     void finish() {
         finished = true;
         wakeSleepers();
+        // a helper which the executor has not started yet must not keep the copy
+        submitted.forEach(ParallelHelper::drop);
+        submitted.clear();
     }
 
     private void wakeSleepers() {

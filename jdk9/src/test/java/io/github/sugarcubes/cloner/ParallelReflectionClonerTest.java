@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -22,6 +23,7 @@ import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -88,6 +90,31 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
 
             Assertions.assertNotSame(original, clone);
             Assertions.assertEquals(depth(original), depth(clone));
+        }
+        finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void helperWaitingInTheQueueDoesNotKeepTheCopy() throws Exception {
+        ThreadPoolExecutor executor = (ThreadPoolExecutor) Executors.newFixedThreadPool(1);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            Node original = Node.tree(12);
+
+            // the helpers of the copy wait in the queue while the only thread of the pool clones
+            WeakReference<Node> clone = executor.submit(() -> {
+                WeakReference<Node> reference = new WeakReference<>(cloner.clone(original));
+                Assertions.assertFalse(executor.getQueue().isEmpty());
+                for (int k = 0; k < 50 && reference.get() != null; k++) {
+                    System.gc();
+                    Thread.sleep(10);
+                }
+                return reference;
+            }).get(60, TimeUnit.SECONDS);
+
+            Assertions.assertNull(clone.get());
         }
         finally {
             executor.shutdownNow();
