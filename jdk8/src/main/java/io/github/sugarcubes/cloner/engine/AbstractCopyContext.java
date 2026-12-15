@@ -375,15 +375,10 @@ public abstract class AbstractCopyContext implements CopyContext {
             if (!slot.isCompleted()) {
                 completeSlot(slot);
             }
-            if (!slot.isCompleted() || slot.getClone() == null) {
-                walk.incomplete(k);
-                if (memory != null) {
-                    memory.addFrontier(slot);
-                }
-                continue;
+            if (walk.walksReferences(k, memory)) {
+                walk.from = k;
+                references.forEach(slot.original, copierOf(slot.original), walk);
             }
-            walk.from = k;
-            references.forEach(slot.original, copierOf(slot.original), walk);
         }
         walk.markDeeplyCompleted(memory);
     }
@@ -482,6 +477,27 @@ public abstract class AbstractCopyContext implements CopyContext {
                 memory.takeCompleted().forEach(this::add);
             }
             return true;
+        }
+
+        /**
+         * Tells whether the references of the object are walked: of a complete one, and of an incomplete one which is
+         * created, e.g. waiting for a hole of an object given to the driver by its second phase, which has allocated
+         * other objects of it to complete. An incomplete object is not deep, and in the frontier of the memory.
+         *
+         * @param index index of the object
+         * @param memory memory of the walks, may be {@code null}
+         * @return {@code true} if the references are walked
+         */
+        boolean walksReferences(int index, WalkMemory memory) {
+            CloneSlot slot = slots.get(index);
+            if (slot.isCompleted()) {
+                return true;
+            }
+            incomplete(index);
+            if (memory != null) {
+                memory.addFrontier(slot);
+            }
+            return slot.getClone() != null;
         }
 
         void incomplete(int index) {

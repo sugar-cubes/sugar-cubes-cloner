@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.IntSupplier;
 
@@ -237,6 +238,61 @@ class DeepGraphTest {
                 length++;
             }
             assertThat(length, is(DEPTH));
+        }
+    }
+
+
+    /**
+     * Records the list it gets.
+     */
+    record Reader(List<Object> list, String seen) {
+
+        Reader(List<Object> list) {
+            this(list, null);
+        }
+
+        Reader {
+            seen = String.valueOf(list);
+        }
+
+    }
+
+    record Leaf(String name) {
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void listBelowAListWaitingForARecordIsCompleteBeyondTheDepth(CloningMode mode) {
+        // the traversal is chosen in the sequential mode only
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+            if (traversal != null) {
+                builder.traversalAlgorithm(traversal);
+            }
+            Cloner cloner = builder.build();
+            for (int depth : new int[] {10, 63, 64, 65, 200}) {
+                // the list in the middle gives its record to the driver beyond the depth and waits for it; the list
+                // below it was allocated by its second phase and must be filled before the reader is created
+                List<Object> inner = new ArrayList<>(Arrays.asList(new Leaf("leaf"), new ArrayList<>(List.of("x"))));
+                List<Object> outer = new ArrayList<>(List.of(inner));
+                Cons chain = new Cons(new Reader(outer), null);
+                for (int k = 0; k < depth; k++) {
+                    chain = new Cons(k, chain);
+                }
+                Holder holder = new Holder();
+                holder.value = chain;
+                Object[] original = {outer, holder};
+
+                Object[] clone = cloner.clone(original);
+
+                Cons last = (Cons) ((Holder) clone[1]).value;
+                while (last.tail() != null) {
+                    last = last.tail();
+                }
+                assertThat(traversal + ", depth " + depth, ((Reader) last.head()).seen(), is("[[Leaf[name=leaf], [x]]]"));
+            }
         }
     }
 
