@@ -143,10 +143,9 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
             if (!slot.isCompleted()) {
                 queue.offer(slot);
             }
-            // completed before, or being completed up the stack: what it references may wait
-            if (slot.isCompleted() || slot.isBusy()) {
-                uncertain = true;
-            }
+            // completed before, being completed up the stack, or waiting for a hole which the queue does not fill,
+            // e.g. a record given to the driver: what it references may wait
+            uncertain = true;
         }
     }
 

@@ -296,4 +296,162 @@ class DeepGraphTest {
         }
     }
 
+
+    record Customer(String name) {
+    }
+
+    record Address(Customer owner, String city) {
+    }
+
+    record Group(List<Customer> members, int size) {
+
+        Group(List<Customer> members) {
+            this(members, 0);
+        }
+
+        Group {
+            size = members.size();
+        }
+
+    }
+
+    /**
+     * An object copied by its fields with two records, the second one needs the first.
+     */
+    static final class Order {
+
+        Customer customer;
+
+        Object second;
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void recordWhichNeedsAnotherOneGivenToTheDriverIsNotACycle(CloningMode mode) {
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+            if (traversal != null) {
+                builder.traversalAlgorithm(traversal);
+            }
+            Cloner cloner = builder.build();
+            for (int depth : new int[] {10, 64, 65, 66, 200}) {
+                for (boolean throughList : new boolean[] {false, true}) {
+                    // the second phase of the order gives both records to the driver beyond the depth
+                    Order order = new Order();
+                    order.customer = new Customer("c");
+                    order.second = throughList ? new Group(new ArrayList<>(List.of(order.customer)))
+                        : new Address(order.customer, "city");
+                    Cons chain = new Cons(order, null);
+                    for (int k = 0; k < depth; k++) {
+                        chain = new Cons(k, chain);
+                    }
+                    String name = traversal + ", depth " + depth + ", through a list: " + throughList;
+
+                    Cons clone = cloner.clone(chain);
+
+                    while (clone.tail() != null) {
+                        clone = clone.tail();
+                    }
+                    Order orderClone = (Order) clone.head();
+                    if (throughList) {
+                        assertThat(name, ((Group) orderClone.second).size(), is(1));
+                        assertThat(name, ((Group) orderClone.second).members().get(0), sameInstance(orderClone.customer));
+                    }
+                    else {
+                        assertThat(name, ((Address) orderClone.second).owner(), sameInstance(orderClone.customer));
+                    }
+                }
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void listOfARecordAndAnotherOneWhichNeedsItIsNotACycle(CloningMode mode) {
+        record Pair(Leaf first, String note) {
+        }
+        for (int depth : new int[] {10, 64, 100}) {
+            Leaf leaf = new Leaf("a");
+            Cons chain = new Cons(new ArrayList<>(List.of(leaf, new Pair(leaf, "the same leaf"))), null);
+            for (int k = 0; k < depth; k++) {
+                chain = new Cons(k, chain);
+            }
+
+            Cons clone = Cloners.builder().mode(mode).build().clone(chain);
+
+            while (clone.tail() != null) {
+                clone = clone.tail();
+            }
+            List<?> list = (List<?>) clone.head();
+            assertThat("depth " + depth, ((Pair) list.get(1)).first(), sameInstance(list.get(0)));
+        }
+    }
+
+
+    /**
+     * A link of a chain copied by its fields, which may also refer to an object further down.
+     */
+    static final class FieldsLink {
+
+        Object shortcut;
+
+        Object next;
+
+    }
+
+    /**
+     * A link of a chain created from values: its constructor checks that the chain below it is complete.
+     */
+    record CheckedLink(Object shortcut, Object next) {
+
+        CheckedLink {
+            for (Object link = next; !(link instanceof String); ) {
+                Object below = link instanceof CheckedLink checked ? checked.next() : ((FieldsLink) link).next;
+                if (below == null) {
+                    throw new IllegalStateException("The chain below the record is not complete");
+                }
+                link = below;
+            }
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void chainWithAShortcutBeyondTheDepthIsCompleteForTheRecords(CloningMode mode) {
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+            if (traversal != null) {
+                builder.traversalAlgorithm(traversal);
+            }
+            // the object at 10 refers to the record at 1 too: the record is given to the driver by the second phase
+            // of the object at 0 deep down, the records up the chain need it complete
+            List<Object> links = new ArrayList<>();
+            Object next = "leaf";
+            for (int k = 0; k < 150; k++) {
+                Object shortcut = k == 10 ? links.get(1) : "s";
+                if (k % 2 == 0) {
+                    FieldsLink link = new FieldsLink();
+                    link.shortcut = shortcut;
+                    link.next = next;
+                    next = link;
+                }
+                else {
+                    next = new CheckedLink(shortcut, next);
+                }
+                links.add(next);
+            }
+            Object[] original = {next};
+
+            Object[] clone = builder.build().clone(original);
+
+            assertThat(String.valueOf(traversal), clone[0], instanceOf(CheckedLink.class));
+        }
+    }
+
 }

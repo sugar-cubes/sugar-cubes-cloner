@@ -456,6 +456,11 @@ public abstract class AbstractCopyContext implements CopyContext {
                 return true;
             }
             incomplete(index);
+            ValuesDriver driver = getDriver();
+            if (driver != null) {
+                // a record it waits for, given to the driver, is created before the value
+                driver.raiseBlockers(slot);
+            }
             return slot.getClone() != null && !slot.isBusyByCurrentThread();
         }
 

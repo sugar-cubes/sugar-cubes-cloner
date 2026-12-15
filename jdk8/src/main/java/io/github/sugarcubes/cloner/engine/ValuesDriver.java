@@ -58,6 +58,12 @@ final class ValuesDriver {
      */
     private final ArrayDeque<Object> deferredOrder = new ArrayDeque<>();
 
+    /**
+     * Frames given by second phases which wait under the top of {@link #frames} and have not started, by their
+     * originals: the frame on top may need them before.
+     */
+    private final IdentityHashMap<Object, Frame> waiting = new IdentityHashMap<>();
+
     private ValuesDriver(AbstractCopyContext context) {
         this.context = context;
     }
@@ -97,6 +103,17 @@ final class ValuesDriver {
          */
         int notDeep = -1;
 
+        /**
+         * The frame has been on top of the stack: it copies its components.
+         */
+        boolean started;
+
+        /**
+         * A component was incomplete when the object was to be created, and frames which had not started were moved
+         * above: the incomplete components are completed again before the object is created.
+         */
+        boolean completeAgain;
+
         Frame(ValuesCopier<Object> copier, Object original, CloneSlot slot) {
             this.copier = copier;
             this.original = original;
@@ -109,7 +126,9 @@ final class ValuesDriver {
     }
 
     /**
-     * Creates the clone of the object and of the objects created from values nested in it.
+     * Creates the clone of the object and of the objects created from values nested in it. If the thread runs a
+     * driver already, e.g. a component of one of its frames is created on the way, the object gets a frame on top of
+     * its stack: the objects given to the driver by second phases before are created first if the object needs them.
      *
      * @param <T> type
      * @param context context of the copy
@@ -120,14 +139,18 @@ final class ValuesDriver {
      */
     @SuppressWarnings("unchecked")
     static <T> T create(AbstractCopyContext context, ValuesCopier<T> copier, T original) throws Exception {
-        ValuesDriver outer = context.getDriver();
+        Frame root = new Frame((ValuesCopier<Object>) copier, original, null);
+        ValuesDriver running = context.getDriver();
+        if (running != null) {
+            return (T) running.run(root);
+        }
         ValuesDriver driver = new ValuesDriver(context);
         context.setDriver(driver);
         try {
-            return (T) driver.run(new Frame((ValuesCopier<Object>) copier, original, null));
+            return (T) driver.run(root);
         }
         finally {
-            context.setDriver(outer);
+            context.setDriver(null);
         }
     }
 
@@ -151,8 +174,15 @@ final class ValuesDriver {
             while (true) {
                 activateDeferred();
                 Frame frame = frames.peek();
+                if (!frame.started) {
+                    frame.started = true;
+                    waiting.remove(frame.original);
+                }
                 if (frame.index < frame.originals.length) {
                     next(frame);
+                    continue;
+                }
+                if (!readyToCreate(frame)) {
                     continue;
                 }
                 Object clone = frame.copier.create(frame.original, frame.originals, frame.rules, frame.copies, context);
@@ -182,8 +212,57 @@ final class ValuesDriver {
             Frame frame = deferred.remove(original);
             if (frame != null) {
                 push(frame);
+                waiting.put(original, frame);
             }
         }
+    }
+
+    /**
+     * Before the object of the frame is created: if a component is incomplete because it waits for a frame given by a
+     * second phase, which waits under the top without having started, moves that frame to the top, so it is created
+     * first, and the component is completed again after it; a frame which has started and is waited for is a reference
+     * cycle.
+     *
+     * @return {@code true} if the object may be created now
+     * @throws Exception if copying fails
+     */
+    private boolean readyToCreate(Frame frame) throws Exception {
+        boolean again = frame.completeAgain;
+        boolean raised = false;
+        for (int k = 0; k < frame.originals.length; k++) {
+            if (frame.rules[k] != ValuesCopier.Rule.COPY || context.isComplete(frame.originals[k])) {
+                continue;
+            }
+            if (again) {
+                frame.copies[k] = ValuesCopier.copyOf(frame.rules[k], frame.originals[k], context);
+            }
+            else if (!waiting.isEmpty()) {
+                raised |= raiseBlockers(context.slotOf(frame.originals[k]));
+            }
+        }
+        frame.completeAgain = raised;
+        return !again && !raised;
+    }
+
+    /**
+     * Moves to the top the frames which the holes of an incomplete object wait for, if they wait under the top without
+     * having started: the object is completed after they are created. Called also by the walk which completes what a
+     * value references, see {@link AbstractCopyContext#completeDeeply(CloneSlot)}.
+     *
+     * @param slot slot of an incomplete object
+     * @return {@code true} if a frame was moved
+     */
+    boolean raiseBlockers(CloneSlot slot) {
+        boolean raised = false;
+        for (CloneSlot blocker : slot.getBlockers()) {
+            Frame waited = waiting.get(blocker.original);
+            if (waited != null && frames.peek() != waited) {
+                frames.removeFirstOccurrence(waited);
+                frames.push(waited);
+                raised = true;
+            }
+        }
+        return raised;
     }
 
     private void push(Frame frame) {
@@ -221,7 +300,18 @@ final class ValuesDriver {
         if (slot != null) {
             return new Frame((ValuesCopier<Object>) context.copierOf(value), value, slot);
         }
-        return value != null ? deferred.remove(value) : null;
+        if (value == null) {
+            return null;
+        }
+        Frame frame = deferred.remove(value);
+        if (frame == null) {
+            // given by a second phase, waiting under the top without having started: moved to the top
+            frame = waiting.remove(value);
+            if (frame != null) {
+                frames.removeFirstOccurrence(frame);
+            }
+        }
+        return frame;
     }
 
     /**
@@ -242,6 +332,7 @@ final class ValuesDriver {
         }
         deferred.clear();
         deferredOrder.clear();
+        waiting.clear();
     }
 
 }

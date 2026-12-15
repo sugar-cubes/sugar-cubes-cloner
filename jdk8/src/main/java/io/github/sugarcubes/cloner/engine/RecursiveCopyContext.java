@@ -48,6 +48,26 @@ public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
         super(copierProvider, clones, tables);
     }
 
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Beyond {@link #MAX_CREATION_DEPTH} the objects created from values are created by the driver of the thread,
+     * see {@link ValuesDriver}, not nested: an object met through the value may wait for one of them, so the value is
+     * walked as in the other modes.</p>
+     */
+    @HotPath
+    @Override
+    public <T> T copyComplete(T original) throws Exception {
+        T clone = super.copyComplete(original);
+        if (getDriver() != null && clone != null && clone != original) {
+            CloneSlot slot = slotOf(original);
+            if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
+                completeDeeply(slot);
+            }
+        }
+        return clone;
+    }
+
     @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
