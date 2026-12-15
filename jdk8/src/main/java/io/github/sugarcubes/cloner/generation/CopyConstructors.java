@@ -72,11 +72,19 @@ public final class CopyConstructors {
      *
      * @param <T> type
      * @param type class
-     * @return constructor or empty if the class has none
+     * @return constructor or empty if the class has none, or if its constructors cannot be listed: a constructor has a
+     *     parameter of a class which is absent at run time, an optional dependency
      */
     @SuppressWarnings("unchecked")
     public static <T> Optional<Constructor<T>> find(Class<T> type) {
-        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
+        Constructor<?>[] constructors;
+        try {
+            constructors = type.getDeclaredConstructors();
+        }
+        catch (NoClassDefFoundError e) {
+            return Optional.empty();
+        }
+        for (Constructor<?> constructor : constructors) {
             if (Arrays.equals(constructor.getParameterTypes(), new Class<?>[] {CopyConstructors.class, type,
                 CopyContext.class})) {
                 return Optional.of((Constructor<T>) constructor);
