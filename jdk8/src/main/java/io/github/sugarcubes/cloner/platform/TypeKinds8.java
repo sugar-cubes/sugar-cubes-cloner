@@ -202,7 +202,11 @@ class TypeKinds8 implements TypeKinds {
         "java.util.Hashtable$Enumerator",
         "java.util.concurrent.ConcurrentHashMap$Traverser",
         "java.util.IdentityHashMap$IdentityHashMapIterator", "java.util.IdentityHashMap$IdentityHashMapSpliterator",
-        "java.util.concurrent.ArrayBlockingQueue$Itr"
+        "java.util.concurrent.ArrayBlockingQueue$Itr",
+        // an index of the probe table of Set.of() and Map.of(), which the clone fills otherwise; anonymous classes on
+        // JDK 9 and 10, absent later
+        "java.util.ImmutableCollections$SetN$SetNIterator", "java.util.ImmutableCollections$MapN$MapNIterator",
+        "java.util.ImmutableCollections$SetN$1", "java.util.ImmutableCollections$MapN$1$1"
     ));
 
     /**

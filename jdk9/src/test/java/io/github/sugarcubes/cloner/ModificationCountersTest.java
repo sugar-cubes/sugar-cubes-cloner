@@ -105,8 +105,8 @@ class ModificationCountersTest {
         for (Object iterator : iterators) {
             UncopyableObjectException e = Assertions.assertThrows(UncopyableObjectException.class,
                 () -> cloner.clone(iterator), iterator.getClass().getName());
-            Assertions.assertTrue(e.getMessage().contains("an iterator of a linked list, a deque or a hash table"),
-                e.getMessage());
+            Assertions.assertTrue(e.getMessage().contains(
+                "an iterator of a linked list, a deque, a hash table or an immutable set or map"), e.getMessage());
         }
     }
 

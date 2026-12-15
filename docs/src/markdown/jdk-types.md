@@ -122,9 +122,9 @@ the application which does not override `clone()`, e.g. a test double, is copied
 which accepts nulls and answers `contains(null)`, is such a list too. Hash-based collections are rebuilt after their elements
 are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
 of the original, so its views copied with it keep working, and so do the copied iterators of an `ArrayList` or a
-`Vector`, which keep an index. An iterator or a spliterator of a linked list, a deque or a hash table keeps a position
-in the structure of the original (a node, an index of the array, a bucket), which the rebuilt clone does not have: it
-is not copied, cloning fails with `UncopyableObjectException` as for the live objects. Clear the field which holds it
+`Vector`, which keep an index. An iterator or a spliterator of a linked list, a deque, a hash table or an immutable
+set or map of more than two elements keeps a position in the structure of the original (a node, an index of the
+array, a bucket), which the rebuilt clone does not have: it is not copied, cloning fails with `UncopyableObjectException` as for the live objects. Clear the field which holds it
 (`CopyAction.CLEAR`) or give it a copier. A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
 copied by its fields, keeping its own state, and rebuilt by its own `put()` after the whole graph is copied if a key
 is not found in it, e.g. a key hashed by identity; if its `clear()` or `put()` refuses, cloning fails with a

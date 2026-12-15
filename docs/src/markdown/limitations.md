@@ -27,7 +27,8 @@ gets: `CopyAction.ORIGINAL` shares the object, `CopyAction.CLEAR` leaves `null`,
 | databases             | JDBC `Connection`, `Statement`, `ResultSet` (not `RowSet`), `PooledConnection`                                     |
 
 Iterators and spliterators of `LinkedList`, `ArrayDeque`, the hash tables (`HashMap`, `HashSet`, `LinkedHashMap`,
-`Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`) and `ArrayBlockingQueue` fail too: the clone of the collection is
+`Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`), the sets and maps of `Set.of()` and `Map.of()` of more than two
+elements and `ArrayBlockingQueue` fail too: the clone of the collection is
 built again from its elements, and the iterator keeps a position in the structure of the original, see
 [JDK types](jdk-types.md#rebuilt-collections).
 

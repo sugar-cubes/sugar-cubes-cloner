@@ -31,6 +31,9 @@ import java.util.Date;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.Spliterator;
 import java.util.TreeMap;
 import java.util.concurrent.ArrayBlockingQueue;
 
@@ -151,6 +154,26 @@ class JdkDefaultsTest {
 
         // the copy would fail later: the clone of the queue does not know it
         Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(new Object[] {queue, iterator}));
+    }
+
+
+    @Test
+    void iteratorsOfImmutableSetsAndMapsAreNotCopied() {
+        Set<Object> set = Set.of(new Object(), new Object(), new Object(), new Object());
+        Map<Object, Integer> map = Map.of(new Object(), 1, new Object(), 2, new Object(), 3);
+        Iterator<Object> setIterator = set.iterator();
+        setIterator.next();
+        Iterator<Map.Entry<Object, Integer>> entries = map.entrySet().iterator();
+        entries.next();
+
+        // the clone of the collection is built again: the index of its table is another one, the copy skipped and
+        // repeated elements
+        Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(new Object[] {set, setIterator}));
+        Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(new Object[] {map, entries}));
+        // a spliterator takes the iterator when it starts
+        Spliterator<Object> spliterator = set.spliterator();
+        spliterator.tryAdvance(element -> { });
+        Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(new Object[] {set, spliterator}));
     }
 
 }
