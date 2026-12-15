@@ -18,9 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import io.github.sugarcubes.cloner.ObjectCopier;
@@ -31,10 +29,13 @@ import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
  * The objects which an original references, as far as its copier is one of the engine, which a copy context completes
- * before a record reads through them: the components of an object created from values, the elements of an
- * array, a collection or a map, the reference fields otherwise. An object of a copier of the user, or one which copies
- * itself ({@link io.github.sugarcubes.cloner.Copyable}), is not looked into: its copier decides what the clone
- * references, and a collection of a framework may load its elements when it is iterated.
+ * before a record reads through them: the components of an object created from values, the elements of an array or
+ * of a container which its copier builds again from the elements, the reference fields otherwise, also of a
+ * collection copied by its fields (a {@code TreeSet}, a wrapper of {@code Collections}, a collection of the
+ * application), whose clone is made of the copies of its inner objects, not of its elements. A collection copied by
+ * its fields is not iterated: a collection of a framework may load its elements when it is iterated. An object of a
+ * copier of the user, or one which copies itself ({@link io.github.sugarcubes.cloner.Copyable}), is not looked into:
+ * its copier decides what the clone references.
  *
  * @author Maxim Butov
  */
@@ -72,43 +73,39 @@ final class References {
      */
     @SuppressWarnings("unchecked")
     void forEach(Object original, ObjectCopier<?> copier, Consumer<Object> action) throws Exception {
-        if (!isOfEngine(copier)) {
+        ObjectCopier<?> chosen = ChoosingCopier.chooseFor(original, copier);
+        if (!isOfEngine(chosen)) {
             return;
         }
-        if (copier instanceof ValuesCopier) {
-            forEachOf(((ValuesCopier<Object>) copier).model.read(original), action);
+        if (chosen instanceof ValuesCopier) {
+            forEachOf(((ValuesCopier<Object>) chosen).model.read(original), action);
         }
         else if (original instanceof Object[]) {
             forEachOf((Object[]) original, action);
         }
-        else if (original instanceof Map || original instanceof Collection) {
-            forEachElement(original, action);
+        else if (chosen instanceof ContainerCopier) {
+            forEachOf(((ContainerCopier<Object>) chosen).elements(original), action);
+        }
+        else if (chosen instanceof HashContainerCopier) {
+            // built again from the elements, or copied by the fields when the hash codes of the keys are not known
+            // at once: the objects of the other way have no clones and are skipped
+            forEachOf(((HashContainerCopier<Object>) chosen).elementsIfRebuildable(original), action);
+            forEachField(original, action);
         }
         else if (!original.getClass().isArray()) {
-            for (FieldAdapter field : fields.get(original.getClass())) {
-                action.accept(field.getObject(original));
-            }
+            forEachField(original, action);
+        }
+    }
+
+    private void forEachField(Object original, Consumer<Object> action) throws Exception {
+        for (FieldAdapter field : fields.get(original.getClass())) {
+            action.accept(field.getObject(original));
         }
     }
 
     private static void forEachOf(Object[] values, Consumer<Object> action) {
         for (Object value : values) {
             action.accept(value);
-        }
-    }
-
-    /**
-     * The keys and the values of a map, the elements of a collection.
-     */
-    private static void forEachElement(Object container, Consumer<Object> action) {
-        if (container instanceof Map) {
-            ((Map<?, ?>) container).forEach((key, value) -> {
-                action.accept(key);
-                action.accept(value);
-            });
-        }
-        else {
-            ((Collection<?>) container).forEach(action);
         }
     }
 

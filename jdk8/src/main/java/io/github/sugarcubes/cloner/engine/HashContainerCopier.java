@@ -44,6 +44,8 @@ import io.github.sugarcubes.cloner.util.HotPath;
  */
 public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
 
+    private static final Object[] NO_ELEMENTS = new Object[0];
+
     private final ContainerCopier<T> rebuilding;
 
     private final Supplier<TwoPhaseObjectCopier<T>> fields;
@@ -128,6 +130,17 @@ public class HashContainerCopier<T> extends TwoPhaseObjectCopier<T> {
             rebuildIfKeysNotFound(original, clone);
             return null;
         });
+    }
+
+    /**
+     * Lists the elements of the container if it may be built again from them; a subclass is copied by its fields
+     * only, and its elements are not listed, which might run its own code.
+     *
+     * @param original original container
+     * @return elements, keys and values in turn for a map, none for a subclass
+     */
+    Object[] elementsIfRebuildable(T original) {
+        return rebuildable ? model.elements(original) : NO_ELEMENTS;
     }
 
     /**

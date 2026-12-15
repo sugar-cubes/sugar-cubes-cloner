@@ -85,6 +85,16 @@ public class ContainerCopier<T> extends TwoPhaseObjectCopier<T> {
     }
 
     /**
+     * Lists the elements of the container which its clone is built of.
+     *
+     * @param original original container
+     * @return elements, keys and values in turn for a map
+     */
+    Object[] elements(T original) {
+        return model.elements(original);
+    }
+
+    /**
      * Copies the elements listed already into the clone.
      *
      * @param original original container
