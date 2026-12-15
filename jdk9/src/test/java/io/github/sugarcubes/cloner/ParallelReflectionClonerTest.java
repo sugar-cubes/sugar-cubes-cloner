@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -89,6 +90,24 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
             Node clone = executor.submit(() -> cloner.clone(original)).get(20, TimeUnit.SECONDS);
 
             Assertions.assertNotSame(original, clone);
+            Assertions.assertEquals(depth(original), depth(clone));
+        }
+        finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void helpersRejectedByTheExecutorLeaveTheWorkToTheCallingThread() throws Exception {
+        // no queue: every helper is rejected while the only thread clones
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS, new SynchronousQueue<>(),
+            new ThreadPoolExecutor.AbortPolicy());
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            Node original = Node.tree(12);
+
+            Node clone = executor.submit(() -> cloner.clone(original)).get(20, TimeUnit.SECONDS);
+
             Assertions.assertEquals(depth(original), depth(clone));
         }
         finally {

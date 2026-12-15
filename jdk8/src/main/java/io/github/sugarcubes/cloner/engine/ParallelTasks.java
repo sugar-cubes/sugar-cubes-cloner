@@ -284,9 +284,9 @@ final class ParallelTasks {
                     executor.execute(helper);
                 }
                 catch (RejectedExecutionException e) {
-                    // the work stays shared, the copy fails as the executor tells
+                    // a helper is an offer of work: the work stays shared, the thread which clones does it
                     helpers.decrementAndGet();
-                    throw e;
+                    submitted.remove(helper);
                 }
                 return;
             }
