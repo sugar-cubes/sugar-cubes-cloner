@@ -343,7 +343,8 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
    examples/README.md, check that `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line
    with the changes; commit it to `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`. The workflow refuses a tag whose section of
-   CHANGELOG.md is missing or empty.
+   CHANGELOG.md is missing or empty, and the tag of a release, not a pre-release, whose section has no date or whose
+   version README.md and examples/README.md do not name.
 3. Check the deployment in the Central Portal and publish it. Until the release is on Maven Central, the API check of
    every commit after the tag fails: its baseline is the released version, which is not there yet. Publish before the
    next push to `main`; delete the tag of a release which is abandoned.

@@ -58,6 +58,24 @@ jobs:
             echo "CHANGELOG.md has no section of $base, or the section is empty" >&2
             exit 1
           fi
+          # a release, not a pre-release, has its date in the heading of its section, and the READMEs name its
+          # version (CONTRIBUTING.md, "Releasing")
+          if [ "$version" = "$base" ]; then
+            if ! grep -Eq "^## \[$base\] - [0-9]{4}-[0-9]{2}-[0-9]{2}\$" CHANGELOG.md; then
+              echo "The section of $base in CHANGELOG.md has no date: $(grep -F "## [$base]" CHANGELOG.md)" >&2
+              exit 1
+            fi
+            for file in README.md examples/README.md; do
+              if ! grep -Fq "sugar-cubes-cloner:$version\"" "$file"; then
+                echo "$file does not name the version $version" >&2
+                exit 1
+              fi
+            done
+            if ! grep -Fq "<version>$version</version>" README.md; then
+              echo "The Maven dependency of README.md does not name the version $version" >&2
+              exit 1
+            fi
+          fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: notes
