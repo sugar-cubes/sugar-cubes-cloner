@@ -25,6 +25,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -323,6 +324,84 @@ class ParallelReflectionClonerTest extends AbstractClonerTests {
             Assertions.assertTrue(busyFinished.get());
             executor.shutdown();
             Assertions.assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+        }
+        finally {
+            executor.shutdown();
+        }
+    }
+
+
+    /**
+     * A leaf of a tree, counted when copied.
+     */
+    static final class Leaf {
+    }
+
+    /**
+     * A node with a value.
+     */
+    static final class Branch {
+
+        Object value;
+
+        Branch left;
+
+        Branch right;
+
+    }
+
+    private static Branch branches(int depth) {
+        Branch branch = new Branch();
+        branch.value = new Leaf();
+        if (depth > 0) {
+            branch.left = branches(depth - 1);
+            branch.right = branches(depth - 1);
+        }
+        return branch;
+    }
+
+    @Test
+    void failureInAThreadOfTheExecutorStopsTheCopy() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(3);
+        AtomicBoolean failed = new AtomicBoolean();
+        AtomicInteger afterFailure = new AtomicInteger();
+        AtomicReference<Thread> failedIn = new AtomicReference<>();
+        try {
+            Cloner cloner = Cloners.builder().executor(executor)
+                .copier(Leaf.class, (original, context) -> {
+                    if (failed.get()) {
+                        afterFailure.incrementAndGet();
+                    }
+                    return context.register(new Leaf());
+                })
+                .copier(Broken.class, (original, context) -> {
+                    failedIn.set(Thread.currentThread());
+                    failed.set(true);
+                    throw new IllegalStateException("broken");
+                })
+                .build();
+            for (int round = 0; round < 5; round++) {
+                // the broken object is in the oldest work of the thread which clones, given to the executor first
+                Branch[] parts = new Branch[8];
+                for (int k = 0; k < parts.length; k++) {
+                    parts[k] = branches(12);
+                }
+                Branch last = parts[0];
+                while (last.right != null) {
+                    last = last.right;
+                }
+                last.value = new Broken();
+                failed.set(false);
+                afterFailure.set(0);
+
+                ClonerException exception = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(parts));
+
+                Assertions.assertEquals("broken", exception.getCause().getMessage());
+                if (failedIn.get() != Thread.currentThread()) {
+                    // tens of thousands were copied after the failure
+                    Assertions.assertTrue(afterFailure.get() < 2000, "copied after the failure: " + afterFailure.get());
+                }
+            }
         }
         finally {
             executor.shutdown();

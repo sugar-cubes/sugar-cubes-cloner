@@ -360,7 +360,8 @@ final class ParallelTasks {
     }
 
     /**
-     * Does a batch of shared work in a helper with the work it makes; a failure goes to the thread which clones.
+     * Does a batch of shared work in a helper with the work it makes; a failure stops the copy and goes to the thread
+     * which clones.
      */
     // the boundary of the work of a helper: whatever fails, the thread which clones throws it
     @SuppressWarnings("checkstyle:IllegalCatch")
@@ -372,6 +373,9 @@ final class ParallelTasks {
         catch (Throwable e) {
             local.clear();
             helperFailure.compareAndSet(null, e);
+            // no work starts, the waits for other threads end: also a wait for a slot left busy when the stack
+            // overflowed again while it unwound
+            stop();
             wake(waiter);
         }
         finally {
@@ -531,6 +535,10 @@ final class ParallelTasks {
         }
         awaitStopped();
         Throwable cause = firstFailure.get();
+        if (cause == null) {
+            // a failure of a helper which is not one of a copier, e.g. a task
+            cause = helperFailure.get();
+        }
         // only says that an object which it needed has failed in another place
         return cause != null && isCausedBy(e, AbstractCopyContext.DependencyFailedException.class) ? cause : e;
     }
