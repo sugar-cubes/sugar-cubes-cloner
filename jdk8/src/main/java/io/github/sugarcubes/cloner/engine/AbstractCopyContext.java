@@ -556,6 +556,8 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (!await(slot, original, CloneSlot::isCreated)) {
             throw cycle(original);
         }
+        // created by another thread, which may still be filling it
+        met(slot);
         return (T) slot.getClone();
     }
 

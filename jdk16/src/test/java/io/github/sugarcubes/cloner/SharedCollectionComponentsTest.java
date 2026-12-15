@@ -107,7 +107,7 @@ class SharedCollectionComponentsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    @EnumSource(CloningMode.class)
     void constructorSeesSharedCollectionComplete(CloningMode mode) {
         TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
             : new TraversalAlgorithm[] {null};
@@ -137,7 +137,7 @@ class SharedCollectionComponentsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    @EnumSource(CloningMode.class)
     void defensiveCopyOfSharedListCopiedByFields(CloningMode mode) {
         record Names(Box box, List<String> names) {
 
@@ -206,7 +206,7 @@ class SharedCollectionComponentsTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    @EnumSource(CloningMode.class)
     void collectionOfApplicationIsNotIterated(CloningMode mode) {
         TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
             : new TraversalAlgorithm[] {null};

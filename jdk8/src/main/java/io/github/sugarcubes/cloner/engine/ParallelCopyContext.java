@@ -259,7 +259,13 @@ public class ParallelCopyContext extends AbstractCopyContext {
     private void completeCollected(DeepCompletion deep, int mark) throws Exception {
         for (Object work; (work = deep.next(mark)) != null; ) {
             if (work instanceof CloneSlot) {
-                completeSlot((CloneSlot) work);
+                CloneSlot slot = (CloneSlot) work;
+                // another thread has completed the object or runs its second phase: what it references was created
+                // and collected by that thread, not by this one, so the value is walked
+                if (slot.isCompleted() ? !slot.isDeeplyCompleted() : !runSecondPhase(slot, slot.original)) {
+                    deep.uncertain = true;
+                }
+                completeSlot(slot);
             }
             else {
                 ((Callable<?>) work).call();
