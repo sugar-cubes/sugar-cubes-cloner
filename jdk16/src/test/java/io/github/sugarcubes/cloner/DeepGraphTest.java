@@ -454,4 +454,49 @@ class DeepGraphTest {
         }
     }
 
+
+    /**
+     * A list which copies itself: every level is a level of the stack.
+     */
+    static final class CopyableLink implements Copyable<CopyableLink> {
+
+        CopyableLink next;
+
+        @Override
+        public CopyableLink copy(CopyContext context) {
+            CopyableLink clone = context.register(new CopyableLink());
+            try {
+                clone.next = context.copy(next);
+            }
+            catch (ClonerException | StackOverflowError e) {
+                throw e;
+            }
+            catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return clone;
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "PARALLEL"})
+    void chainOfCopyableObjectsDeeperThanTheStackNamesTheLimitedObjects(CloningMode mode) {
+        CopyableLink chain = null;
+        for (int k = 0; k < DEPTH; k++) {
+            CopyableLink link = new CopyableLink();
+            link.next = chain;
+            chain = link;
+        }
+        CopyableLink deep = chain;
+
+        ClonerException e = Assertions.assertThrows(ClonerException.class,
+            () -> Cloners.builder().mode(mode).build().clone(deep));
+
+        assertThat(e.getCause(), instanceOf(StackOverflowError.class));
+        assertThat(e.getMessage(), containsString("Copyable objects and of objects of single-phase custom copiers"));
+        assertThat(e.getMessage(), containsString("TwoPhaseObjectCopier"));
+        assertThat(e.getMessage(), not(containsString("records")));
+    }
+
 }
