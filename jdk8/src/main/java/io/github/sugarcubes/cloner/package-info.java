@@ -34,8 +34,6 @@
  *         .fieldAction(Predicates.annotatedWith(Transient.class), CopyAction.CLEAR)
  *         // a custom copier of a type
  *         .copier(Money.class, new MoneyCopier())
- *         // copy with the threads of a pool
- *         .executor(pool)
  *         .build();
  *
  *     Order clone = cloner.clone(order);

@@ -115,8 +115,9 @@ Rules:
   shared.
 - An array is copied with the copies of its elements. An empty array is shared.
 - A live object makes cloning fail, see [F-errors](#F-errors).
-- A lock of `java.util.concurrent` which no thread holds and no thread waits for is copied as a free lock. Any other
-  lock makes cloning fail.
+- A `ReentrantLock` or a `ReentrantReadWriteLock` which no thread holds and no thread waits for is copied as a free
+  lock; one which is held or waited for makes cloning fail. The other synchronizers of `java.util.concurrent` are
+  copied in the state they are in.
 
 Acceptance criteria:
 
@@ -163,7 +164,8 @@ Rules:
   default. `Copyable` objects and single-phase copiers of the application are called nested, one level of the stack
   each.
 - The recursive mode copies in one thread by recursion and names the whole path to an object in its errors.
-- The parallel mode copies by the tasks of an executor. `clone()` returns when all tasks are done.
+- The parallel mode, experimental, copies by the thread which calls `clone()` and the threads of an executor.
+  `clone()` returns when all of them are done.
 - All modes give equal clones for the same graph and configuration.
 - The sequential mode traverses depth first or breadth first. The order does not change the result.
 
@@ -331,8 +333,9 @@ Acceptance criteria:
 ### Security
 
 - NFR-11. Cloning runs the code of the copied classes only where a rule of this page says so: `hashCode()` and
-  `equals()` of keys, canonical constructors of records, copy constructors, `clone()` of the JDK classes copied by
-  it, and the copiers of the configuration.
+  `equals()` of keys, `clear()`, `put()` and `add()` of a subclass of a hash table which it rebuilds, canonical
+  constructors of records and of capturing lambdas, accessors of records whose fields it cannot read, copy
+  constructors, `clone()` of the JDK classes copied by it, and the copiers of the configuration.
 - NFR-12. The cloner opens packages of the JDK to itself only. See the
   [security policy](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/SECURITY.md).
 

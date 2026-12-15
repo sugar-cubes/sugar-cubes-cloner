@@ -77,7 +77,7 @@ Order clone = cloner.clone(order);
   are refused with `ClonerException`),
   `RECURSIVE` (for diagnostics: an
   `UncopyableObjectException` names the whole path from the root; deep graphs overflow the stack), `PARALLEL`
-  (`executor(pool)`, pays off only for large graphs).
+  (experimental, `executor(pool)`, pays off only for large graphs).
 
 ## Default behavior for JDK types
 

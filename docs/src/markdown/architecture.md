@@ -114,11 +114,15 @@ A copy context implements `CopyContext`, the interface which copiers call. There
 
 - the sequential context keeps a queue of second phases and runs it in a loop, depth first or breadth first;
 - the recursive context runs the second phase of an object at once, on the stack;
-- the parallel context gives the second phases to an executor and waits for them.
+- the parallel context, experimental: the thread which calls `clone()` and the threads of an executor copy; each
+  thread runs the second phases of the objects it creates from a queue of its own, one thread local of the context
+  holds the state of the thread, and a thread gives the older half of its queue, in batches, to the threads which
+  have nothing to do.
 
 Every original has a slot in an identity map of the context. A slot goes through the states new, creating, created,
 completing and completed, or failed. The single-thread contexts use a plain slot, the parallel context a slot which
-synchronizes the same state machine.
+synchronizes the same state machine: it changes the state under its monitor and publishes it in a volatile field,
+which the other threads read without the monitor.
 
 Copiers are of two kinds:
 

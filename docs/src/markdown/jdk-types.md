@@ -118,7 +118,7 @@ the application which does not override `clone()`, e.g. a test double, is copied
 
 `ArrayList`, `LinkedList`, `ArrayDeque`, `Vector`, `Stack`, `HashSet`, `LinkedHashSet`, `HashMap`, `LinkedHashMap`,
 `Hashtable`, `ConcurrentHashMap`, `IdentityHashMap`, `EnumMap` and the immutable collections of `List.of()`,
-`List.of()`, `Set.of()`, `Map.of()` are rebuilt from the copied elements; the clone of a list of `Stream.toList()`,
+`Set.of()`, `Map.of()` are rebuilt from the copied elements; the clone of a list of `Stream.toList()`,
 which accepts nulls and answers `contains(null)`, is such a list too. Hash-based collections are rebuilt after their elements
 are copied, when the hash codes of the copied elements are known. A rebuilt collection gets the modification counter
 of the original, so its views copied with it keep working, and so do the copied iterators of an `ArrayList` or a
@@ -148,8 +148,9 @@ The clone is equal to the original only if the canonical constructor keeps the v
 copy a collection into an equal one. A constructor which changes a value (scales a number, appends to a string, wraps
 a list) changes it again in the clone; one which has effects (registers the record, counts, logs, takes a new
 identifier or the current time) has them again; a check which depends on the time or on other state may refuse the
-clone. A defensive copy (`List.copyOf()`) gives the clone a new collection, not the copy of the collection of the
-original, so the other objects of the clone which referenced the same collection do not share it with the record.
+clone. A defensive copy into a mutable collection (`new ArrayList<>(list)`) gives the clone a new collection, not the
+copy of the collection of the original, so the other objects of the clone which referenced the same collection do not
+share it with the record; `List.copyOf()` of an immutable list returns the list itself and keeps the sharing.
 Every constructor of a record ends in the canonical one, so a copier cannot avoid it either. For such a record:
 
 - share it, if its components are immutable: `typeAction(MyRecord.class, CopyAction.ORIGINAL)`, see
