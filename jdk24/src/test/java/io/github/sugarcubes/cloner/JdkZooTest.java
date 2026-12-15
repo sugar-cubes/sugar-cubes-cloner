@@ -401,6 +401,8 @@ class JdkZooTest {
         });
         // constants of their classes, see "Shared: constants of the JDK" in jdk-types.md
         zoo.shared("StackWalker", StackWalker::getInstance);
+        // a copy by fields has no method of the JVM behind it: getMethodName() crashed the JVM
+        zoo.shared("StackWalker.StackFrame", () -> StackWalker.getInstance().walk(frames -> frames.findFirst().get()));
         zoo.shared("ProcessHandle.current()", ProcessHandle::current);
         zoo.copied("ProcessBuilder", () -> new ProcessBuilder("true"),
             (c, o) -> Assertions.assertEquals(o.command(), c.command()));

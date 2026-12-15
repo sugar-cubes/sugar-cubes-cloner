@@ -29,8 +29,9 @@ Constants which the JDK compares by identity are shared as well, a copy would no
 
 Copies of these would be other objects, so the clone references the originals: class loaders, modules, reflection
 objects (`Method`, `Field`, ...), method handles, call sites, var handles, `ThreadLocal`, `ScopedValue` and
-`ClassValue` keys, process handles, stack walkers, `Runtime`, `Unsafe`, packages, protection domains, file systems and
-their providers, security providers, `ThreadLocalRandom` and the managed beans of the platform (`MemoryMXBean`, ...).
+`ClassValue` keys, process handles, stack walkers and their stack frames, `Runtime`, `Unsafe`, packages, protection
+domains, file systems and their providers, security providers, `ThreadLocalRandom` and the managed beans of the
+platform (`MemoryMXBean`, ...).
 
 Also shared, though they have state:
 
