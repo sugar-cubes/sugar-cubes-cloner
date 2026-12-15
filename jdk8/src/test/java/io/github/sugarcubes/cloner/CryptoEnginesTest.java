@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * The engines of the cryptography in the middle of an operation: a digest and a MAC are copied by their
@@ -88,31 +90,45 @@ class CryptoEnginesTest {
     }
 
     /**
-     * A digest whose provider cannot copy its state: not {@link Cloneable}.
+     * A digest of the application, e.g. a test double, which keeps its input: not {@link Cloneable}, it does not
+     * override {@code clone()}.
      */
-    static final class SealedDigest extends MessageDigest {
+    static class RecordingDigest extends MessageDigest {
 
-        SealedDigest() {
-            super("sealed");
+        final ByteArrayOutputStream input = new ByteArrayOutputStream();
+
+        RecordingDigest() {
+            super("recording");
         }
 
         @Override
         protected void engineUpdate(byte input) {
+            this.input.write(input);
         }
 
         @Override
         protected void engineUpdate(byte[] input, int offset, int length) {
+            this.input.write(input, offset, length);
         }
 
         @Override
         protected byte[] engineDigest() {
-            return new byte[0];
+            byte[] result = input.toByteArray();
+            input.reset();
+            return result;
         }
 
         @Override
         protected void engineReset() {
+            input.reset();
         }
 
+    }
+
+    /**
+     * The same, {@link Cloneable}: {@code MessageDigest.clone()} would be a shallow copy.
+     */
+    static final class CloneableRecordingDigest extends RecordingDigest implements Cloneable {
     }
 
     @ParameterizedTest
@@ -156,15 +172,18 @@ class CryptoEnginesTest {
         Assertions.assertTrue(Arrays.equals(digest.digest(), clone.digest()));
     }
 
-    @Test
-    void digestWhichCannotBeClonedIsRefused() {
-        SealedDigest digest = new SealedDigest();
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void digestOfTheApplicationIsCopiedByItsFields(boolean cloneable) {
+        RecordingDigest digest = cloneable ? new CloneableRecordingDigest() : new RecordingDigest();
+        digest.update((byte) 1);
 
-        UncopyableObjectException e =
-            Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(digest));
+        MessageDigest clone = Cloners.clone(digest);
 
-        Assertions.assertEquals(SealedDigest.class, e.getType());
-        Assertions.assertTrue(e.getMessage().contains("clone()"), e.getMessage());
+        clone.update((byte) 2);
+        digest.update((byte) 3);
+        Assertions.assertArrayEquals(new byte[] {1, 3}, digest.digest());
+        Assertions.assertArrayEquals(new byte[] {1, 2}, clone.digest());
     }
 
 }

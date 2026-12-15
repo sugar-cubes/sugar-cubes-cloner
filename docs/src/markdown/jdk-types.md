@@ -111,7 +111,8 @@ The full list, the objects which fail because they hold one of these, and what t
 
 `Date`, `GregorianCalendar`, `BitSet`, `EnumSet`, `SimpleDateFormat`, `DecimalFormat` and other `java.text` formats.
 `MessageDigest` and `Mac` too, also in the middle of an operation: their providers copy the state themselves, also
-when it is in native memory (OpenJ9); a provider which cannot copy it refuses, and so does the cloner.
+when it is in native memory (OpenJ9); a provider which cannot copy it refuses, and so does the cloner. A subclass of
+the application which does not override `clone()`, e.g. a test double, is copied by its fields.
 
 ## Rebuilt collections
 

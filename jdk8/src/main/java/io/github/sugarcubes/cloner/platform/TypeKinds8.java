@@ -126,8 +126,10 @@ class TypeKinds8 implements TypeKinds {
     );
 
     /**
-     * Types copied with their public {@code clone()} method, with all their subtypes: the engines of the cryptography,
-     * whose providers copy the state of the operation themselves, also when it is in native memory.
+     * Types copied with their public {@code clone()} method, with their subtypes of the JDK and those which override
+     * {@code clone()}: the engines of the cryptography, whose providers copy the state of the operation themselves,
+     * also when it is in native memory. Another subtype, e.g. a test double of an application, is copied by its fields:
+     * {@code clone()} of the type refuses it, or copies it shallow if it is {@link Cloneable}.
      */
     private static final List<String> CLONEABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
         "java.security.MessageDigest", "javax.crypto.Mac"
@@ -321,7 +323,24 @@ class TypeKinds8 implements TypeKinds {
     }
 
     private static boolean isListedCloneable(Class<?> type) {
-        return CLONEABLE_TYPES.contains(type) || isSubtypeByName(type, CLONEABLE_SUPER_TYPE_NAMES);
+        return CLONEABLE_TYPES.contains(type)
+            || (isSubtypeByName(type, CLONEABLE_SUPER_TYPE_NAMES)
+                && (ClassUtils.isJdkClass(type) || overridesClone(type)));
+    }
+
+    /**
+     * Tells whether a subclass of an engine of the cryptography declares its own {@code clone()}.
+     */
+    private static boolean overridesClone(Class<?> type) {
+        for (Class<?> current = type; !CLONEABLE_SUPER_TYPE_NAMES.contains(current.getName());
+            current = current.getSuperclass()) {
+            for (java.lang.reflect.Method method : current.getDeclaredMethods()) {
+                if ("clone".equals(method.getName()) && method.getParameterCount() == 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static boolean isListedDiscarded(Class<?> type) {
