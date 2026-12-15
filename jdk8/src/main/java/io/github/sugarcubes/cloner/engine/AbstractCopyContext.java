@@ -17,11 +17,11 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
+import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -351,10 +351,11 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Completes the objects which the completed object references, also those copied before and waiting in the queue
      * or in other threads: a record may read through its component, e.g. the elements of a list created when the list
      * was filled, before the record. Walks the originals reachable from the object, see {@link References}, without
-     * recursion, and completes the incomplete ones; an object which
-     * waits for an object being created up the stack (a reference cycle) stays incomplete, as in
-     * {@link #completeSlot(CloneSlot)}. If everything is complete, the objects walked are known deeply complete and
-     * are not walked again.
+     * recursion, and completes the incomplete ones; an object which waits for an object being created up the stack (a
+     * reference cycle) stays incomplete, as in {@link #completeSlot(CloneSlot)}. Every object walked from which no
+     * incomplete object is reachable is known deeply complete and is not walked again: e.g. the records of the lines
+     * of an order, which reference the order while the list of the lines is being filled, do not walk what the
+     * order references again.
      *
      * @param start slot of a completed object
      * @throws Exception if copying fails
@@ -364,40 +365,181 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (references == null) {
             return;
         }
-        ArrayDeque<CloneSlot> pending = new ArrayDeque<>();
-        Set<Object> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        List<CloneSlot> walked = new ArrayList<>();
-        boolean deep = true;
-        pending.add(start);
-        visited.add(start.original);
-        Consumer<Object> reference = referenceCollector(visited, pending);
-        for (CloneSlot slot; (slot = pending.poll()) != null; ) {
+        WalkMemory memory = walkMemory();
+        Walk walk = new Walk(start);
+        for (int k = 0; k < walk.slots.size(); k++) {
+            CloneSlot slot = walk.slots.get(k);
+            if (memory != null && walk.settled(k, memory)) {
+                continue;
+            }
             if (!slot.isCompleted()) {
                 completeSlot(slot);
             }
             if (!slot.isCompleted() || slot.getClone() == null) {
-                deep = false;
+                walk.incomplete(k);
+                if (memory != null) {
+                    memory.addFrontier(slot);
+                }
                 continue;
             }
-            walked.add(slot);
-            references.forEach(slot.original, copierOf(slot.original), reference);
+            walk.from = k;
+            references.forEach(slot.original, copierOf(slot.original), walk);
         }
-        if (deep) {
-            walked.forEach(CloneSlot::deeplyCompleted);
-        }
+        walk.markDeeplyCompleted(memory);
     }
 
     /**
-     * Collects the slots of the references not visited yet and not known deeply complete, see
-     * {@link #completeDeeply(CloneSlot)}.
+     * Returns what the walks of the current thread have found, see {@link WalkMemory}.
+     *
+     * @return memory of the walks, {@code null} if the context does not walk
      */
-    private Consumer<Object> referenceCollector(Set<Object> visited, ArrayDeque<CloneSlot> pending) {
-        return original -> {
-            CloneSlot slot = original != null && visited.add(original) ? clones.get(original) : null;
-            if (slot != null && !slot.isDeeplyCompleted()) {
-                pending.add(slot);
+    WalkMemory walkMemory() {
+        return null;
+    }
+
+    /**
+     * The objects walked by {@link #completeDeeply(CloneSlot)}, in the order they are met, and the references between
+     * them.
+     */
+    private final class Walk implements Consumer<Object> {
+
+        private static final int INITIAL_REFERENCES = 16;
+
+        final List<CloneSlot> slots = new ArrayList<>();
+
+        private final IdentityHashMap<Object, Integer> indexes = new IdentityHashMap<>();
+
+        /**
+         * Pairs of indexes: an object, then an object it references.
+         */
+        private int[] references = new int[INITIAL_REFERENCES];
+
+        private int referenceCount;
+
+        private final BitSet notDeep = new BitSet();
+
+        /**
+         * Index of the object whose references are being collected.
+         */
+        int from;
+
+        /**
+         * The completed objects of the frontier of the memory have been added to the walk.
+         */
+        boolean frontierTaken;
+
+        Walk(CloneSlot start) {
+            slots.add(start);
+            indexes.put(start.original, 0);
+        }
+
+        @Override
+        public void accept(Object original) {
+            CloneSlot slot = original != null ? clones.get(original) : null;
+            if (slot == null || slot.isDeeplyCompleted()) {
+                return;
             }
-        };
+            int index = add(slot);
+            if (referenceCount == references.length) {
+                references = Arrays.copyOf(references, references.length * 2);
+            }
+            references[referenceCount++] = from;
+            references[referenceCount++] = index;
+        }
+
+        /**
+         * Adds the object to the walk unless it is walked already.
+         *
+         * @param slot slot of the object
+         * @return index of the object in the walk
+         */
+        int add(CloneSlot slot) {
+            Integer index = indexes.get(slot.original);
+            if (index == null) {
+                index = slots.size();
+                indexes.put(slot.original, index);
+                slots.add(slot);
+            }
+            return index;
+        }
+
+        /**
+         * Tells whether the object is settled in the memory, see {@link WalkMemory}: it is not walked again, the
+         * objects of the frontier completed since are.
+         *
+         * @param index index of the object
+         * @param memory memory of the walks
+         * @return {@code true} if the object is settled
+         */
+        boolean settled(int index, WalkMemory memory) {
+            if (!memory.settled.contains(slots.get(index))) {
+                return false;
+            }
+            incomplete(index);
+            if (!frontierTaken) {
+                // what is new below a settled object is reachable through the objects of the frontier completed since
+                frontierTaken = true;
+                memory.takeCompleted().forEach(this::add);
+            }
+            return true;
+        }
+
+        void incomplete(int index) {
+            notDeep.set(index);
+        }
+
+        /**
+         * Marks deeply complete the objects from which no incomplete object is reachable: follows the references back
+         * from the incomplete objects. The other complete objects are settled in the memory.
+         *
+         * @param memory memory of the walks, may be {@code null}
+         */
+        void markDeeplyCompleted(WalkMemory memory) {
+            if (!notDeep.isEmpty()) {
+                spreadNotDeep();
+            }
+            for (int k = 0; k < slots.size(); k++) {
+                CloneSlot slot = slots.get(k);
+                if (!notDeep.get(k)) {
+                    slot.deeplyCompleted();
+                }
+                else if (memory != null && slot.isCompleted() && slot.getClone() != null) {
+                    memory.settled.add(slot);
+                }
+            }
+        }
+
+        /**
+         * Marks not deep every object from which an object not deep is reachable.
+         */
+        private void spreadNotDeep() {
+            int count = slots.size();
+            // the objects which reference an object k are referrers[first[k]] to referrers[first[k + 1] - 1]
+            int[] first = new int[count + 1];
+            for (int k = 1; k < referenceCount; k += 2) {
+                first[references[k] + 1]++;
+            }
+            for (int k = 0; k < count; k++) {
+                first[k + 1] += first[k];
+            }
+            int[] referrers = new int[referenceCount / 2];
+            int[] next = Arrays.copyOf(first, count);
+            for (int k = 0; k < referenceCount; k += 2) {
+                referrers[next[references[k + 1]]++] = references[k];
+            }
+            ArrayDeque<Integer> queue = new ArrayDeque<>();
+            notDeep.stream().forEach(queue::add);
+            for (Integer index; (index = queue.poll()) != null; ) {
+                for (int k = first[index]; k < first[index + 1]; k++) {
+                    int referrer = referrers[k];
+                    if (!notDeep.get(referrer)) {
+                        notDeep.set(referrer);
+                        queue.add(referrer);
+                    }
+                }
+            }
+        }
+
     }
 
     /**

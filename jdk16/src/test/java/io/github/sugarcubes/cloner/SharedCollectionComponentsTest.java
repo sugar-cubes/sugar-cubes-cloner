@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.time.Duration;
 import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -220,6 +221,65 @@ class SharedCollectionComponentsTest {
             Assertions.assertSame(clone.items, clone.holder.value, String.valueOf(traversal));
             Assertions.assertEquals("not loaded", clone.items.state, String.valueOf(traversal));
         }
+    }
+
+    /**
+     * An order whose lines reference it back, with other objects.
+     */
+    static final class Order {
+
+        List<Box> attributes = new ArrayList<>();
+
+        List<Line> lines = new ArrayList<>();
+
+    }
+
+    record Line(Order order, int number) {
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void recordsReferencingTheirParentDoNotWalkItsGraphAgain(CloningMode mode) {
+        Order order = new Order();
+        for (int k = 0; k < 10000; k++) {
+            order.attributes.add(new Box("a" + k));
+            order.lines.add(new Line(order, k));
+        }
+        Cloner cloner = cloner(mode, null);
+
+        // every line walked the attributes again: about 15 s
+        Order clone = Assertions.assertTimeout(Duration.ofSeconds(3), () -> cloner.clone(order));
+
+        Assertions.assertSame(clone, clone.lines.get(9999).order());
+        Assertions.assertEquals("a9999", clone.attributes.get(9999).value);
+    }
+
+    /**
+     * A node whose children reference it back through records.
+     */
+    static final class Node {
+
+        Object ref;
+
+        List<Node> children = new ArrayList<>();
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void recordsInCyclesThroughTheirParentDoNotWalkItsGraphAgain(CloningMode mode) {
+        Node root = new Node();
+        for (int k = 0; k < 10000; k++) {
+            Node child = new Node();
+            child.ref = new Ref(root);
+            root.children.add(child);
+        }
+        Cloner cloner = cloner(mode, null);
+
+        // every record walked the children again: about 10 s
+        Node clone = Assertions.assertTimeout(Duration.ofSeconds(3), () -> cloner.clone(root));
+
+        Assertions.assertSame(clone, ((Ref) clone.children.get(9999).ref).target());
     }
 
     private static Cloner cloner(CloningMode mode, TraversalAlgorithm traversal) {
