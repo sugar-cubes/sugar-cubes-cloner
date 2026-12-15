@@ -44,9 +44,11 @@ class ReflectionClonerBuilderTest {
     void executorEnablesParallelMode() throws InterruptedException {
         AtomicInteger tasks = new AtomicInteger();
         ThreadPoolExecutor executor = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS, new LinkedBlockingQueue<>()) {
+            // counted when the copy gives a helper to the executor: a helper may start after the copy has ended
             @Override
-            protected void beforeExecute(Thread thread, Runnable task) {
+            public void execute(Runnable task) {
                 tasks.incrementAndGet();
+                super.execute(task);
             }
         };
         try {
