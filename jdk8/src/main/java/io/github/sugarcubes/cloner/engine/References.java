@@ -34,8 +34,9 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  * collection copied by its fields (a {@code TreeSet}, a wrapper of {@code Collections}, a collection of the
  * application), whose clone is made of the copies of its inner objects, not of its elements. A collection copied by
  * its fields is not iterated: a collection of a framework may load its elements when it is iterated. An object of a
- * copier of the user, or one which copies itself ({@link io.github.sugarcubes.cloner.Copyable}), is not looked into:
- * its copier decides what the clone references.
+ * copier of the user, or one which copies itself ({@link io.github.sugarcubes.cloner.Copyable}), is walked by its
+ * reference fields too: its copier asks the context for the copies of the objects it holds, and an object which it
+ * does not copy has no clone to complete.
  *
  * @author Maxim Butov
  */
@@ -75,6 +76,9 @@ final class References {
     void forEach(Object original, ObjectCopier<?> copier, Consumer<Object> action) throws Exception {
         ObjectCopier<?> chosen = ChoosingCopier.chooseFor(original, copier);
         if (!isOfEngine(chosen)) {
+            if (!original.getClass().isArray()) {
+                forEachField(original, action);
+            }
             return;
         }
         if (chosen instanceof ValuesCopier) {

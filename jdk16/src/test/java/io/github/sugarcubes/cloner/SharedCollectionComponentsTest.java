@@ -254,6 +254,101 @@ class SharedCollectionComponentsTest {
         Assertions.assertEquals("a9999", clone.attributes.get(9999).value);
     }
 
+    /**
+     * Copies itself, its list by the context.
+     */
+    static final class Money implements Copyable<Money> {
+
+        List<String> parts = new ArrayList<>(List.of("10", "EUR"));
+
+        @Override
+        public Money copy(CopyContext context) {
+            Money clone = context.register(new Money());
+            try {
+                clone.parts = context.copy(parts);
+            }
+            catch (ClonerException e) {
+                throw e;
+            }
+            catch (Exception e) {
+                throw new IllegalStateException(e);
+            }
+            return clone;
+        }
+
+    }
+
+    /**
+     * Copied by a custom two-phase copier.
+     */
+    static final class Price {
+
+        List<String> parts = new ArrayList<>(List.of("10", "EUR"));
+
+    }
+
+    /**
+     * Reads the parts of its total.
+     */
+    record Total(Object total, String seen) {
+
+        Total(Object total) {
+            this(total, null);
+        }
+
+        Total {
+            seen = String.valueOf(total instanceof Money money ? money.parts : ((Price) total).parts);
+        }
+
+    }
+
+    /**
+     * The total, then the records which read it.
+     */
+    static final class Invoice {
+
+        Object total;
+
+        List<Total> totals = new ArrayList<>();
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void objectOfACopierOfTheUserIsCompleteForTheConstructor(CloningMode mode) {
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode)
+                .copier(Price.class, new TwoPhaseObjectCopier<Price>() {
+
+                    @Override
+                    public Price allocate(Price original) {
+                        return new Price();
+                    }
+
+                    @Override
+                    public void deepCopy(Price original, Price clone, CopyContext context) throws Exception {
+                        clone.parts = context.copy(original.parts);
+                    }
+
+                });
+            if (traversal != null) {
+                builder.traversalAlgorithm(traversal);
+            }
+            Cloner cloner = builder.build();
+            for (Object total : new Object[] {new Money(), new Price()}) {
+                Invoice invoice = new Invoice();
+                invoice.total = total;
+                invoice.totals.add(new Total(total));
+
+                Invoice clone = cloner.clone(invoice);
+
+                Assertions.assertEquals("[10, EUR]", clone.totals.get(0).seen(), traversal + ", " + total.getClass());
+            }
+        }
+    }
+
     private static Cloner cloner(CloningMode mode, TraversalAlgorithm traversal) {
         ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
         if (traversal != null) {
