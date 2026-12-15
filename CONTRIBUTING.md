@@ -258,7 +258,9 @@ JDK and of libraries which the cloner knows and for the configuration of the use
   before, or fail on a type it copied by mistake): the commit is `feat`, the entry goes to "Changed" and tells how to
   get the old behaviour back by the configuration, if there is a way.
 - **Major releases** carry the changes which break a configuration: an action, a policy, a copier or an option which
-  no longer applies or means something else, marked by `!` as above.
+  no longer applies or means something else, marked by `!` as above. One exception was accepted: 2.4.0 refuses two settings
+  for one type or object, which 2.3.0 accepted and of which it applied one silently; the changelog marks it
+  **Breaking:**.
 
 Releases are collected rather than frequent: a minor release is preceded by a release candidate, a pre-release on
 GitHub with the jars attached and in GitHub Packages (not on Maven Central), which stays at least a week; patch
