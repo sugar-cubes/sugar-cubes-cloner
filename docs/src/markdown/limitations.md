@@ -21,7 +21,7 @@ gets: `CopyAction.ORIGINAL` shares the object, `CopyAction.CLEAR` leaves `null`,
 | threads               | `Thread` (also virtual threads), `ThreadGroup`; a lock of `java.util.concurrent` held by a thread                  |
 | running computations  | `ExecutorService` (also `ForkJoinPool`), `Future` and `CompletionStage` (`CompletableFuture`, `FutureTask`, `SwingWorker`, a `ForkJoinTask` of your own such as a `RecursiveTask`, also one never forked), `Timer`; Kotlin coroutine jobs, Scala futures |
 | references            | `WeakReference`, `SoftReference`, `PhantomReference`, `ReferenceQueue`, `Cleaner`                                  |
-| files and streams     | `FileDescriptor`, `FileInputStream`, `FileOutputStream`, `RandomAccessFile`, channels, selectors, file locks        |
+| files and streams     | `FileDescriptor`, `FileInputStream`, `FileOutputStream`, `RandomAccessFile`, channels, selectors, file locks, directory streams (also `Files.list()` and `Files.walk()`), watch services and their keys |
 | network               | `Socket`, `ServerSocket`, `DatagramSocket`, socket channels                                                        |
 | processes             | `Process`                                                                                                         |
 | databases             | JDBC `Connection`, `Statement`, `ResultSet` (not `RowSet`), `PooledConnection`                                     |

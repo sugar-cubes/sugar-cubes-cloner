@@ -96,9 +96,11 @@ import java.nio.ByteOrder;
 import java.nio.CharBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.WatchService;
 import java.security.GeneralSecurityException;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -770,6 +772,11 @@ class JdkZooTest {
         zoo.uncopyable("RandomAccessFile", () -> new RandomAccessFile(file.toFile(), "r"), RandomAccessFile::close);
         zoo.uncopyable("FileChannel", () -> FileChannel.open(file), FileChannel::close);
         zoo.uncopyable("Files.lines(), a stream over a file", () -> Files.lines(file), Stream::close);
+        // the descriptors of the operating system are numbers in their fields: the clone of an open directory stream
+        // hung or crashed after the original was closed, close() of a cloned watch service never returned
+        zoo.uncopyable("DirectoryStream", () -> Files.newDirectoryStream(file.getParent()), DirectoryStream::close);
+        zoo.uncopyable("Files.list(), a stream over a directory", () -> Files.list(file.getParent()), Stream::close);
+        zoo.uncopyable("WatchService", () -> FileSystems.getDefault().newWatchService(), WatchService::close);
         zoo.shared("Path", () -> file);
         zoo.shared("FileSystems.getDefault()", FileSystems::getDefault);
         zoo.copied("ByteBuffer, heap, position 2", () -> ByteBuffer.wrap(new byte[] {1, 2, 3, 4}).position(2),

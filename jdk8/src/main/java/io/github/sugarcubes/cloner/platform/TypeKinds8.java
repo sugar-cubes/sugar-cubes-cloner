@@ -250,6 +250,8 @@ class TypeKinds8 implements TypeKinds {
         java.io.RandomAccessFile.class,
         java.net.Socket.class, java.net.ServerSocket.class, java.net.DatagramSocket.class,
         java.nio.channels.Channel.class, java.nio.channels.Selector.class, java.nio.channels.FileLock.class,
+        // keep the descriptors of the operating system as numbers: a copy would read memory freed by the original
+        java.nio.file.DirectoryStream.class, java.nio.file.WatchService.class, java.nio.file.WatchKey.class,
         java.util.Timer.class, java.util.concurrent.ExecutorService.class,
         // results of running computations: a copy of a pending one would never complete
         java.util.concurrent.Future.class, java.util.concurrent.CompletionStage.class
