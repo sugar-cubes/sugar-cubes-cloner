@@ -80,4 +80,22 @@ class ToolsetBuilderTest {
         Assertions.assertEquals(original, clone);
     }
 
+    @Test
+    void nullArgumentsAreNamed() {
+        ToolsetBuilder builder = Toolsets.builder();
+
+        IllegalArgumentException array = Assertions.assertThrows(IllegalArgumentException.class,
+            () -> builder.fieldAccess((FieldAccess[]) null));
+        IllegalArgumentException element = Assertions.assertThrows(IllegalArgumentException.class,
+            () -> builder.fieldAccess(FieldAccess.REFLECTION, null));
+        IllegalArgumentException single = Assertions.assertThrows(IllegalArgumentException.class,
+            () -> builder.moduleOpening(null));
+
+        Assertions.assertEquals("Argument 'fieldAccess' must not be null.", array.getMessage());
+        Assertions.assertEquals("Argument 'fieldAccess' must not contain null.", element.getMessage());
+        Assertions.assertEquals("Argument 'moduleOpening' must not be null.", single.getMessage());
+        // the builder is not changed by the failed call
+        Assertions.assertDoesNotThrow(builder::build);
+    }
+
 }

@@ -62,7 +62,7 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder moduleOpening(ModuleOpening moduleOpening) {
-        Checks.argNotNull(moduleOpening, "Module opening");
+        Checks.argNotNull(moduleOpening, "moduleOpening");
         this.moduleOpening = moduleOpening;
         return this;
     }
@@ -74,7 +74,7 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder reflection(Reflection reflection) {
-        Checks.argNotNull(reflection, "Reflection");
+        Checks.argNotNull(reflection, "reflection");
         this.reflection = reflection;
         return this;
     }
@@ -87,9 +87,9 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder allocation(Allocation... allocation) {
+        Checks.elementsNotNull(allocation, "allocation");
         List<Mechanism<InstanceAllocatorFactory>> list = allocatorList();
         for (Allocation variant : allocation) {
-            Checks.argNotNull(variant, "Allocation");
             list.add(AllocationMechanisms.of(variant));
         }
         return this;
@@ -113,9 +113,9 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder allocators(InstanceAllocatorFactory... allocators) {
+        Checks.elementsNotNull(allocators, "allocators");
         List<Mechanism<InstanceAllocatorFactory>> list = allocatorList();
         for (InstanceAllocatorFactory allocator : allocators) {
-            Checks.argNotNull(allocator, "Instance allocator factory");
             Checks.illegalArg(allocator.invokesConstructor(),
                 "%s calls constructors, set it as constructor fallback.", allocator);
             list.add(Mechanism.of(allocator));
@@ -137,7 +137,7 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder constructorFallback(InstanceAllocatorFactory constructorFallback) {
-        Checks.argNotNull(constructorFallback, "Constructor fallback");
+        Checks.argNotNull(constructorFallback, "constructorFallback");
         this.constructorFallback = constructorFallback;
         this.constructorFallbackDisabled = false;
         return this;
@@ -162,9 +162,9 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder fieldAccess(FieldAccess... fieldAccess) {
+        Checks.elementsNotNull(fieldAccess, "fieldAccess");
         List<Mechanism<FieldAdapterFactory>> list = fieldAdapterList();
         for (FieldAccess variant : fieldAccess) {
-            Checks.argNotNull(variant, "Field access");
             list.add(FieldAccessMechanisms.of(variant));
         }
         return this;
@@ -188,9 +188,9 @@ public final class ToolsetBuilder {
      * @return same builder instance
      */
     public ToolsetBuilder fieldAdapters(FieldAdapterFactory... fieldAdapters) {
+        Checks.elementsNotNull(fieldAdapters, "fieldAdapters");
         List<Mechanism<FieldAdapterFactory>> list = fieldAdapterList();
         for (FieldAdapterFactory fieldAdapter : fieldAdapters) {
-            Checks.argNotNull(fieldAdapter, "Field adapter factory");
             list.add(Mechanism.of(fieldAdapter));
         }
         return this;

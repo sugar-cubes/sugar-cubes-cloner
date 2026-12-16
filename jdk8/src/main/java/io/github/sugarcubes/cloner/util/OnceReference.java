@@ -142,7 +142,7 @@ public final class OnceReference<V> {
      * @return {@code true} if the value is set
      */
     public boolean setIfAbsent(V value) {
-        Checks.argNotNull(value, "Value");
+        Checks.argNotNull(value, "value");
         return STATE.compareAndSet(this, null, value);
     }
 

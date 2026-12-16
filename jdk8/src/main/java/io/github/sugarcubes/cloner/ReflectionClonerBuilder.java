@@ -190,7 +190,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder toolset(Toolset toolset) {
-        this.toolset = check(toolset, this.toolset, "Toolset");
+        this.toolset = check(toolset, this.toolset, "toolset");
         return this;
     }
 
@@ -201,7 +201,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder mode(CloningMode mode) {
-        this.mode = check(mode, this.mode, "Mode");
+        this.mode = check(mode, this.mode, "mode");
         return this;
     }
 
@@ -212,7 +212,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder traversalAlgorithm(TraversalAlgorithm traversalAlgorithm) {
-        this.traversalAlgorithm = check(traversalAlgorithm, this.traversalAlgorithm, "Traversal algorithm");
+        this.traversalAlgorithm = check(traversalAlgorithm, this.traversalAlgorithm, "traversalAlgorithm");
         return this;
     }
 
@@ -223,7 +223,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder executor(ExecutorService executor) {
-        this.executor = check(executor, this.executor, "Executor");
+        this.executor = check(executor, this.executor, "executor");
         return this;
     }
 
@@ -235,7 +235,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder objectPolicy(CopyPolicy<Object> objectPolicy) {
-        this.objectPolicy = check(objectPolicy, this.objectPolicy, "Object policy");
+        this.objectPolicy = check(objectPolicy, this.objectPolicy, "objectPolicy");
         return this;
     }
 
@@ -249,8 +249,8 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if an action or a clone is set for the object already
      */
     public ReflectionClonerBuilder objectAction(Object original, CopyAction action) {
-        Checks.argNotNull(original, "Original");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(original, "original");
+        Checks.argNotNull(action, "action");
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
         Checks.illegalArg(clones.containsKey(original), "Clone for %s already set.", original);
         if (action != CopyAction.DEFAULT) {
@@ -266,7 +266,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder typePolicy(CopyPolicy<Class<?>> typePolicy) {
-        this.typePolicy = check(typePolicy, this.typePolicy, "Type policy");
+        this.typePolicy = check(typePolicy, this.typePolicy, "typePolicy");
         return this;
     }
 
@@ -280,8 +280,8 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder typeAction(Class<?> type, CopyAction action) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(action, "action");
         set(type, "an action");
         if (action != CopyAction.DEFAULT) {
             typeActions.put(type, action);
@@ -298,8 +298,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder typeAction(String type, CopyAction action) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(action, "action");
         Checks.illegalArg(!typeNames.add(type), "Action for %s already set.", type);
         Checks.illegalArg(typeSettings.containsKey(type), "%s already has %s.", type, typeSettings.get(type));
         return typeAction(new TypeName(type), action);
@@ -314,8 +314,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder typeAction(Predicate<Class<?>> typePredicate, CopyAction action) {
-        Checks.argNotNull(typePredicate, "Type predicate");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(typePredicate, "typePredicate");
+        Checks.argNotNull(action, "action");
         if (action != CopyAction.DEFAULT) {
             typePredicateActions.put(typePredicate, action);
         }
@@ -329,7 +329,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldPolicy(CopyPolicy<Field> fieldPolicy) {
-        Checks.argNotNull(fieldPolicy, "Field policy");
+        Checks.argNotNull(fieldPolicy, "fieldPolicy");
         Checks.isNull(this.fieldPolicy, "Field policy already set.");
         this.fieldPolicy = fieldPolicy;
         return this;
@@ -343,8 +343,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldAction(Field field, CopyAction action) {
-        Checks.argNotNull(field, "Field");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(field, "field");
+        Checks.argNotNull(action, "action");
         Checks.illegalArg(fieldActions.containsKey(field), "Action for %s already set.", field);
         if (action != CopyAction.DEFAULT) {
             fieldActions.put(field, action);
@@ -361,9 +361,9 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldAction(Class<?> type, String field, CopyAction action) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(field, "Field");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(field, "field");
+        Checks.argNotNull(action, "action");
         return fieldAction(ClonerExceptionUtils.replaceException(() -> type.getDeclaredField(field)), action);
     }
 
@@ -375,8 +375,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldAction(Predicate<Field> fieldPredicate, CopyAction action) {
-        Checks.argNotNull(fieldPredicate, "Field predicate");
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(fieldPredicate, "fieldPredicate");
+        Checks.argNotNull(action, "action");
         if (action != CopyAction.DEFAULT) {
             fieldPredicateActions.put(fieldPredicate, action);
         }
@@ -393,8 +393,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldValue(Field field, Supplier<?> value) {
-        Checks.argNotNull(field, "Field");
-        Checks.argNotNull(value, "Value");
+        Checks.argNotNull(field, "field");
+        Checks.argNotNull(value, "value");
         Checks.illegalArg(Modifier.isStatic(field.getModifiers()), "Field %s is static.", field);
         Checks.illegalArg(fieldValues.containsKey(field), "Value of %s already set.", field);
         fieldValues.put(field, value);
@@ -410,8 +410,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldValue(Class<?> type, String field, Supplier<?> value) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(field, "Field");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(field, "field");
         return fieldValue(ClonerExceptionUtils.replaceException(() -> type.getDeclaredField(field)), value);
     }
 
@@ -425,8 +425,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder fieldValue(Predicate<Field> fieldPredicate, Supplier<?> value) {
-        Checks.argNotNull(fieldPredicate, "Field predicate");
-        Checks.argNotNull(value, "Value");
+        Checks.argNotNull(fieldPredicate, "fieldPredicate");
+        Checks.argNotNull(value, "value");
         fieldPredicateValues.put(fieldPredicate, value);
         return this;
     }
@@ -452,8 +452,8 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder copier(Class<?> type, ObjectCopier<?> copier) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(copier, "Copier");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(copier, "copier");
         set(type, "a copier");
         copiers.put(type, copier);
         return this;
@@ -469,8 +469,8 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if a clone or an action is set for the object already
      */
     public ReflectionClonerBuilder clone(Object original, Object clone) {
-        Checks.argNotNull(original, "Original");
-        Checks.argNotNull(clone, "Clone");
+        Checks.argNotNull(original, "original");
+        Checks.argNotNull(clone, "clone");
         Checks.illegalArg(clones.get(original) != null, "Clone for %s already set.", original);
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
         clones.put(original, clone);
@@ -484,7 +484,7 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder singleton(Object singleton) {
-        Checks.argNotNull(singleton, "Singleton");
+        Checks.argNotNull(singleton, "singleton");
         Checks.illegalArg(clones.get(singleton) != null, "Singleton %s already registered.", singleton);
         Checks.illegalArg(objectActions.containsKey(singleton), "Action for %s already set.", singleton);
         clones.put(singleton, singleton);
@@ -502,8 +502,8 @@ public final class ReflectionClonerBuilder {
      * @throws ClonerException if the class has no such field
      */
     public ReflectionClonerBuilder singleton(Class<?> type, String staticField) {
-        Checks.argNotNull(type, "Type");
-        Checks.argNotNull(staticField, "Field name");
+        Checks.argNotNull(type, "type");
+        Checks.argNotNull(staticField, "staticField");
         Field field = ClonerExceptionUtils.replaceException(() -> type.getDeclaredField(staticField));
         Checks.illegalArg(!Modifier.isStatic(field.getModifiers()), "Field %s is not static.", field);
         singletonFields.add(field);
@@ -520,8 +520,8 @@ public final class ReflectionClonerBuilder {
      * @return same builder instance
      */
     public ReflectionClonerBuilder constants(Class<?>... types) {
+        Checks.elementsNotNull(types, "types");
         for (Class<?> type : types) {
-            Checks.argNotNull(type, "Type");
             constantClasses.add(type);
         }
         return this;
@@ -590,7 +590,7 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
      */
     public ReflectionClonerBuilder shallow(Class<?> type) {
-        Checks.argNotNull(type, "Type");
+        Checks.argNotNull(type, "type");
         set(type, "the shallow mode");
         shallows.add(type);
         return this;
@@ -615,12 +615,12 @@ public final class ReflectionClonerBuilder {
      * @param <T> argument type
      * @param value new value
      * @param oldValue old value
-     * @param arg argument name
+     * @param arg name of the parameter, also of the method which sets it
      * @return new value
      */
     private static <T> T check(T value, T oldValue, String arg) {
         Checks.argNotNull(value, arg);
-        Checks.isNull(oldValue, "%s already set.", arg);
+        Checks.isNull(oldValue, "'%s' is already set.", arg);
         return value;
     }
 

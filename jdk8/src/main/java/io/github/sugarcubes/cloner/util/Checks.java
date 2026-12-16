@@ -84,11 +84,25 @@ public final class Checks {
      *
      * @param <T> object type
      * @param value value
-     * @param name argument name
+     * @param name name of the parameter
      * @throws IllegalArgumentException if {@code value == null}
      */
     public static <T> void argNotNull(T value, String name) throws IllegalArgumentException {
-        notNull(value, "%s must be not null.", name);
+        notNull(value, "Argument '%s' must not be null.", name);
+    }
+
+    /**
+     * Checks an array argument, e.g. varargs, and its elements are not null or throws exception.
+     *
+     * @param array array
+     * @param name name of the parameter
+     * @throws IllegalArgumentException if {@code array} or an element of it is {@code null}
+     */
+    public static void elementsNotNull(Object[] array, String name) throws IllegalArgumentException {
+        argNotNull(array, name);
+        for (Object element : array) {
+            notNull(element, "Argument '%s' must not contain null.", name);
+        }
     }
 
     /**

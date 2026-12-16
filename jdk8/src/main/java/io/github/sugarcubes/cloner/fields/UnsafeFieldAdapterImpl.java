@@ -67,8 +67,8 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter {
      * @param field field
      */
     public UnsafeFieldAdapterImpl(UnsafeBridge unsafe, Field field) {
-        Checks.argNotNull(unsafe, "Unsafe");
-        Checks.argNotNull(field, "Field");
+        Checks.argNotNull(unsafe, "unsafe");
+        Checks.argNotNull(field, "field");
         this.unsafe = unsafe;
         this.field = field;
         this.offset = unsafe.objectFieldOffset(field);

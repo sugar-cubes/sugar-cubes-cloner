@@ -84,7 +84,7 @@ public final class Predicates {
      * @return predicate
      */
     public static <T extends AnnotatedElement, A extends Annotation> Predicate<T> annotatedWith(Class<A> annotation) {
-        Checks.argNotNull(annotation, "Annotation");
+        Checks.argNotNull(annotation, "annotation");
         return element -> element.getDeclaredAnnotation(annotation) != null;
     }
 
@@ -101,10 +101,8 @@ public final class Predicates {
     public static <T extends AnnotatedElement, A extends Annotation> Predicate<T> annotatedWithAny(Class<A> annotation,
         Class<A>... annotations) {
         Predicate<T> predicate = Predicates.annotatedWith(annotation);
+        Checks.elementsNotNull(annotations, "annotations");
         if (annotations.length != 0) {
-            for (Class<A> a : annotations) {
-                Checks.argNotNull(a, "Annotation");
-            }
             return predicate.or(element ->
                 Arrays.stream(annotations).map(element::getDeclaredAnnotation).anyMatch(Objects::nonNull));
         }

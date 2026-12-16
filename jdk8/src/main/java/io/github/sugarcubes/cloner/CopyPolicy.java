@@ -55,7 +55,7 @@ public interface CopyPolicy<I> {
      * @return copy policy which always returns the same action
      */
     static <I> CopyPolicy<I> constant(CopyAction action) {
-        Checks.argNotNull(action, "Action");
+        Checks.argNotNull(action, "action");
         return input -> action;
     }
 

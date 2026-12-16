@@ -41,8 +41,8 @@ public class UnsafeStaticFieldAdapterImpl implements FieldAdapter {
      * @param field static field
      */
     public UnsafeStaticFieldAdapterImpl(UnsafeBridge unsafe, Field field) {
-        Checks.argNotNull(unsafe, "Unsafe");
-        Checks.argNotNull(field, "Field");
+        Checks.argNotNull(unsafe, "unsafe");
+        Checks.argNotNull(field, "field");
         Checks.illegalArg(!Modifier.isStatic(field.getModifiers()), "Field %s is not static.", field);
         this.unsafe = unsafe;
         this.base = unsafe.staticFieldBase(field);
