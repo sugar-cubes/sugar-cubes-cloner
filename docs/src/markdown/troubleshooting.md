@@ -96,6 +96,12 @@ ASM. Put `org.ow2.asm:asm` on the classpath, or run on JDK 24+.
 The classes of the loader would call the cloner from their copy constructors, but the loader does not see it, e.g. a
 loader without parent. Its classes are cloned as usual.
 
+## `IllegalAccessError: class ... (in module ...) cannot access class io.github.sugarcubes.cloner.generation.CopyConstructors ...`
+
+The class has a copy constructor, from the [build tools](build-tools.md) or the [agent](agent.md), and its named
+module does not read the cloner, which the constructor calls. Add `requires static io.github.sugarcubes.cloner;` to
+the module descriptor, or start the JVM with `--add-reads <module>=io.github.sugarcubes.cloner`.
+
 ## `WARNING: A restricted method in java.lang.System has been called ... narcissus`
 
 [Narcissus](https://github.com/toolfactory/narcissus) loads a native library. Start the JVM with

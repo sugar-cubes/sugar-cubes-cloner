@@ -47,7 +47,8 @@ io.github.sugarcubes.cloner.fields.ReflectionFieldAdapterImpl in unnamed module 
 
 `--enable-final-field-mutation=ALL-UNNAMED` (or `io.github.sugarcubes.cloner` if the cloner is a named module) allows
 it and silences the warning. Classes with copy constructors from the [build tools](build-tools.md) write their final
-fields in the constructor, the JVM does not check that.
+fields in the constructor, the JVM does not check that, except a field whose value is created later: a reference back
+in a cycle, a chain of more than 64 such objects, see [the copy constructor](build-tools.md#the-copy-constructor).
 
 On JDK 24+ [Narcissus](https://github.com/toolfactory/narcissus) warns that it loads a native library unless the JVM
 is started with `--enable-native-access=ALL-UNNAMED`.
@@ -71,7 +72,9 @@ the memory access methods of `Unsafe`. Then reflection is the only standard way 
 only if the JVM allows it to the cloner. To be ready:
 
 - add copy constructors to your classes with the [build tools](build-tools.md) or the
-  [agent](agent.md): the cloner needs neither `Unsafe` nor reflection for them;
+  [agent](agent.md): the cloner needs neither `Unsafe` nor reflection for them, except for the final fields whose
+  values are created later (cycles, chains of more than 64 such objects), see
+  [the copy constructor](build-tools.md#the-copy-constructor);
 - or start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`;
 - for private fields of JDK classes start the JVM with the cloner agent
   (`-javaagent:/path/to/sugar-cubes-cloner.jar`) or open their packages by `--add-opens`.

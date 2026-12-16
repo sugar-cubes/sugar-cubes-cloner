@@ -73,7 +73,9 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
 The tools run on JDK 8 and newer and do not depend on the cloner: the plugins bring only the tools and ASM into the
 build. The code which adds the constructors is the one of the cloner, the tools contain a copy of it; on JDK 24+ they
 take the engine on the ClassFile API from the cloner of the project. The compiled classes refer to the cloner, which
-the project depends on anyway.
+the project depends on anyway; a named module of such classes must read it: `requires static
+io.github.sugarcubes.cloner` in its descriptor or `--add-reads <module>=io.github.sugarcubes.cloner`, see
+[troubleshooting](troubleshooting.md).
 
 ### Maven
 
@@ -145,3 +147,9 @@ serial form does not change). The class also gets `private static final int $cop
 which the constructor copies: if another tool or agent adds fields to the class afterwards, the cloner copies it by
 its fields instead. Run such tools, and obfuscators, before the copy constructors are added. The cloner uses it when the field policy copies all fields of the class by default;
 `Cloners.builder().copyConstructors(false)` disables it.
+
+A field whose value is not created yet when the constructor runs is written later by the toolset of the cloner, as a
+field of a class without a copy constructor: a reference back in a cycle, and the field of a chain of more than 64
+objects created by copy constructors nested in each other, whose deeper objects are created later so as not to
+overflow the stack. A final field written so needs `Unsafe` or the permission of the JVM to write final fields by
+reflection, see [Java versions](java-versions.md) ([#99](https://github.com/sugar-cubes/sugar-cubes-cloner/issues/99)).

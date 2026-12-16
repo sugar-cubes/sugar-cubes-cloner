@@ -37,6 +37,9 @@ by `new` and writes final fields directly, without `Unsafe` and without reflecti
 - **Class loaders.** The class loader of a class must see the cloner, which the constructor calls. The superclass of a
   class is looked up by parent-first delegation: with a class loader which loads its own classes first, list the
   classes of a hierarchy in the resources of one loader.
+- **Named modules.** The module of a class must read the cloner, which the copy constructor calls: `requires static
+  io.github.sugarcubes.cloner` in its descriptor or `--add-reads <module>=io.github.sugarcubes.cloner`. Otherwise its
+  objects fail with `IllegalAccessError`, see [troubleshooting](troubleshooting.md).
 - **Kotlin, Scala, Groovy.** Their classes get copy constructors too, except the classes which the cloner never copies,
   see [Kotlin, Scala, Groovy](languages.md#build-tools).
 
