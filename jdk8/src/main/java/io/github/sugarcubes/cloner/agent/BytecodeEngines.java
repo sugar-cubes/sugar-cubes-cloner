@@ -55,6 +55,8 @@ final class BytecodeEngines {
             return jvm;
         }
         if (ClassUtils.isClassAvailable(ASM_CLASS)) {
+            // a named module of the cloner reads ASM on the class path only so
+            JdkPlatform.current().lowLevelAccess().read(ClassUtils.classForName(ASM_CLASS));
             return Optional.of(newBackend(BytecodeEngines.class.getClassLoader()));
         }
         return Optional.empty();

@@ -78,7 +78,9 @@ module com.acme.app {
 }
 ```
 
-or start the JVM with `--add-modules jdk.unsupported,org.objectweb.asm`. jlink adds the required modules to the image
+or start the JVM with `--add-modules jdk.unsupported,org.objectweb.asm`. ASM on the classpath of a modular
+application, e.g. a transitive dependency which is not a module of the application, works too: the cloner reads it
+there. jlink adds the required modules to the image
 by itself. A module which only `--add-modules` of jlink gives a modular application is in the image but not resolved,
 unless the launcher of the image adds it too: `--add-options=" --add-modules=jdk.unsupported"` (the space keeps jlink
 from reading the value as its own option). `-javaagent` adds `java.instrument` by itself.

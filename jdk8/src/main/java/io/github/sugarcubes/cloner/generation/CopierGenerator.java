@@ -47,6 +47,8 @@ import io.github.sugarcubes.cloner.util.Lazy;
  */
 public final class CopierGenerator {
 
+    private static final String ASM_CLASS = "org.objectweb.asm.ClassWriter";
+
     private static final Lazy<Optional<CopierGenerator>> INSTANCE = new Lazy<>(CopierGenerator::create);
 
     /**
@@ -80,7 +82,9 @@ public final class CopierGenerator {
         }
         Optional<BytecodeBackend> backend = definer.classFileBackend();
         // ASM classes are checked by name: loading AsmBytecodeBackend without ASM fails
-        if (!backend.isPresent() && ClassUtils.isClassAvailable("org.objectweb.asm.ClassWriter")) {
+        if (!backend.isPresent() && ClassUtils.isClassAvailable(ASM_CLASS)) {
+            // a named module of the cloner reads ASM on the class path only so
+            JdkPlatform.current().lowLevelAccess().read(ClassUtils.classForName(ASM_CLASS));
             backend = Optional.of(new AsmBytecodeBackend());
         }
         return backend.map(writer -> new CopierGenerator(definer, writer));

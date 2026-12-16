@@ -90,6 +90,68 @@ val agentCheck = tasks.register<JavaExec>("agentCheck") {
 }
 
 /**
+ * Runs the application on the module path with ASM on the class path, as a dependency of the application which is
+ * not a module: the cloner, a named module, reads the unnamed module to use it.
+ */
+abstract class ClassPathAsmCheck @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
+
+    @get:Nested
+    abstract val launcher: Property<JavaLauncher>
+
+    @get:Classpath
+    abstract val modulePath: ConfigurableFileCollection
+
+    @get:Classpath
+    abstract val asm: ConfigurableFileCollection
+
+    @get:Input
+    abstract val options: ListProperty<String>
+
+    @get:Input
+    abstract val mainClass: Property<String>
+
+    @get:Input
+    abstract val expected: ListProperty<String>
+
+    @TaskAction
+    fun check() {
+        exec.exec {
+            executable = launcher.get().executablePath.asFile.path
+            args(options.get() + listOf("--module-path", modulePath.asPath, "--add-modules", "jdk.unsupported",
+                "--class-path", asm.asPath, "-m", mainClass.get()) + expected.get())
+        }
+    }
+
+}
+
+// ASM, as the application gets it
+val asmJar = configurations.runtimeClasspath.map { files -> files.filter { it.name.startsWith("asm-") } }
+
+fun ClassPathAsmCheck.classPathAsmCheck(vararg expected: String) {
+    group = "verification"
+    launcher.set(toolchain)
+    modulePath.from(tasks.jar, configurations.runtimeClasspath.map { files -> files.filter { !it.name.startsWith("asm-") } })
+    asm.from(asmJar)
+    mainClass.set("$appModule/$mainClassName")
+    this.expected.set(expected.toList())
+}
+
+val classPathAsmCheck = tasks.register<ClassPathAsmCheck>("classPathAsmCheck") {
+    description = "Runs the application on the module path with ASM on the class path."
+    // ASM is no module of the module path: not resolved, but the copiers are generated
+    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=false", "open.generated=true",
+        "model.generated=true")
+}
+
+val classPathAsmAgentCheck = tasks.register<ClassPathAsmCheck>("classPathAsmAgentCheck") {
+    description = "Runs the application on the module path with ASM on the class path and the agent of the cloner."
+    // the JVM did not start: the agent could not use ASM
+    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=true", "open.generated=true",
+        "model.generated=true")
+    options.add(clonerJar.map { "-javaagent:$it" })
+}
+
+/**
  * Builds a runtime image of the application and the cloner with the modules and runs the application in it.
  */
 abstract class ImageCheck @Inject constructor(private val exec: ExecOperations) : DefaultTask() {
@@ -164,5 +226,5 @@ val unsupportedImageCheck = tasks.register<ImageCheck>("unsupportedImageCheck") 
 }
 
 tasks.named("check") {
-    dependsOn(modulePathCheck, addModulesCheck, agentCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
+    dependsOn(modulePathCheck, addModulesCheck, agentCheck, classPathAsmCheck, classPathAsmAgentCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
 }

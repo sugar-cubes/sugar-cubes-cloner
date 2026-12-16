@@ -90,6 +90,16 @@ public interface LowLevelAccess {
     void export(Class<?> support, Class<?> user);
 
     /**
+     * Lets the classes of the cloner use the class: on JDK 9+ the module of the cloner reads its module, e.g. ASM on
+     * the class path while the cloner is a named module, if it does not read it yet.
+     *
+     * @param type class which the cloner uses
+     */
+    default void read(Class<?> type) {
+        // no modules
+    }
+
+    /**
      * Tells whether the JVM checks the mutation of final fields by deep reflection (JEP 500, JDK 26+): it warns about
      * the first one in a module or denies it, depending on {@code --illegal-final-field-mutation}. {@code Unsafe},
      * JNI and the constructors are not checked.

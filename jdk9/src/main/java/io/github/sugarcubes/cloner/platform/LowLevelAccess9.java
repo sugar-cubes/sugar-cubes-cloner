@@ -113,6 +113,16 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     }
 
     @Override
+    public void read(Class<?> type) {
+        Module cloner = LowLevelAccess9.class.getModule();
+        Module module = type.getModule();
+        if (!cloner.canRead(module)) {
+            // the caller is in the module of the cloner, so it may add the edge
+            cloner.addReads(module);
+        }
+    }
+
+    @Override
     public boolean hidesStackTraces() {
         return false;
     }
