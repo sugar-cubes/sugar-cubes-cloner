@@ -341,6 +341,10 @@ public abstract class AbstractCopyContext implements CopyContext {
                 copy(unstarted.original);
                 continue;
             }
+            ValuesDriver driver = getDriver();
+            if (driver != null && driver.createWaited(slot)) {
+                continue;
+            }
             if (!await(slot, slot.original, CloneSlot::isCompleted)) {
                 // waits for an object being created by the current thread
                 return;
@@ -673,12 +677,23 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (slot.start()) {
             return create(original, copier, slot);
         }
-        if (!await(slot, original, CloneSlot::isCreated)) {
+        if (!await(slot, original, CloneSlot::isCreated) && !createdByDriver(slot)) {
             throw cycle(original);
         }
         // created by another thread, which may still be filling it
         met(slot);
         return (T) slot.getClone();
+    }
+
+    /**
+     * Creates the object now if the driver of the thread has it and has not started it, see
+     * {@link ValuesDriver#createWaited(CloneSlot)}.
+     *
+     * @return {@code true} if the object is created
+     */
+    private boolean createdByDriver(CloneSlot slot) throws Exception {
+        ValuesDriver driver = getDriver();
+        return driver != null && driver.createWaited(slot) && slot.isCreated();
     }
 
     /**
@@ -840,6 +855,11 @@ public abstract class AbstractCopyContext implements CopyContext {
         setOwner(null);
         // an object created from values whose components all are deeply complete is deeply complete too
         int notDeep = copier instanceof ValuesCopier ? notDeepCount() : -1;
+        // another copier is nested in the frame of the driver, if it runs, see ValuesDriver.createWaited()
+        ValuesDriver driver = notDeep < 0 ? getDriver() : null;
+        if (driver != null) {
+            driver.nestedCopiers++;
+        }
         try {
             RegistrationContext registration = new RegistrationContext(this, original, slot);
             T clone = checkClone(original, copier.copy(original, registration));
@@ -855,6 +875,9 @@ public abstract class AbstractCopyContext implements CopyContext {
             throw e;
         }
         finally {
+            if (driver != null) {
+                driver.nestedCopiers--;
+            }
             setOwner(owner);
         }
     }

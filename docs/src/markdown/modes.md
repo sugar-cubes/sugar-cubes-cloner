@@ -30,7 +30,10 @@ the next record: such an object needs its components complete before its constru
 the cloner creates the nested ones from frames in the heap, not by recursion.
 
 What still takes a level of the stack per object: `Copyable` objects and single-phase custom copiers nested in each
-other, because they are code which calls the context itself, and every level of a graph in the recursive mode. With
+other, because they are code which calls the context itself, and every level of a graph in the recursive mode. Such a
+copier gets the values of `copyComplete()` complete also beyond the depth of 64: the records which they wait for are
+created nested, before the copier goes on, so a chain of such copiers, objects copied by their fields and records takes
+a level of the stack per copier. With
 the default stack of a thread several hundred such levels fit. A deeper graph fails with a `ClonerException` whose
 cause is the `StackOverflowError`; the cloner works afterwards. Clone such a graph in a thread with a larger stack:
 

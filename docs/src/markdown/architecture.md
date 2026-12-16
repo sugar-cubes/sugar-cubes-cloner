@@ -283,7 +283,9 @@ Each decision names the forces behind it and what it costs.
 - Consequences: this nesting is recursion up to a depth of 64. Beyond it the copier of such objects creates the
   nested ones from frames in the heap (`ValuesDriver`), and a second phase which meets one of them leaves a hole,
   which the driver fills before the object waiting for it is created: chains of any depth, also through lists and
-  objects copied by their fields. A value shared with the rest of the graph and completed earlier is walked
+  objects copied by their fields. A copier of the user nested in a frame (a single-phase one, a `Copyable`) uses its
+  values at once: the frames it waits for are created by a run of the driver nested in it, which creates only the
+  frames given during it. A value shared with the rest of the graph and completed earlier is walked
   (`completeDeeply`, by the references of the originals) and what it references is completed; a walk which finds
   everything complete marks the objects, so a shared value is walked once. A value in a reference cycle with
   objects being created up the stack cannot be made complete before them; a context of one thread remembers what

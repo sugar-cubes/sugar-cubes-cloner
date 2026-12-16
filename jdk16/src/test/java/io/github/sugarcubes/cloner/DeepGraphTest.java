@@ -456,6 +456,103 @@ class DeepGraphTest {
 
 
     /**
+     * Copied by a single-phase copier of the user, which reads the depth of its value when it creates the clone.
+     */
+    static final class Snapshot {
+
+        final Object value;
+
+        final int seen;
+
+        Snapshot(Object value) {
+            this.value = value;
+            this.seen = depthBelow(value);
+        }
+
+    }
+
+    /**
+     * Two values, copied by its fields in this order.
+     */
+    static final class Pair {
+
+        Object first;
+
+        Object second;
+
+    }
+
+    private static int depthBelow(Object value) {
+        int depth = 0;
+        for (Object next = value; next != null; depth++) {
+            if (next instanceof Snapshot snapshot) {
+                next = snapshot.value;
+            }
+            else if (next instanceof Holder holder) {
+                next = holder.value;
+            }
+            else if (next instanceof Cons cons) {
+                next = cons.head();
+            }
+            else {
+                break;
+            }
+        }
+        return depth;
+    }
+
+    private static ReflectionClonerBuilder withSnapshots(CloningMode mode) {
+        return Cloners.builder().mode(mode).copier(Snapshot.class, (ObjectCopier<Snapshot>) (original, context) ->
+            context.register(new Snapshot(context.copyComplete(original.value))));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void copierOfTheUserGetsItsValueCompleteBeyondTheDepth(CloningMode mode) {
+        Object chain = "end";
+        for (int k = 0; k < 300; k++) {
+            // a copier of the user, then an object copied by its fields, then a record
+            Holder holder = new Holder();
+            holder.value = new Cons(chain, null);
+            chain = new Snapshot(holder);
+        }
+
+        Object clone = withSnapshots(mode).build().clone(chain);
+
+        assertThat(depthBelow(clone), is(depthBelow(chain)));
+        // the records below a copier waited for the driver, which created them after the copier had returned
+        for (Object next = clone; next instanceof Snapshot snapshot; next = ((Cons) ((Holder) snapshot.value).value).head()) {
+            assertThat(snapshot.seen, is(depthBelow(snapshot.value)));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void recordGivenToTheDriverBeforeACopierOfTheUserIsNotACycle(CloningMode mode) {
+        Snapshot snapshot = new Snapshot(new Cons("x", null));
+        Pair pair = new Pair();
+        // given to the driver by the second phase of the pair, then the copier creates a record by a nested run
+        pair.first = new Cons(snapshot, null);
+        pair.second = snapshot;
+        Object chain = pair;
+        for (int k = 0; k < 70; k++) {
+            chain = new Cons(chain, null);
+        }
+
+        // the nested run created the record given before, which needs the object of the copier: reported as a cycle
+        Object clone = withSnapshots(mode).build().clone(chain);
+
+        Object inner = clone;
+        while (inner instanceof Cons cons) {
+            inner = cons.head();
+        }
+        Pair pairClone = (Pair) inner;
+        assertThat(((Cons) pairClone.first).head(), sameInstance(pairClone.second));
+        Snapshot snapshotClone = (Snapshot) pairClone.second;
+        assertThat(snapshotClone.seen, is(depthBelow(snapshotClone.value)));
+    }
+
+    /**
      * A list which copies itself: every level is a level of the stack.
      */
     static final class CopyableLink implements Copyable<CopyableLink> {
