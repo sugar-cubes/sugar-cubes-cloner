@@ -255,6 +255,64 @@ class SharedCollectionComponentsTest {
     }
 
     /**
+     * A node whose children reference it back through records, with a list of tags which is in no cycle.
+     */
+    static final class Node {
+
+        List<Node> children = new ArrayList<>();
+
+        Object ref;
+
+        List<String> tags = new ArrayList<>();
+
+    }
+
+    /**
+     * Reads the tags of the node it references.
+     */
+    record Parent(Node node, int tags) {
+
+        Parent(Node node) {
+            this(node, -1);
+        }
+
+        Parent {
+            // in the recursive mode the node is being filled up the stack
+            tags = node.tags != null ? node.tags.size() : -1;
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void recordsInCyclesThroughTheirParentDoNotWalkItsGraphAgain(CloningMode mode) {
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            Node root = new Node();
+            root.tags.addAll(List.of("a", "b", "c"));
+            for (int k = 0; k < 10000; k++) {
+                Node child = new Node();
+                child.ref = new Parent(root);
+                root.children.add(child);
+            }
+            Cloner cloner = cloner(mode, traversal);
+
+            // every record walked all the children again: about 150 s
+            Node clone = Assertions.assertTimeout(Duration.ofSeconds(3), () -> cloner.clone(root));
+
+            for (Node child : clone.children) {
+                Parent parent = (Parent) child.ref;
+                Assertions.assertSame(clone, parent.node(), String.valueOf(traversal));
+                if (mode == CloningMode.SEQUENTIAL) {
+                    // the node is complete, its tags are in no cycle with the record: complete for every constructor
+                    Assertions.assertEquals(3, parent.tags(), String.valueOf(traversal));
+                }
+            }
+        }
+    }
+
+    /**
      * Copies itself, its list by the context.
      */
     static final class Money implements Copyable<Money> {

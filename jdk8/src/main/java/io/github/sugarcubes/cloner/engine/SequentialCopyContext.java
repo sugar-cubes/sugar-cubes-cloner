@@ -107,12 +107,19 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         queue.offer(task);
+        // work queued by a second phase is reachable through its object, which is up the stack, see WalkMemo
+        if (walkMemo != null && getOwner() == null) {
+            walkMemo.progressed();
+        }
     }
 
     @HotPath
     @Override
     void scheduleSecondPhase(CloneSlot slot) {
         queue.offer(slot);
+        if (walkMemo != null && getOwner() == null) {
+            walkMemo.progressed();
+        }
     }
 
     @HotPath("the loop runs the second phases of all objects")

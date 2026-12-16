@@ -285,7 +285,10 @@ Each decision names the forces behind it and what it costs.
   which the driver fills before the object waiting for it is created: chains of any depth, also through lists and
   objects copied by their fields. A value shared with the rest of the graph and completed earlier is walked
   (`completeDeeply`, by the references of the originals) and what it references is completed; a walk which finds
-  everything complete marks the objects, so a shared value is walked once.
+  everything complete marks the objects, so a shared value is walked once. A value in a reference cycle with
+  objects being created up the stack cannot be made complete before them; a context of one thread remembers what
+  its walk left incomplete (`WalkMemo`), so the records of the cycle, e.g. the children of a node, each with a
+  record of the node, do not walk it again. The parallel mode walks it for every record.
 
 ### D-4. `Unsafe` first, reflection behind it, copy constructors ahead
 

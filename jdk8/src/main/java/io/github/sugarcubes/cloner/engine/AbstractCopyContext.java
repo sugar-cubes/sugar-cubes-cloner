@@ -22,6 +22,7 @@ import java.util.BitSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -355,7 +356,8 @@ public abstract class AbstractCopyContext implements CopyContext {
      * reference cycle) stays incomplete, as in {@link #completeSlot(CloneSlot)}. Every object walked from which no
      * incomplete object is reachable is known deeply complete and is not walked again: e.g. the records of the lines
      * of an order, which reference the order while the list of the lines is being filled, do not walk what the
-     * order references again.
+     * order references again. A context of one thread remembers what the walk of a value left incomplete, see
+     * {@link WalkMemo}.
      *
      * @param start slot of a completed object
      * @throws Exception if copying fails
@@ -365,18 +367,35 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (references == null) {
             return;
         }
-        Walk walk = new Walk(start);
+        Walk walk = new Walk(start, walkMemo());
         for (int k = 0; k < walk.slots.size(); k++) {
+            if (walk.remembered(k)) {
+                continue;
+            }
             CloneSlot slot = walk.slots.get(k);
             if (!slot.isCompleted()) {
                 completeSlot(slot);
+                int next = walk.resume(k);
+                if (next >= 0) {
+                    k = next - 1;
+                    continue;
+                }
             }
             if (walk.walksReferences(k)) {
                 walk.from = k;
                 references.forEach(slot.original, copierOf(slot.original), walk);
             }
         }
-        walk.markDeeplyCompleted();
+        walk.finish();
+    }
+
+    /**
+     * Returns the memory of the walks of the current thread, see {@link WalkMemo}.
+     *
+     * @return memory, {@code null} if the context does not keep it
+     */
+    WalkMemo walkMemo() {
+        return null;
     }
 
     /**
@@ -405,7 +424,30 @@ public abstract class AbstractCopyContext implements CopyContext {
          */
         int from;
 
-        Walk(CloneSlot start) {
+        /**
+         * Memory of the walks, {@code null} if the context does not keep it.
+         */
+        private final WalkMemo memo;
+
+        /**
+         * What the walk finds for the memory, {@code null} without it.
+         */
+        private final WalkMemo.Notes notes;
+
+        /**
+         * {@link WalkMemo#progress()} when the walk started.
+         */
+        private final int progress;
+
+        /**
+         * The entry of the value of the walk, met or taken by {@link #resume(int)}.
+         */
+        private WalkMemo.Entry startEntry;
+
+        Walk(CloneSlot start, WalkMemo memo) {
+            this.memo = memo;
+            this.notes = memo != null ? new WalkMemo.Notes() : null;
+            this.progress = memo != null ? memo.progress() : 0;
             slots.add(start);
             indexes.put(start.original, 0);
         }
@@ -416,28 +458,35 @@ public abstract class AbstractCopyContext implements CopyContext {
             if (slot == null || slot.isDeeplyCompleted()) {
                 return;
             }
-            int index = add(slot);
+            Integer index = indexes.get(original);
+            if (index == null) {
+                index = add(slot);
+            }
+            reference(index);
+        }
+
+        /**
+         * Adds the object to the walk, also if it was walked: then it is walked again.
+         *
+         * @param slot slot of the object
+         * @return index of the object in the walk
+         */
+        private int add(CloneSlot slot) {
+            int index = slots.size();
+            indexes.put(slot.original, index);
+            slots.add(slot);
+            return index;
+        }
+
+        /**
+         * Notes that the object whose references are collected references the object of the index.
+         */
+        private void reference(int index) {
             if (referenceCount == references.length) {
                 references = Arrays.copyOf(references, references.length * 2);
             }
             references[referenceCount++] = from;
             references[referenceCount++] = index;
-        }
-
-        /**
-         * Adds the object to the walk unless it is walked already.
-         *
-         * @param slot slot of the object
-         * @return index of the object in the walk
-         */
-        int add(CloneSlot slot) {
-            Integer index = indexes.get(slot.original);
-            if (index == null) {
-                index = slots.size();
-                indexes.put(slot.original, index);
-                slots.add(slot);
-            }
-            return index;
         }
 
         /**
@@ -455,17 +504,88 @@ public abstract class AbstractCopyContext implements CopyContext {
             if (slot.isCompleted()) {
                 return true;
             }
-            incomplete(index);
+            notDeep.set(index);
             ValuesDriver driver = getDriver();
             if (driver != null) {
                 // a record it waits for, given to the driver, is created before the value
-                driver.raiseBlockers(slot);
+                driver.raiseBlockers(Arrays.asList(slot.getBlockers()));
             }
-            return slot.getClone() != null && !slot.isBusyByCurrentThread();
+            boolean walks = slot.getClone() != null && !slot.isBusyByCurrentThread();
+            if (notes != null) {
+                notes.incomplete(slot, walks, copierOf(slot.original) instanceof ValuesCopier);
+            }
+            return walks;
         }
 
-        void incomplete(int index) {
+        /**
+         * Tells whether the object is a value whose walk is remembered, see {@link WalkMemo}: it is not walked again,
+         * only the objects of the entry which are not up the stack any more.
+         *
+         * @param index index of the object
+         * @return {@code true} if the object is remembered
+         */
+        boolean remembered(int index) {
+            WalkMemo.Entry entry = memo != null ? memo.get(slots.get(index)) : null;
+            if (entry == null) {
+                return false;
+            }
+            if (index == 0) {
+                startEntry = entry;
+            }
+            take(entry, index);
+            return true;
+        }
+
+        /**
+         * After an object of the walk was completed: if its second phase, nested, has walked the value of this walk,
+         * the walk of the value goes on from what that walk left, see {@link #remembered(int)}. The objects met but not
+         * walked yet, from the completed one on, are not walked: they are reachable from the value.
+         *
+         * @param index index of the completed object
+         * @return index of the next object to walk, {@code -1} if the walk goes on as it is
+         */
+        int resume(int index) {
+            WalkMemo.Entry entry = memo != null && index != 0 ? memo.get(slots.get(0)) : null;
+            if (entry == null || entry == startEntry) {
+                return -1;
+            }
+            startEntry = entry;
+            int next = slots.size();
+            notDeep.set(index, next);
+            take(entry, 0);
+            return next;
+        }
+
+        /**
+         * Takes the entry of a value remembered for the object of the walk: the objects up the stack which are done
+         * since are walked now, also if the walk met them up the stack.
+         */
+        private void take(WalkMemo.Entry entry, int index) {
             notDeep.set(index);
+            from = index;
+            for (CloneSlot done : notes.remembered(entry)) {
+                reference(add(done));
+            }
+            ValuesDriver driver = getDriver();
+            if (driver != null && !driver.isTopAmong(entry.blockers)) {
+                for (Set<CloneSlot> blockers : entry.blockers) {
+                    driver.raiseBlockers(blockers);
+                }
+            }
+        }
+
+        /**
+         * Marks the objects deeply complete, see {@link #markDeeplyCompleted()}, and remembers what the walk left
+         * incomplete, see {@link WalkMemo}, unless the thread has queued work meanwhile which could be reachable from
+         * any value, or the walk met only the value remembered.
+         */
+        void finish() {
+            markDeeplyCompleted();
+            CloneSlot start = slots.get(0);
+            if (memo != null && !start.isDeeplyCompleted() && memo.progress() == progress
+                && !(startEntry != null && slots.size() == 1)) {
+                memo.put(start, notes.entry());
+            }
         }
 
         /**

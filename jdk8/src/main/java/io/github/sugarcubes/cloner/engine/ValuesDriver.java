@@ -16,7 +16,11 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Collection;
 import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
 
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
@@ -44,7 +48,9 @@ final class ValuesDriver {
     private final AbstractCopyContext context;
 
     /**
-     * Frames of the objects whose components are being copied, the innermost first.
+     * Frames of the objects whose components are being copied, the innermost first. A frame moved to the top is pushed
+     * again: its occurrence under the top is skipped when it comes up, the object is created by then, see
+     * {@link Frame#done}.
      */
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
 
@@ -107,6 +113,11 @@ final class ValuesDriver {
          * The frame has been on top of the stack: it copies its components.
          */
         boolean started;
+
+        /**
+         * The object is created, or its creation has failed.
+         */
+        boolean done;
 
         /**
          * A component was incomplete when the object was to be created, and frames which had not started were moved
@@ -187,11 +198,13 @@ final class ValuesDriver {
                 }
                 Object clone = frame.copier.create(frame.original, frame.originals, frame.rules, frame.copies, context);
                 frames.pop();
+                frame.done = true;
                 if (frame.slot == null) {
                     return clone;
                 }
                 context.createdFromValues(frame.slot, clone, frame.notDeep == context.notDeepCount());
                 if (frame.component) {
+                    // pushed right on the outer frame
                     Frame outer = frames.peek();
                     outer.copies[outer.index++] = clone;
                 }
@@ -205,15 +218,20 @@ final class ValuesDriver {
 
     /**
      * The objects given by the second phases are created before the frame which was copying a component when they
-     * came: the component waits for them.
+     * came: the component waits for them. Then the frame on top is one to create, see {@link Frame#done}.
      */
     private void activateDeferred() {
         for (Object original; (original = deferredOrder.poll()) != null; ) {
             Frame frame = deferred.remove(original);
             if (frame != null) {
-                push(frame);
+                frame.notDeep = context.notDeepCount();
+                frames.push(frame);
                 waiting.put(original, frame);
             }
+        }
+        // the occurrences of the frames moved up and created since
+        while (frames.peek().done) {
+            frames.pop();
         }
     }
 
@@ -237,7 +255,7 @@ final class ValuesDriver {
                 frame.copies[k] = ValuesCopier.copyOf(frame.rules[k], frame.originals[k], context);
             }
             else if (!waiting.isEmpty()) {
-                raised |= raiseBlockers(context.slotOf(frame.originals[k]));
+                raised |= raiseBlockers(Arrays.asList(context.slotOf(frame.originals[k]).getBlockers()));
             }
         }
         frame.completeAgain = raised;
@@ -245,29 +263,54 @@ final class ValuesDriver {
     }
 
     /**
-     * Moves to the top the frames which the holes of an incomplete object wait for, if they wait under the top without
-     * having started: the object is completed after they are created. Called also by the walk which completes what a
+     * Moves to the top the frames which the holes of incomplete objects wait for, if they wait under the top without
+     * having started: the objects are completed after they are created. Called also by the walk which completes what a
      * value references, see {@link AbstractCopyContext#completeDeeply(CloneSlot)}.
      *
-     * @param slot slot of an incomplete object
+     * @param blockers slots which the holes wait for
      * @return {@code true} if a frame was moved
      */
-    boolean raiseBlockers(CloneSlot slot) {
+    boolean raiseBlockers(Collection<CloneSlot> blockers) {
+        if (waiting.isEmpty()) {
+            return false;
+        }
+        Frame top = frames.peek();
+        while (top.done) {
+            frames.pop();
+            top = frames.peek();
+        }
         boolean raised = false;
-        for (CloneSlot blocker : slot.getBlockers()) {
+        for (CloneSlot blocker : blockers) {
             Frame waited = waiting.get(blocker.original);
-            if (waited != null && frames.peek() != waited) {
-                frames.removeFirstOccurrence(waited);
+            if (waited != null && waited != top) {
                 frames.push(waited);
+                top = waited;
                 raised = true;
             }
         }
         return raised;
     }
 
-    private void push(Frame frame) {
-        frame.notDeep = context.notDeepCount();
-        frames.push(frame);
+    /**
+     * Tells whether the object of the frame on top is one which the holes of the objects reachable from a value walked
+     * before wait for, see {@link WalkMemo}: the value is in a reference cycle with it, and none of the frames which
+     * the holes wait for could be created before it with the value complete, so none is moved.
+     *
+     * @param blockers sets of the slots which the holes wait for
+     * @return {@code true} if the object of the frame on top is one of them
+     */
+    boolean isTopAmong(List<Set<CloneSlot>> blockers) {
+        for (Frame frame : frames) {
+            if (!frame.done) {
+                for (Set<CloneSlot> set : blockers) {
+                    if (frame.slot != null && set.contains(frame.slot)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+        }
+        return false;
     }
 
     /**
@@ -282,7 +325,8 @@ final class ValuesDriver {
             Frame component = componentFrame(value);
             if (component != null) {
                 component.component = true;
-                push(component);
+                component.notDeep = context.notDeepCount();
+                frames.push(component);
                 return;
             }
         }
@@ -305,11 +349,8 @@ final class ValuesDriver {
         }
         Frame frame = deferred.remove(value);
         if (frame == null) {
-            // given by a second phase, waiting under the top without having started: moved to the top
+            // given by a second phase, waiting under the top without having started: pushed to the top again
             frame = waiting.remove(value);
-            if (frame != null) {
-                frames.removeFirstOccurrence(frame);
-            }
         }
         return frame;
     }
@@ -320,7 +361,8 @@ final class ValuesDriver {
      */
     private void failed(Throwable e) {
         for (Frame frame; (frame = frames.poll()) != null; ) {
-            if (frame.slot != null) {
+            if (frame.slot != null && !frame.done) {
+                frame.done = true;
                 if (e instanceof UncopyableObjectException) {
                     ((UncopyableObjectException) e).addHolder(frame.original.getClass());
                 }

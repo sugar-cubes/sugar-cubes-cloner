@@ -172,6 +172,20 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
      */
     private ValuesDriver driver;
 
+    /**
+     * See {@link #walkMemo()}, created by the first walk: the work which a copy queues counts only for the values
+     * remembered, see {@link WalkMemo#progressed()}.
+     */
+    WalkMemo walkMemo;
+
+    @Override
+    WalkMemo walkMemo() {
+        if (walkMemo == null) {
+            walkMemo = new WalkMemo();
+        }
+        return walkMemo;
+    }
+
     @HotPath
     @Override
     int[] constructionDepth() {
