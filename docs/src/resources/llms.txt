@@ -139,7 +139,8 @@ warnings or allow what other toolsets and future defaults restrict.
   the resource `META-INF/sugar-cubes-cloner/copy-constructors` (`com.acme.model.**`, `!` excludes), then add them by
   the build tools `io.github.sugar-cubes:sugar-cubes-cloner-tools` (annotation processor, Maven goal `enhance`,
   Gradle plugin `io.github.sugar-cubes.cloner`) or by starting the JVM with the cloner as an agent. Do not write copy
-  constructors by hand: the generated ones have a special signature.
+  constructors by hand: the generated ones have a special signature. A named module of such classes needs
+  `requires static io.github.sugarcubes.cloner;` only if the JVM runs with neither the agent nor `Unsafe`.
 
 ## Docs
 
