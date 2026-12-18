@@ -73,9 +73,14 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
 The tools run on JDK 8 and newer and do not depend on the cloner: the plugins bring only the tools and ASM into the
 build. The code which adds the constructors is the one of the cloner, the tools contain a copy of it; on JDK 24+ they
 take the engine on the ClassFile API from the cloner of the project. The compiled classes refer to the cloner, which
-the project depends on anyway; a named module of such classes must read it: `requires static
-io.github.sugarcubes.cloner` in its descriptor or `--add-reads <module>=io.github.sugarcubes.cloner`, see
-[troubleshooting](troubleshooting.md).
+the project depends on anyway.
+
+A named module of such classes need not require the cloner: before it calls a copy constructor, the cloner makes the
+module read it by the [agent](agent.md), if the JVM is started with it, otherwise by the trusted lookup, read by
+`Unsafe` if the toolset uses it or by reflection if `java.base/java.lang.invoke` is opened to the cloner. When neither
+is available, e.g. with `--sun-misc-unsafe-memory-access=deny` and no agent, the cloner copies the fields of such
+classes as if they had no copy constructors. `requires static io.github.sugarcubes.cloner` in the descriptor of the
+module or `--add-reads <module>=io.github.sugarcubes.cloner` lets the cloner call them in any case.
 
 ### Maven
 

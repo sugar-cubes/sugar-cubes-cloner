@@ -34,11 +34,17 @@ dependencies {
     runtimeOnly(libs.asm)
     // adds copy constructors to the classes of the masks
     annotationProcessor(project(":sugar-cubes-cloner-tools"))
+    "modelAnnotationProcessor"(project(":sugar-cubes-cloner-tools"))
 }
 
 tasks.compileJava {
     options.compilerArgs.add(
         "-Asugarcubes.cloner.targets=com.acme.modular.open.Invoice,com.acme.modular.exported.Document")
+}
+
+tasks.named<JavaCompile>("compileModelJava") {
+    // a copy constructor in a module which does not read the cloner
+    options.compilerArgs.add("-Asugarcubes.cloner.targets=com.acme.model.Stamp")
 }
 
 val appModule = "com.acme.modular"
@@ -55,12 +61,15 @@ fun JavaExec.modulePathCheck(vararg expected: String) {
 }
 
 // without jdk.unsupported: no Unsafe and no ReflectionFactory, objects are created by constructors without arguments
-// and by the copy constructors which the build tools add, fields are reached by reflection in open packages only
+// and by the copy constructors which the build tools add, fields are reached by reflection in open packages only;
+// the module of the model cannot be made to read the cloner, so its copy constructors are not called
 val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.noArgs=true", "closed=fails",
     "exported.record=true", "open.copyConstructor=true", "agent=false", "open.generated=false",
-    "model.generated=false")
+    "model.generated=false", "model=true", "model.copyConstructor=true", "model.agent=false", "model.reads=false")
+// the trusted lookup read by Unsafe or the agent makes the module of the model read the cloner
 val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
-    "exported.record=true", "open.copyConstructor=true")
+    "exported.record=true", "open.copyConstructor=true", "model=true", "model.copyConstructor=true",
+    "model.reads=true")
 
 val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
     description = "Runs the application on the module path: the optional modules of the cloner are not resolved."
@@ -70,8 +79,8 @@ val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
 val addModulesCheck = tasks.register<JavaExec>("addModulesCheck") {
     description = "Runs the application on the module path with --add-modules jdk.unsupported,org.objectweb.asm."
     // Unsafe gives the trusted lookup, ASM writes the classes: the copiers of the classes of open packages are generated
-    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=false", "open.generated=true",
-        "model.generated=true")
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=false", "model.agent=false",
+        "open.generated=true", "model.generated=true")
     jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
 }
 
@@ -83,9 +92,18 @@ val clonerJar = configurations.runtimeClasspath.map { files ->
 val agentCheck = tasks.register<JavaExec>("agentCheck") {
     description = "Runs the application on the module path with the agent of the cloner, which is a module of it."
     // the agent adds a copy constructor to the class of its masks when the class is loaded
-    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=true", "open.generated=true",
-        "model.generated=true")
+    modulePathCheck("org.objectweb.asm=true", *withUnsupported, "agent=true", "model.agent=true",
+        "open.generated=true", "model.generated=true")
     jvmArgs("--add-modules", "jdk.unsupported,org.objectweb.asm")
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${clonerJar.get()}") })
+}
+
+val agentWithoutUnsupportedCheck = tasks.register<JavaExec>("agentWithoutUnsupportedCheck") {
+    description = "Runs the application on the module path with the agent of the cloner, without jdk.unsupported."
+    // no trusted lookup: the agent makes the module of the model read the cloner
+    modulePathCheck("jdk.unsupported=false", "org.objectweb.asm=true", "agent=true", "model=true",
+        "model.copyConstructor=true", "model.agent=true", "model.reads=true")
+    jvmArgs("--add-modules", "org.objectweb.asm")
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${clonerJar.get()}") })
 }
 
@@ -139,15 +157,15 @@ fun ClassPathAsmCheck.classPathAsmCheck(vararg expected: String) {
 val classPathAsmCheck = tasks.register<ClassPathAsmCheck>("classPathAsmCheck") {
     description = "Runs the application on the module path with ASM on the class path."
     // ASM is no module of the module path: not resolved, but the copiers are generated
-    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=false", "open.generated=true",
-        "model.generated=true")
+    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=false", "model.agent=false",
+        "open.generated=true", "model.generated=true")
 }
 
 val classPathAsmAgentCheck = tasks.register<ClassPathAsmCheck>("classPathAsmAgentCheck") {
     description = "Runs the application on the module path with ASM on the class path and the agent of the cloner."
     // the JVM did not start: the agent could not use ASM
-    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=true", "open.generated=true",
-        "model.generated=true")
+    classPathAsmCheck("org.objectweb.asm=false", *withUnsupported, "agent=true", "model.agent=true",
+        "open.generated=true", "model.generated=true")
     options.add(clonerJar.map { "-javaagent:$it" })
 }
 
@@ -226,5 +244,6 @@ val unsupportedImageCheck = tasks.register<ImageCheck>("unsupportedImageCheck") 
 }
 
 tasks.named("check") {
-    dependsOn(modulePathCheck, addModulesCheck, agentCheck, classPathAsmCheck, classPathAsmAgentCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
+    dependsOn(modulePathCheck, addModulesCheck, agentCheck, agentWithoutUnsupportedCheck,
+        classPathAsmCheck, classPathAsmAgentCheck, imageCheck, unresolvedImageCheck, unsupportedImageCheck)
 }

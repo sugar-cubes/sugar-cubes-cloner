@@ -197,7 +197,8 @@ final class ModelCopiers {
      * Copier by the copy constructor added by the build tools, if the class and its superclasses have them, they copy
      * all the fields which the classes declare now, and the field policy copies all fields by default. Not for a
      * record, which older build tools gave a copy constructor: a record is created by its canonical constructor, and
-     * its fields cannot be written later, as a copy constructor needs in a reference cycle.
+     * its fields cannot be written later, as a copy constructor needs in a reference cycle. Not for a class of a module
+     * which does not read the cloner, if the edge cannot be added (see {@link LowLevelAccess#export}).
      */
     private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
         if (!copyConstructors || isRecord(type)) {
@@ -207,10 +208,13 @@ final class ModelCopiers {
         if (!constructor.isPresent() || !copiesAllFieldsByDefault(type)) {
             return Optional.empty();
         }
-        // the copy constructors call the class of the cloner, which its module exports to nobody
+        // the copy constructors call the class of the cloner, which its module exports to nobody; their module may not
+        // read the cloner, and without the edge the fields are copied as if they had no copy constructors
         LowLevelAccess lowLevelAccess = JdkPlatform.current().lowLevelAccess();
         for (Class<?> declaring = type; declaring != Object.class; declaring = declaring.getSuperclass()) {
-            lowLevelAccess.export(CopyConstructors.class, declaring);
+            if (!lowLevelAccess.export(CopyConstructors.class, declaring, toolset.usesUnsafeMemoryAccess())) {
+                return Optional.empty();
+            }
         }
         Reflection reflection = toolset.getReflection();
         MethodHandle handle = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup()

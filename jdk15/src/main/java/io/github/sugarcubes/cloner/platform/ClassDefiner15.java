@@ -21,7 +21,6 @@ import java.lang.invoke.MethodType;
 import java.util.List;
 import java.util.Optional;
 
-import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
@@ -57,10 +56,10 @@ class ClassDefiner15 implements ClassDefiner {
     @Override
     public MethodHandle defineNestmate(Class<?> host, byte[] bytes, Class<?> support, MethodType constructor,
         List<?> classData, boolean unsafe) {
-        JdkPlatform.current().lowLevelAccess().export(support, host);
+        // the module of the host reads the cloner unless the trusted lookup is unavailable, which fullAccess() needs too
+        JdkPlatform.current().lowLevelAccess().export(support, host, unsafe);
         return ClonerExceptionUtils.replaceException(() -> {
             MethodHandles.Lookup access = fullAccess(host, unsafe);
-            read(access, support.getModule());
             MethodHandles.Lookup lookup = defineHidden(access, bytes, classData);
             return lookup.findConstructor(lookup.lookupClass(), constructor);
         });
@@ -85,14 +84,14 @@ class ClassDefiner15 implements ClassDefiner {
      * The trusted lookup read by reflection, once: it needs {@code java.base/java.lang.invoke} opened to the cloner.
      */
     private final Lazy<Optional<MethodHandles.Lookup>> trustedByReflection =
-        new Lazy<>(ClassDefiner15::trustedLookupByReflection);
+        new Lazy<>(TrustedLookup::tryByReflection);
 
     /**
      * The trusted lookup read by {@code Unsafe}, once: it needs no opened packages, the JVM warns about the access to
      * memory since JDK 24.
      */
     private final Lazy<Optional<MethodHandles.Lookup>> trustedByUnsafe =
-        new Lazy<>(ClassDefiner15::trustedLookupByUnsafe);
+        new Lazy<>(TrustedLookup::tryByUnsafe);
 
     /**
      * Returns the trusted lookup: by reflection, else by {@code Unsafe} if the toolset uses it.
@@ -100,26 +99,6 @@ class ClassDefiner15 implements ClassDefiner {
     private Optional<MethodHandles.Lookup> trustedLookup(boolean unsafe) {
         Optional<MethodHandles.Lookup> byReflection = trustedByReflection.get();
         return byReflection.isPresent() || !unsafe ? byReflection : trustedByUnsafe.get();
-    }
-
-    private static Optional<MethodHandles.Lookup> trustedLookupByUnsafe() {
-        try {
-            return Optional.of(TrustedLookup.byUnsafe(JdkPlatform.current().lowLevelAccess().unsafeBridge()));
-        }
-        catch (ClonerException | LinkageError e) {
-            // no Unsafe, or its memory access denied
-            return Optional.empty();
-        }
-    }
-
-    private static Optional<MethodHandles.Lookup> trustedLookupByReflection() {
-        try {
-            return Optional.of(TrustedLookup.byReflection());
-        }
-        catch (LinkageError e) {
-            // java.lang.invoke is not opened to the cloner
-            return Optional.empty();
-        }
     }
 
     /**
@@ -139,23 +118,6 @@ class ClassDefiner15 implements ClassDefiner {
                 + "to the cloner or use a toolset with Unsafe.", host.getName()));
         }
         return trustedLookup.get().in(host);
-    }
-
-    /**
-     * Makes the module of the lookup class read the module of the cloner, whose class the defined one extends: a
-     * module of classes which are cloned need not require the cloner. A module updates itself only: the method is
-     * called as the lookup class.
-     *
-     * @param access lookup with full access to a class
-     * @param cloner module of the cloner
-     * @throws Throwable if the module cannot be updated
-     */
-    private static void read(MethodHandles.Lookup access, Module cloner) throws Throwable {
-        Module module = access.lookupClass().getModule();
-        if (!module.canRead(cloner)) {
-            access.findVirtual(Module.class, "addReads", MethodType.methodType(Module.class, Module.class))
-                .invoke(module, cloner);
-        }
     }
 
     @Override

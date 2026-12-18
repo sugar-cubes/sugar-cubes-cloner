@@ -74,7 +74,9 @@ only if the JVM allows it to the cloner. To be ready:
 - add copy constructors to your classes with the [build tools](build-tools.md) or the
   [agent](agent.md): the cloner needs neither `Unsafe` nor reflection for them, except for the final fields whose
   values are created later (cycles, chains of more than 64 such objects), see
-  [the copy constructor](build-tools.md#the-copy-constructor);
+  [the copy constructor](build-tools.md#the-copy-constructor); a named module of classes enhanced by the build tools
+  needs `requires static io.github.sugarcubes.cloner` if the JVM is started without the agent, as without `Unsafe`
+  the cloner cannot make the module read it;
 - or start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`;
 - for private fields of JDK classes start the JVM with the cloner agent
   (`-javaagent:/path/to/sugar-cubes-cloner.jar`) or open their packages by `--add-opens`.

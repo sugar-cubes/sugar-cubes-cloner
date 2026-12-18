@@ -17,7 +17,9 @@ package io.github.sugarcubes.cloner.platform;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
+import java.util.Optional;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import static io.github.sugarcubes.cloner.util.ClonerExceptionUtils.replaceException;
 
@@ -62,6 +64,47 @@ final class TrustedLookup {
             Field field = MethodHandles.Lookup.class.getDeclaredField(FIELD);
             return (MethodHandles.Lookup) unsafe.getObject(unsafe.staticFieldBase(field), unsafe.staticFieldOffset(field));
         });
+    }
+
+    /**
+     * Returns the lookup read by reflection, if {@code java.base/java.lang.invoke} is opened to the cloner.
+     *
+     * @return trusted lookup or empty
+     */
+    static Optional<MethodHandles.Lookup> tryByReflection() {
+        try {
+            return Optional.of(byReflection());
+        }
+        catch (LinkageError e) {
+            // java.lang.invoke is not opened to the cloner
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Returns the lookup read by {@code Unsafe}, if the JVM has it and allows its memory access.
+     *
+     * @return trusted lookup or empty
+     */
+    static Optional<MethodHandles.Lookup> tryByUnsafe() {
+        try {
+            return Optional.of(byUnsafe(JdkPlatform.current().lowLevelAccess().unsafeBridge()));
+        }
+        catch (ClonerException | LinkageError e) {
+            // no Unsafe, or its memory access denied
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Returns the lookup: read by reflection, else by {@code Unsafe} if the caller may access memory so.
+     *
+     * @param unsafe tells whether the lookup may be read by {@code Unsafe}
+     * @return trusted lookup or empty
+     */
+    static Optional<MethodHandles.Lookup> find(boolean unsafe) {
+        Optional<MethodHandles.Lookup> byReflection = tryByReflection();
+        return byReflection.isPresent() || !unsafe ? byReflection : tryByUnsafe();
     }
 
     private TrustedLookup() {

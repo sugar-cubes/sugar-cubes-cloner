@@ -82,12 +82,17 @@ public interface LowLevelAccess {
     /**
      * Lets the code of a class use a class of the cloner whose package the module of the cloner does not export:
      * the copy constructor which the build tools or the agent add to the class, a copier defined in its nest. On JDK
-     * 9+ exports the package to the module of the class, if it is not exported yet.
+     * 9+ exports the package to the module of the class, if it is not exported yet, and makes the module read the
+     * cloner, which a module of classes being cloned need not require: by the agent of the cloner, if it is started,
+     * else as the class by the trusted lookup, if it is available.
      *
      * @param support class of the cloner
      * @param user class whose code uses it
+     * @param unsafe tells whether the trusted lookup may be read by {@code Unsafe}
+     * @return {@code true} if the module of the class reads the module of the cloner, {@code false} if it does not
+     *     and the edge cannot be added
      */
-    void export(Class<?> support, Class<?> user);
+    boolean export(Class<?> support, Class<?> user, boolean unsafe);
 
     /**
      * Lets the classes of the cloner use the class: on JDK 9+ the module of the cloner reads its module, e.g. ASM on

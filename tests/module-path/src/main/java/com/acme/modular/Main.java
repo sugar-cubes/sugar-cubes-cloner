@@ -29,6 +29,8 @@ import io.github.sugarcubes.cloner.Toolsets;
 
 import com.acme.model.Marked;
 import com.acme.model.Marker;
+import com.acme.model.Stamp;
+import com.acme.model.Tag;
 import com.acme.modular.exported.Point;
 import com.acme.modular.open.Invoice;
 import com.acme.modular.open.Line;
@@ -64,6 +66,14 @@ public final class Main {
         Invoice invoice = new Invoice("i-1", "tea", "milk");
         results.put("open.copyConstructor", check("open.copyConstructor", () -> hasCopyConstructor(Invoice.class)
             && Cloners.clone(invoice).isCopyOf(invoice)));
+        // before the generated copiers, which make the module of the model read the cloner too
+        Stamp stamp = new Stamp("a", "b");
+        results.put("model.copyConstructor", check("model.copyConstructor", () -> hasCopyConstructor(Stamp.class)
+            && Cloners.clone(stamp).isCopyOf(stamp)));
+        results.put("model.agent", String.valueOf(hasCopyConstructor(Tag.class)));
+        Tag tag = new Tag("c");
+        results.put("model", check("model", () -> Cloners.clone(tag).isCopyOf(tag)));
+        results.put("model.reads", String.valueOf(Stamp.class.getModule().canRead(Cloner.class.getModule())));
         results.put("open.generated", String.valueOf(isCopiedByGeneratedCopier(new Parcel())));
         results.put("model.generated", String.valueOf(isCopiedByGeneratedCopier(new Marked())));
         System.out.println(Toolsets.defaults());

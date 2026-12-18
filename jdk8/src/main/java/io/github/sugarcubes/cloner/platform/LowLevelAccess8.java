@@ -87,8 +87,9 @@ class LowLevelAccess8 implements LowLevelAccess {
     }
 
     @Override
-    public void export(Class<?> support, Class<?> user) {
+    public boolean export(Class<?> support, Class<?> user, boolean unsafe) {
         // no modules
+        return true;
     }
 
     @Override

@@ -16,7 +16,11 @@
 package io.github.sugarcubes.cloner.platform;
 
 import java.lang.instrument.Instrumentation;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -26,6 +30,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.NarcissusUtils;
 
 /**
@@ -102,7 +107,7 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     }
 
     @Override
-    public void export(Class<?> support, Class<?> user) {
+    public boolean export(Class<?> support, Class<?> user, boolean unsafe) {
         Module cloner = support.getModule();
         String packageName = support.getPackageName();
         Module module = user.getModule();
@@ -110,6 +115,23 @@ class LowLevelAccess9 extends LowLevelAccess8 {
             // the caller is in the module of the cloner, so it may export the package
             cloner.addExports(packageName, module);
         }
+        if (module.canRead(cloner)) {
+            return true;
+        }
+        Instrumentation instrumentation = AgentInstrumentation.get();
+        if (instrumentation != null && instrumentation.isModifiableModule(module)) {
+            instrumentation.redefineModule(module, Set.of(cloner), Map.of(), Map.of(), Set.of(), Map.of());
+            return true;
+        }
+        Optional<MethodHandles.Lookup> trusted = TrustedLookup.find(unsafe);
+        if (!trusted.isPresent()) {
+            return false;
+        }
+        // a module updates itself only: called as the class
+        MethodType addReads = MethodType.methodType(Module.class, Module.class);
+        ClonerExceptionUtils.replaceException(
+            () -> trusted.get().in(user).findVirtual(Module.class, "addReads", addReads).invoke(module, cloner));
+        return true;
     }
 
     @Override
