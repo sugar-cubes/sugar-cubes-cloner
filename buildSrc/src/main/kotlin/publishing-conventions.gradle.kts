@@ -61,7 +61,7 @@ publishing {
                 developer {
                     id.set("mbutov")
                     name.set("Maxim Butov")
-                    email.set("mbutov(at)gmail.com")
+                    email.set("mbutov@gmail.com")
                     url.set("https://github.com/mbutov")
                 }
             }
