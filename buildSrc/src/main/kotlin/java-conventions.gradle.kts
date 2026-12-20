@@ -53,6 +53,12 @@ if (testJdk != null) {
     }
 }
 
+// the exact build of the JVM of the tests is an input: the toolchain gives only its language version, so the results of
+// one early access build were reused for the next one, up to date or from the build cache
+tasks.withType<Test>().configureEach {
+    inputs.property("jvmVersion", javaLauncher.map { it.metadata.javaRuntimeVersion })
+}
+
 // a JVM older than the test classes cannot load them, e.g. -PtestJdk=11 and the tests compiled for JDK 17: skipped
 val testClassesJdk = tasks.named<JavaCompile>("compileTestJava").flatMap { task ->
     task.options.release.orElse(task.javaCompiler.map { it.metadata.languageVersion.asInt() })
