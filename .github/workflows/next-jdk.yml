@@ -50,8 +50,10 @@ jobs:
             notifications
             jdks
       - name: Tests on JDK 28
+        # -Xshare:off: since 28+29 the JVM crashes loading a class of the CDS archive when an agent (JaCoCo) has a
+        # ClassFileTransformer, https://github.com/adoptium/adoptium-support/issues/1613; remove when fixed
         run: >
           ./gradlew test jarTest --build-cache -x :sugar-cubes-cloner-tools:test -PtestJdk=28
-          -Porg.gradle.java.installations.paths="$NEXT_JDK"
+          -Porg.gradle.java.installations.paths="$NEXT_JDK" -PtestJvmArgs=-Xshare:off
         env:
           NEXT_JDK: ${{ steps.next.outputs.path }}
