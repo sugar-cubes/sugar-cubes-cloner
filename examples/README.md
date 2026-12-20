@@ -1,6 +1,6 @@
 # Examples
 
-Deep copies of Java objects with [Sugar Cubes Cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/) in typical
+Deep copies of Java objects with [sugar-cubes-cloner](https://sugar-cubes.github.io/sugar-cubes-cloner/) in typical
 tasks. Every example has a test and is built with the library, so it works with the current version.
 
 ```kotlin

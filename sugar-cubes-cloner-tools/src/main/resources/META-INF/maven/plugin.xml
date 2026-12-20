@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <plugin>
-  <name>Sugar Cubes Cloner build tools</name>
+  <name>sugar-cubes-cloner build tools</name>
   <description>Adds copy constructors to the classes listed in META-INF/sugar-cubes-cloner/copy-constructors</description>
   <groupId>io.github.sugar-cubes</groupId>
   <artifactId>sugar-cubes-cloner-tools</artifactId>

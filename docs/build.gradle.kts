@@ -168,14 +168,14 @@ val llmsFull = tasks.register("llmsFull") {
         val pages = Regex("""=\s*"([a-z0-9-]+)\.md"""").findAll(configuration.asFile.readText())
             .map { it.groupValues[1] }.toList()
         fun url(page: String) = if (page == "index") siteUrl else "$siteUrl$page/"
-        val text = StringBuilder("# Sugar Cubes Cloner\n\n> The whole documentation of $siteUrl in one file, the pages " +
+        val text = StringBuilder("# sugar-cubes-cloner\n\n> The whole documentation of $siteUrl in one file, the pages " +
             "in the order of the navigation. The short version with the links: ${siteUrl}llms.txt\n")
         for (page in pages) {
             val body = sources.get().file("$page.md").asFile.readText()
                 // the metadata of the page
                 .replace(Regex("""\A---\n.*?\n---\n""", RegexOption.DOT_MATCHES_ALL), "")
                 // the wordmark of the home page
-                .replace(Regex("""(?m)^# !\[.*$"""), "# Sugar Cubes Cloner")
+                .replace(Regex("""(?m)^# !\[.*$"""), "# sugar-cubes-cloner")
                 .replace(Regex("""]\(([a-z0-9-]+)\.md(#[^)]*)?\)""")) { "](${url(it.groupValues[1])}${it.groupValues[2]})" }
                 .replace("](api/)", "](${siteUrl}api/)")
             text.append("\n---\n\nSource: ${url(page)}\n\n").append(body.trim()).append("\n")

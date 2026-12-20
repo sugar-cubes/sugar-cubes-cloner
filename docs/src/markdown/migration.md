@@ -1,6 +1,6 @@
 ---
 title: "Migrating from cloning (com.rits.cloning)"
-description: "Replace the library cloning (io.github.kostaskougios:cloning, formerly uk.com.robust-it:cloning) by Sugar Cubes Cloner: every method of its Cloner and its equivalent."
+description: "Replace the library cloning (io.github.kostaskougios:cloning, formerly uk.com.robust-it:cloning) by sugar-cubes-cloner: every method of its Cloner and its equivalent."
 ---
 
 # Migrating from cloning
@@ -42,7 +42,7 @@ cloner.dontClone(Repository.class);
 cloner.nullInsteadOfClone(Cache.class);
 Order clone = cloner.deepClone(order);
 
-// Sugar Cubes Cloner
+// sugar-cubes-cloner
 Cloner cloner = Cloners.builder()
     .typeAction(Repository.class, CopyAction.ORIGINAL)
     .typeAction(Cache.class, CopyAction.CLEAR)
@@ -50,7 +50,7 @@ Cloner cloner = Cloners.builder()
 Order clone = cloner.clone(order);
 ```
 
-| cloning                                              | Sugar Cubes Cloner                                                              |
+| cloning                                              | sugar-cubes-cloner                                                              |
 |------------------------------------------------------|---------------------------------------------------------------------------------|
 | `new Cloner()`, `Cloner.standard()`, `Cloner.shared()` | `Cloners.builder()` ... `.build()`, or `Cloners.defaults()` without configuration |
 | `cloner.deepClone(o)`                                | `cloner.clone(o)`, or `Cloners.clone(o)` without configuration                  |
@@ -80,7 +80,7 @@ cloner.registerFastCloner(Options.class, (original, deepCloner, clones) -> {
     return copy;
 });
 
-// Sugar Cubes Cloner
+// sugar-cubes-cloner
 Cloners.builder()
     .copier(Options.class, (Options original, CopyContext context) -> {
         Options copy = context.register(new Options());

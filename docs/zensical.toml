@@ -1,5 +1,5 @@
 [project]
-site_name = "Sugar Cubes Cloner"
+site_name = "sugar-cubes-cloner"
 site_description = "Deep cloning of Java object graphs: shared references and cycles, records, JDK collections, your classes without any code in them. Fast, thread safe, Java 8 to 28."
 site_author = "Maxim Butov"
 site_url = "https://sugar-cubes.github.io/sugar-cubes-cloner/"

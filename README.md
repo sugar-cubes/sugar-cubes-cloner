@@ -1,7 +1,7 @@
 <h1>
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/src/resources/assets/wordmark-dark.svg">
-    <img src="docs/src/resources/assets/wordmark.svg" alt="Sugar Cubes Cloner" height="100">
+    <img src="docs/src/resources/assets/wordmark.svg" alt="sugar-cubes-cloner" height="100">
   </picture>
 </h1>
 
