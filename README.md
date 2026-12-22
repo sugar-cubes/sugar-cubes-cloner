@@ -69,6 +69,13 @@ implementation("io.github.sugar-cubes:sugar-cubes-cloner:2.3.0")
 - [Build tools](sugar-cubes-cloner-tools/README.md): copy constructors by an annotation processor, a Maven or a Gradle
   plugin, or by the agent of the cloner when classes are loaded
 
+## How it is built
+
+Version 1 was written by hand in 2022-2023. Version 2 is written mostly by coding agents (Claude Code with Claude
+Opus) under my direction: I set the tasks, prepare the context, define the checks, and review the result. The checks
+are part of the build: tests, Checkstyle, PMD and Error Prone, API compatibility checks, and CI on JDK 11, 21 and 25,
+HotSpot and OpenJ9. How I work this way: [Building with coding agents](https://mbutov.github.io/agents/).
+
 ## License
 
 [Apache License 2.0](LICENSE.txt)

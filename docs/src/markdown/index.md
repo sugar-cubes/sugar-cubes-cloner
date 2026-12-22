@@ -61,6 +61,13 @@ fields by reflection hit the restrictions of new JDKs. See [Alternatives](altern
 
 The library has no required dependencies, see [Dependencies](dependencies.md) for the optional ones.
 
+## How it is built
+
+Version 1 was written by hand in 2022-2023. Version 2 is written mostly by coding agents (Claude Code with Claude
+Opus) under my direction: I set the tasks, prepare the context, define the checks, and review the result. The checks
+are part of the build: tests, Checkstyle, PMD and Error Prone, API compatibility checks, and CI on JDK 11, 21 and 25,
+HotSpot and OpenJ9. How I work this way: [Building with coding agents](https://mbutov.github.io/agents/).
+
 ## Where next
 
 - [When to use](when-to-use.md): good fits, cases for other tools, use in production.
