@@ -634,4 +634,60 @@ class RecordGraphsTest {
         }
     }
 
+    /**
+     * Copied by a copier of the user.
+     */
+    static final class Snapshot {
+
+        final Object value;
+
+        Snapshot(Object value) {
+            this.value = value;
+        }
+
+    }
+
+    /**
+     * A second phase waits for all the elements of a list: each of them created looked through the others.
+     */
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void copierOfTheUserGetsALongListOfRecordsInLinearTime(CloningMode mode) {
+        List<Object> records = new ArrayList<>();
+        for (int k = 0; k < 32_000; k++) {
+            records.add(new One(new ArrayList<>(List.of(k))));
+        }
+        Object original = nested(new Snapshot(records), DEPTH + 6);
+        Cloner cloner = Cloners.builder().mode(mode).copier(Snapshot.class, (ObjectCopier<Snapshot>)
+            (snapshot, context) -> context.register(new Snapshot(context.copyComplete(snapshot.value)))).build();
+
+        // tens of milliseconds, in quadratic time half a minute
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original));
+    }
+
+    private static Object tree(int size, List<Object> nodes) {
+        if (size == 0) {
+            return null;
+        }
+        Object tree = new Two(tree((size - 1) / 2, nodes), tree(size / 2, nodes));
+        nodes.add(tree);
+        return tree;
+    }
+
+    /**
+     * The elements of a list are created in another order than that of the list.
+     */
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void shuffledListOfTheNodesOfATreeIsClonedInLinearTime(CloningMode mode) {
+        List<Object> nodes = new ArrayList<>();
+        Object tree = tree(320_000, nodes);
+        Collections.shuffle(nodes, new Random(1));
+        Object original = nested(new Object[] {nodes, tree}, DEPTH + 6);
+        Cloner cloner = Cloners.builder().mode(mode).build();
+
+        // less than a second, in quadratic time ten
+        Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original));
+    }
+
 }

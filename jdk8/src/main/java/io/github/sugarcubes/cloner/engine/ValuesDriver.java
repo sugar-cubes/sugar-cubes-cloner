@@ -512,8 +512,8 @@ final class ValuesDriver {
     }
 
     /**
-     * Creates now, nested, the object of the slot, or an object which a hole of it waits for, if the driver has it and it
-     * has not started: a copier running nested in the current frame which does not create its object from values (a
+     * Creates now, nested, the object of the slot, or the objects which its holes wait for, those which the driver has
+     * and the thread is not working on: a copier running nested in the current frame which does not create its object from values (a
      * copier of the user, a {@code Copyable}) gets the clones it asks for before it goes on, while the driver would
      * create the object after it. Such a copier is nested anyway.
      *
@@ -525,13 +525,15 @@ final class ValuesDriver {
         if (nestedCopiers == 0) {
             return false;
         }
-        CloneSlot[] blockers = slot.getBlockers();
-        for (int k = -1; k < blockers.length; k++) {
-            if (createIdle(k < 0 ? slot : blockers[k])) {
-                return true;
-            }
+        if (!slot.isCreated() && createIdle(slot)) {
+            return true;
         }
-        return false;
+        // all of them, the array is a copy: a list may wait for all of its elements
+        boolean created = false;
+        for (CloneSlot blocker : slot.getBlockers()) {
+            created |= !blocker.isCreated() && createIdle(blocker);
+        }
+        return created;
     }
 
     /**
