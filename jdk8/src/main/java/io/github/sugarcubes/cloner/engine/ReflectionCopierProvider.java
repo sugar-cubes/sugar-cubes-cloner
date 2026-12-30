@@ -284,8 +284,8 @@ public final class ReflectionCopierProvider implements CopierProvider {
     }
 
     @Override
-    public FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
-        return holeFields.adapter(declaringClass, field, descriptor);
+    public HoleFields holeFields() {
+        return holeFields;
     }
 
     /**

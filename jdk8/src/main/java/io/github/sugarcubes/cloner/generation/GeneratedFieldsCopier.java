@@ -15,10 +15,13 @@
  */
 package io.github.sugarcubes.cloner.generation;
 
+import java.lang.reflect.Field;
+
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
+import io.github.sugarcubes.cloner.util.CloneChecks;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -53,6 +56,11 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
     private Object constructor;
 
     /**
+     * Final fields, in the order of their adapters.
+     */
+    private Field[] finalFields;
+
+    /**
      * Creates the copier.
      *
      * @param allocator object allocator of the type
@@ -67,12 +75,14 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
     }
 
     /**
-     * Keeps the constructor of the generated class alive, see {@link CopierGenerator}.
+     * Keeps the constructor of the generated class alive, see {@link CopierGenerator}, and the final fields.
      *
      * @param constructor constructor of the generated class
+     * @param finalFields final fields, in the order of their adapters
      */
-    void keep(Object constructor) {
+    void keep(Object constructor, Field[] finalFields) {
         this.constructor = constructor;
+        this.finalFields = finalFields;
     }
 
     /**
@@ -155,11 +165,13 @@ public abstract class GeneratedFieldsCopier<T> extends TwoPhaseObjectCopier<T> {
         throws Exception {
         Object copy = context.copyNow(value);
         FieldAdapter fieldAdapter = adapters[adapter];
+        Field field = finalFields[adapter];
         if (copy != CopyContext.PENDING) {
-            fieldAdapter.setObject(target, copy);
+            fieldAdapter.setObject(target, CloneChecks.checkClone(field, value, copy));
         }
         else {
-            context.subscribe(value, later -> fieldAdapter.setObject(target, later));
+            context.subscribe(value, later ->
+                fieldAdapter.setObject(target, CloneChecks.checkClone(field, value, later)));
         }
     }
 

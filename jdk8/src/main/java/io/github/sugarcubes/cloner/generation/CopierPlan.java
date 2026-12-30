@@ -47,6 +47,8 @@ final class CopierPlan {
 
     private final List<FieldAdapter> adapters = new ArrayList<>();
 
+    private final List<Field> finalFields = new ArrayList<>();
+
     private final List<FieldPlan> holes = new ArrayList<>();
 
     /**
@@ -89,6 +91,7 @@ final class CopierPlan {
             }
             else if (plan.isFinal) {
                 plan.index = adapters.size();
+                finalFields.add(field);
                 adapters.add(model.adapter(field)
                     .orElseThrow(() -> ClonerExceptionUtils.inaccessibleField("access", field)));
             }
@@ -212,6 +215,15 @@ final class CopierPlan {
      */
     FieldAdapter[] adapters() {
         return adapters.toArray(new FieldAdapter[0]);
+    }
+
+    /**
+     * Returns the fields of the {@link #adapters()}, in the same order.
+     *
+     * @return final fields
+     */
+    Field[] finalFields() {
+        return finalFields.toArray(new Field[0]);
     }
 
     /**

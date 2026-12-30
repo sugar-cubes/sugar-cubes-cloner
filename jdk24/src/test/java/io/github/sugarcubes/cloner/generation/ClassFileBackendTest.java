@@ -108,6 +108,7 @@ class ClassFileBackendTest {
             TwoPhaseObjectCopier<Item> copier = (TwoPhaseObjectCopier<Item>) JdkPlatform.current()
                 .classDefiner().defineNestmate(Item.class, template.write(backend, 59).orElseThrow(), GeneratedFieldsCopier.class, constructor, null, true)
                 .invoke(model.getAllocator().orElseThrow(), null, plan.adapters());
+            ((GeneratedFieldsCopier<Item>) copier).keep(null, plan.finalFields());
 
             Item clone = Cloners.builder().copier(Item.class, copier).build().clone(original);
 

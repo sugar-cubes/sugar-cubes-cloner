@@ -31,6 +31,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocator;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.CloneChecks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.PrimitiveType;
@@ -160,8 +161,8 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
 
         private final Supplier<?> value;
 
-        private FieldStep(FieldAdapter adapter, int kind) {
-            this(adapter, kind, null, null);
+        private FieldStep(FieldAdapter adapter, int kind, Field field) {
+            this(adapter, kind, field, null);
         }
 
         private FieldStep(FieldAdapter adapter, int kind, Field field, Supplier<?> value) {
@@ -190,13 +191,14 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
                         Object zero = PrimitiveType.defaultValue(field.getType());
                         return new FieldStep(adapter(model, field), VALUE, field, () -> zero);
                     }
-                    return new FieldStep(adapter(model, field), NULL);
+                    return new FieldStep(adapter(model, field), NULL, field);
                 case ORIGINAL:
                 case DEFAULT:
                     if (field.getType().isPrimitive()) {
-                        return new FieldStep(adapter(model, field), primitiveKind(field.getType()));
+                        return new FieldStep(adapter(model, field), primitiveKind(field.getType()), field);
                     }
-                    return new FieldStep(adapter(model, field), action == CopyAction.ORIGINAL ? ORIGINAL : CLONE);
+                    return new FieldStep(adapter(model, field), action == CopyAction.ORIGINAL ? ORIGINAL : CLONE,
+                        field);
                 default:
                     throw Checks.mustNotHappen();
             }
@@ -274,10 +276,10 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
             Object value = adapter.getObject(original);
             Object copy = context.copyNow(value);
             if (copy != CopyContext.PENDING) {
-                adapter.setObject(clone, copy);
+                adapter.setObject(clone, CloneChecks.checkClone(field, value, copy));
             }
             else {
-                context.subscribe(value, later -> adapter.setObject(clone, later));
+                context.subscribe(value, later -> adapter.setObject(clone, CloneChecks.checkClone(field, value, later)));
             }
         }
 

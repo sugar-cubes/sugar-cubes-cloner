@@ -21,8 +21,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.CopyContext.CloneSetter;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
+import io.github.sugarcubes.cloner.util.CloneChecks;
 import io.github.sugarcubes.cloner.util.TypeCache;
 
 /**
@@ -32,7 +34,7 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  *
  * @author Maxim Butov
  */
-final class HoleFields {
+public final class HoleFields {
 
     private final FieldAdapterFactory adapters;
 
@@ -53,19 +55,28 @@ final class HoleFields {
     }
 
     /**
-     * Returns the adapter of the field.
+     * Returns the setter of the field of the object.
      *
+     * @param target object
      * @param declaringClass class declaring the field
      * @param name name of the field
      * @param descriptor descriptor of the type of the field, {@code null} if not known
-     * @return field adapter
+     * @return setter, checks that the clone fits the field
      * @throws ClonerException if there is no such field or it cannot be written
      */
-    FieldAdapter adapter(Class<?> declaringClass, String name, String descriptor) {
+    CloneSetter<Object> setter(Object target, Class<?> declaringClass, String name, String descriptor) {
         Field declared = find(declaringClass, name, descriptor);
-        return cache.get(declaringClass).computeIfAbsent(declared, key -> adapters.newAdapter(key)
+        FieldAdapter adapter = cache.get(declaringClass).computeIfAbsent(declared, this::newAdapter);
+        return clone -> {
+            CloneChecks.checkType(declared, clone);
+            adapter.setObject(target, clone);
+        };
+    }
+
+    private FieldAdapter newAdapter(Field field) {
+        return adapters.newAdapter(field)
             .orElseThrow(() -> new ClonerException(String.format("Cannot write field %s of a reference cycle: use a "
-                + "toolset with Unsafe field access, if the JVM allows the memory access of Unsafe.", key))));
+                + "toolset with Unsafe field access, if the JVM allows the memory access of Unsafe.", field)));
     }
 
     private static Field find(Class<?> declaringClass, String name, String descriptor) {

@@ -129,7 +129,7 @@ public final class CopierGenerator {
         FieldAdapter[] adapters = plan.adapters();
         GeneratedFieldsCopier<T> copier = (GeneratedFieldsCopier<T>) ClonerExceptionUtils.replaceException(
             () -> constructor.get().invoke(allocator, parent, adapters));
-        copier.keep(constructor.get());
+        copier.keep(constructor.get(), plan.finalFields());
         return Optional.of(copier);
     }
 

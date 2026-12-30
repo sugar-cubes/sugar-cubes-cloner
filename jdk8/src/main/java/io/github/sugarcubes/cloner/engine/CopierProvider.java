@@ -17,7 +17,6 @@ package io.github.sugarcubes.cloner.engine;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ObjectCopier;
-import io.github.sugarcubes.cloner.spi.FieldAdapter;
 
 /**
  * Copier provider interface.
@@ -81,15 +80,12 @@ public interface CopierProvider {
     }
 
     /**
-     * Returns the adapter of a field, for the holes left by copy constructors.
+     * Returns the setters of fields, for the holes left by copy constructors.
      *
-     * @param declaringClass class declaring the field
-     * @param field name of the field
-     * @param descriptor descriptor of the type of the field, {@code null} if not known
-     * @return field adapter
-     * @throws ClonerException if the field cannot be accessed
+     * @return setters
+     * @throws ClonerException if the provider does not support copy constructors
      */
-    default FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
+    default HoleFields holeFields() {
         throw new ClonerException(String.format("%s does not support copy constructors.", getClass().getName()));
     }
 

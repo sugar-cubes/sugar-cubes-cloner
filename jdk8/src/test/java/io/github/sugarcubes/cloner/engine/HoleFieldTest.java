@@ -62,14 +62,15 @@ class HoleFieldTest {
         Object instance = constructor.newInstance();
         ReflectionCopierProvider provider = ReflectionCopierProvider.builder(Toolsets.defaults()).build();
 
-        provider.fieldAdapter(type, "a", "Ljava/lang/Object;").setObject(instance, "value");
+        provider.holeFields().setter(instance, type, "a", "Ljava/lang/Object;").set("value");
 
         for (Field field : type.getDeclaredFields()) {
             field.setAccessible(true);
             Object expected = field.getType() == long.class ? (Object) 0L : "value";
             Assertions.assertEquals(expected, field.get(instance), field.toString());
         }
-        Assertions.assertThrows(ClonerException.class, () -> provider.fieldAdapter(type, "b", "Ljava/lang/Object;"));
+        Assertions.assertThrows(ClonerException.class, 
+            () -> provider.holeFields().setter(instance, type, "b", "Ljava/lang/Object;"));
     }
 
 }

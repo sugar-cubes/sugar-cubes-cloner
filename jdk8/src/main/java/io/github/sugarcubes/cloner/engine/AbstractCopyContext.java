@@ -32,7 +32,6 @@ import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
-import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.HotPath;
 
@@ -161,15 +160,12 @@ public abstract class AbstractCopyContext implements CopyContext {
     abstract void setDriver(ValuesDriver driver);
 
     /**
-     * Returns the adapter of a field, for the holes left by copy constructors.
+     * Returns the setters of fields, for the holes left by copy constructors.
      *
-     * @param declaringClass class declaring the field
-     * @param field name of the field
-     * @param descriptor descriptor of the type of the field, {@code null} if not known
-     * @return field adapter
+     * @return setters
      */
-    FieldAdapter fieldAdapter(Class<?> declaringClass, String field, String descriptor) {
-        return copierProvider.fieldAdapter(declaringClass, field, descriptor);
+    HoleFields holeFields() {
+        return copierProvider.holeFields();
     }
 
     @Override

@@ -21,7 +21,6 @@ import java.util.concurrent.Callable;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.generation.PendingFieldContext;
-import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
@@ -155,11 +154,11 @@ public final class RegistrationContext implements PendingFieldContext {
 
     @Override
     public void subscribeField(Object value, Object target, Class<?> declaringClass, String field, String descriptor) {
-        FieldAdapter adapter = context.fieldAdapter(declaringClass, field, descriptor);
+        CloneSetter<Object> setter = context.holeFields().setter(target, declaringClass, field, descriptor);
         if (holes == null) {
             holes = new ArrayList<>();
         }
-        holes.add(new Hole(value, clone -> adapter.setObject(target, clone)));
+        holes.add(new Hole(value, setter));
     }
 
     /**
