@@ -35,7 +35,6 @@ import io.github.sugarcubes.cloner.generation.CopyConstructors;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.platform.LowLevelAccess;
 import io.github.sugarcubes.cloner.spi.ContainerModel;
-import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.TypeCache;
@@ -199,7 +198,8 @@ final class ModelCopiers {
      * all the fields which the classes declare now, and the field policy copies all fields by default. Not for a
      * record, which older build tools gave a copy constructor: a record is created by its canonical constructor, and
      * its fields cannot be written later, as a copy constructor needs in a reference cycle. Not for a class of a module
-     * which does not read the cloner, if the edge cannot be added (see {@link LowLevelAccess#export}).
+     * which does not read the cloner, if the edge cannot be added (see {@link LowLevelAccess#export}), or whose
+     * package is closed to the toolset.
      */
     private Optional<ObjectCopier<?>> constructorCopier(Class<?> type) {
         if (!copyConstructors || isRecord(type)) {
@@ -217,11 +217,14 @@ final class ModelCopiers {
                 return Optional.empty();
             }
         }
-        Reflection reflection = toolset.getReflection();
+        return toolset.getReflection().tryMakeAccessible(constructor.get()).map(ModelCopiers::constructorCopier);
+    }
+
+    private static ObjectCopier<?> constructorCopier(Constructor<?> accessible) {
         MethodHandle handle = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup()
-            .unreflectConstructor(reflection.makeAccessible(constructor.get()))
+            .unreflectConstructor(accessible)
             .asType(MethodType.methodType(Object.class, CopyConstructors.class, Object.class, CopyContext.class)));
-        return Optional.of(new ConstructorCopier<>(handle));
+        return new ConstructorCopier<>(handle);
     }
 
     private boolean copiesAllFieldsByDefault(Class<?> type) {

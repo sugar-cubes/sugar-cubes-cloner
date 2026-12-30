@@ -21,10 +21,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.Cloners;
+import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.Toolsets;
 
 import com.acme.model.Marked;
@@ -32,6 +34,7 @@ import com.acme.model.Marker;
 import com.acme.model.Stamp;
 import com.acme.model.Tag;
 import com.acme.modular.exported.Point;
+import com.acme.modular.exported.Receipt;
 import com.acme.modular.open.Invoice;
 import com.acme.modular.open.Line;
 import com.acme.modular.open.Parcel;
@@ -66,6 +69,13 @@ public final class Main {
         Invoice invoice = new Invoice("i-1", "tea", "milk");
         results.put("open.copyConstructor", check("open.copyConstructor", () -> hasCopyConstructor(Invoice.class)
             && Cloners.clone(invoice).isCopyOf(invoice)));
+        Receipt receipt = new Receipt("r-1", "tea");
+        results.put("exported.copyConstructor", checkReceipt(receipt, "exported.copyConstructor", Toolsets::defaults));
+        // they do not open the package: the fields are copied as if there were no copy constructor
+        results.put("exported.copyConstructor.unsafe",
+            checkReceipt(receipt, "exported.copyConstructor.unsafe", Toolsets::unsafe));
+        results.put("exported.copyConstructor.conservative",
+            checkReceipt(receipt, "exported.copyConstructor.conservative", Toolsets::conservative));
         // before the generated copiers, which make the module of the model read the cloner too
         Stamp stamp = new Stamp("a", "b");
         results.put("model.copyConstructor", check("model.copyConstructor", () -> hasCopyConstructor(Stamp.class)
@@ -86,6 +96,11 @@ public final class Main {
                     results.get(name)));
             }
         }
+    }
+
+    private static String checkReceipt(Receipt receipt, String name, Supplier<Toolset> toolset) {
+        return check(name, () -> hasCopyConstructor(Receipt.class)
+            && Cloners.builder().toolset(toolset.get()).build().clone(receipt).isCopyOf(receipt));
     }
 
     /**

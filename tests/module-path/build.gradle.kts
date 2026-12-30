@@ -39,7 +39,8 @@ dependencies {
 
 tasks.compileJava {
     options.compilerArgs.add(
-        "-Asugarcubes.cloner.targets=com.acme.modular.open.Invoice,com.acme.modular.exported.Document")
+        "-Asugarcubes.cloner.targets=com.acme.modular.open.Invoice,com.acme.modular.exported.Document," +
+            "com.acme.modular.exported.Receipt")
 }
 
 tasks.named<JavaCompile>("compileModelJava") {
@@ -69,7 +70,8 @@ val withoutUnsupported = arrayOf("jdk.unsupported=false", "open=fails", "open.no
 // the trusted lookup read by Unsafe or the agent makes the module of the model read the cloner
 val withUnsupported = arrayOf("jdk.unsupported=true", "open=true", "open.noArgs=true", "closed=true",
     "exported.record=true", "open.copyConstructor=true", "model=true", "model.copyConstructor=true",
-    "model.reads=true")
+    "model.reads=true", "exported.copyConstructor=true", "exported.copyConstructor.unsafe=true",
+    "exported.copyConstructor.conservative=true")
 
 val modulePathCheck = tasks.register<JavaExec>("modulePathCheck") {
     description = "Runs the application on the module path: the optional modules of the cloner are not resolved."
