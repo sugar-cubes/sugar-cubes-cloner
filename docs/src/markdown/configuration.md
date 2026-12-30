@@ -232,7 +232,9 @@ Cloner cloner = Cloners.builder()
 A copier must call `context.register(clone)` exactly once. `context.copy(value)` clones referenced objects.
 
 For objects which may be part of reference cycles extend `TwoPhaseObjectCopier`: `allocate()` creates an empty clone,
-`deepCopy()` fills it later, when referenced objects may be still in progress.
+`deepCopy()` fills it later, when referenced objects may be still in progress. In `deepCopy()` prefer
+`context.copy(value, clone -> ...)`: it calls the setter at once or when the clone of the value exists, while
+`context.copy(value)` fails if the value is a record being created in the same cycle.
 
 A class can also copy itself by implementing `Copyable`:
 

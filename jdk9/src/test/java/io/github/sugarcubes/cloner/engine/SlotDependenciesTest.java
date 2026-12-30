@@ -158,4 +158,46 @@ class SlotDependenciesTest {
         }
     }
 
+    @Test
+    void postponedObjectsWhichWaitForEachOtherAreADeadlock() {
+        CloneSlot first = new ConcurrentCloneSlot(new Object());
+        CloneSlot second = new ConcurrentCloneSlot(new Object());
+        CloneSlot third = new ConcurrentCloneSlot(new Object());
+        Assertions.assertTrue(first.start());
+        Assertions.assertTrue(second.start());
+        Assertions.assertTrue(third.start());
+
+        first.postpone(second);
+        second.postpone(third);
+        Assertions.assertFalse(first.start());
+        Assertions.assertFalse(SlotDependencies.isDeadlock(first), "the third one is being created");
+
+        third.postpone(first);
+        Assertions.assertTrue(SlotDependencies.isDeadlock(first));
+        Assertions.assertTrue(SlotDependencies.isDeadlock(third));
+    }
+
+    @Test
+    void aPostponedObjectIsCreatedAfterTheOneItWaitsFor() {
+        CloneSlot blocker = new ConcurrentCloneSlot(new Object());
+        CloneSlot waiting = new ConcurrentCloneSlot(new Object());
+        Assertions.assertTrue(blocker.start());
+        Assertions.assertTrue(waiting.start());
+        waiting.postpone(blocker);
+        Assertions.assertTrue(blocker.awaitedBy(waiting));
+        Assertions.assertNull(SlotDependencies.unstartedBlocker(waiting));
+
+        blocker.register(new Object());
+        blocker.completed();
+        Assertions.assertTrue(blocker.isAwaited());
+        Assertions.assertEquals(Collections.singletonList(waiting), blocker.takePostponed());
+        Assertions.assertFalse(blocker.isAwaited());
+        Assertions.assertFalse(SlotDependencies.isDeadlock(waiting), "its blocker exists already");
+        waiting.holeFilled(blocker);
+
+        Assertions.assertSame(waiting, SlotDependencies.unstartedBlocker(waiting));
+        Assertions.assertTrue(waiting.start());
+        Assertions.assertFalse(blocker.awaitedBy(waiting), "the clone exists");
+    }
+
 }

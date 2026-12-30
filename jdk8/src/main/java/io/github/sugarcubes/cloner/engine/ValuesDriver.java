@@ -70,6 +70,11 @@ final class ValuesDriver {
     private final IdentityHashMap<Object, Frame> waiting = new IdentityHashMap<>();
 
     /**
+     * Slots of the postponed objects which may be created now, see {@link #createLater(CloneSlot)}.
+     */
+    private final ArrayDeque<CloneSlot> ready = new ArrayDeque<>();
+
+    /**
      * Number of the copiers which do not create their objects from values, of the second phases and the tasks of the
      * copiers of the user, running nested in the current thread while the driver runs, see
      * {@link #createWaited(CloneSlot)}.
@@ -142,11 +147,16 @@ final class ValuesDriver {
         boolean started;
 
         /**
-         * The object is created, or its creation has failed.
+         * The object is created, or its creation has failed or is postponed.
          */
         boolean done;
 
         Object clone;
+
+        /**
+         * The object is postponed: slot of the object which it needs.
+         */
+        CloneSlot blocker;
 
         /**
          * A component is being copied: the frame is up the stack of the thread.
@@ -211,7 +221,33 @@ final class ValuesDriver {
         }
         finally {
             context.setDriver(null);
+            driver.leaveRest();
         }
+    }
+
+    /**
+     * The object for which the driver was started is postponed: the objects which the driver has not created yet are
+     * created after it. Nothing is left otherwise.
+     */
+    private void leaveRest() throws Exception {
+        for (Frame frame : deferred.values()) {
+            frame.slot.postpone(null);
+            context.createLater(frame.slot);
+        }
+        for (CloneSlot slot : ready) {
+            context.createLater(slot);
+        }
+    }
+
+    /**
+     * Takes a postponed object which may be created now, see
+     * {@link AbstractCopyContext#postpone(CloneSlot, CloneSlot)}: it is created before the frames go on, the objects
+     * of which may need it.
+     *
+     * @param slot slot of the object, which nobody has started
+     */
+    void createLater(CloneSlot slot) {
+        ready.add(slot);
     }
 
     /**
@@ -233,25 +269,68 @@ final class ValuesDriver {
         try {
             while (true) {
                 if (root.done) {
-                    // created by a run nested in a copier of the user, see createWaited()
+                    // also created or postponed by a run nested in a copier of the user, see createWaited()
+                    if (root.blocker != null) {
+                        giveBackAbove(root);
+                        throw new AbstractCopyContext.PostponedException(root.slot != null ? root.slot : root.blocker);
+                    }
                     return root.clone;
                 }
-                Frame frame = top();
-                if (frame.index < frame.originals.length) {
-                    next(frame);
+                CloneSlot postponed = ready.poll();
+                if (postponed != null) {
+                    context.createPostponed(postponed);
                     continue;
                 }
-                create(frame);
-                if (frame == root) {
-                    return root.clone;
+                Frame frame = top();
+                try {
+                    if (frame.index < frame.originals.length) {
+                        next(frame);
+                    }
+                    else {
+                        create(frame);
+                    }
+                }
+                catch (AbstractCopyContext.PostponedException e) {
+                    postpone(frame, e.slot);
                 }
             }
+        }
+        catch (AbstractCopyContext.PostponedException e) {
+            throw e;
         }
         catch (Throwable e) {
             Frame frame = frames.peek();
             context.failure((frame != null ? frame : root).original, e);
             failed(e);
             throw e;
+        }
+    }
+
+    /**
+     * A component of the frame cannot be created now: the object is postponed. A frame below which waits for it as its
+     * component is postponed when it comes up.
+     */
+    private void postpone(Frame frame, CloneSlot blocker) throws Exception {
+        frame.done = true;
+        frame.blocker = blocker;
+        if (frame.slot != null) {
+            context.postpone(frame.slot, blocker);
+        }
+    }
+
+    /**
+     * The object of the root frame is postponed: the frames above it, given while its components were being copied, are
+     * not its components any more. Their objects are created later, before the frames below go on.
+     */
+    private void giveBackAbove(Frame root) throws Exception {
+        for (Frame frame = null; frame != root && !frames.isEmpty(); ) {
+            frame = frames.pop();
+            if (!frame.done) {
+                frame.done = true;
+                waiting.remove(frame.original);
+                frame.slot.postpone(null);
+                context.createLater(frame.slot);
+            }
         }
     }
 
@@ -469,7 +548,12 @@ final class ValuesDriver {
                     // the walk of its component does not go on where it was suspended
                     context.forgetWalks();
                 }
-                run(frame);
+                try {
+                    run(frame);
+                }
+                catch (AbstractCopyContext.PostponedException e) {
+                    // it waits for an object up the stack, the caller sees that the slot is not created
+                }
                 return true;
             }
         }
@@ -497,6 +581,7 @@ final class ValuesDriver {
         deferred.clear();
         deferredOrder.clear();
         waiting.clear();
+        ready.clear();
     }
 
 }

@@ -39,13 +39,13 @@ final class SlotDependencies {
     /**
      * Finds an object which the slot waits for, directly or transitively through its holes, and which nobody has
      * started to copy: a copy constructor nested too deep is created by a task, see
-     * {@link AbstractCopyContext#copyNow(Object)}.
+     * {@link AbstractCopyContext#copyNow(Object)}; a postponed object whose blocker exists by now is created again.
      *
      * @param start slot
      * @return slot which nobody has started or {@code null}
      */
     static CloneSlot unstartedBlocker(CloneSlot start) {
-        return find(start, CloneSlot::isUnstarted, slot -> null, null);
+        return find(start, slot -> slot.isUnstarted() && !slot.isPostponed(), slot -> null, null);
     }
 
     /**
@@ -76,6 +76,21 @@ final class SlotDependencies {
             slot = from;
         }
         return found.getBusyThread() == thread;
+    }
+
+    /**
+     * Tells whether the slot waits, directly or transitively, only for postponed objects which wait for each other, see
+     * {@link CloneSlot#postpone(CloneSlot)}: nobody will create any of them.
+     *
+     * <p>The other threads go on while the walk reads the slots, but what it finds does not change: an object stays
+     * postponed until the object it waits for is created, and that one is read later, not created.</p>
+     *
+     * @param start slot
+     * @return {@code true} if the slot will never be ready
+     */
+    static boolean isDeadlock(CloneSlot start) {
+        return find(start, slot -> slot.isBusy() || slot.isClaimable() || slot.isFailed()
+            || (slot != start && slot.isCreated()) || slot.getBlockers().length == 0, slot -> null, null) == null;
     }
 
     /**

@@ -75,6 +75,11 @@ abstract class CloneSlot {
     static final int WAITED_BY_WALK = 64;
 
     /**
+     * Objects wait for this one to be created again, see {@link #postpone(CloneSlot)}.
+     */
+    static final int AWAITED_BY_POSTPONED = 128;
+
+    /**
      * The original object, the key of the slot in a {@link SlotMap}; final, so a slot published by a race is seen
      * with its original.
      */
@@ -108,6 +113,11 @@ abstract class CloneSlot {
          * Slots whose clones this slot waits for.
          */
         private final Holes holes = new Holes();
+
+        /**
+         * Slots of the objects which are created again after this one, {@code null} if none.
+         */
+        private List<CloneSlot> postponed;
 
         /**
          * Originals which the copier of the user has asked the context for, {@code null} if none.
@@ -248,6 +258,22 @@ abstract class CloneSlot {
         return is(WAITED_BY_WALK);
     }
 
+    /**
+     * The walk does not wait for this object any more.
+     */
+    void notWaitedByWalk() {
+        state &= ~WAITED_BY_WALK;
+    }
+
+    /**
+     * Tells whether a walk or postponed objects wait for this object.
+     *
+     * @return {@code true} if something is to be done when the object is created
+     */
+    boolean isAwaited() {
+        return is(WAITED_BY_WALK | AWAITED_BY_POSTPONED);
+    }
+
     boolean isClaimable() {
         return is(CLAIMABLE);
     }
@@ -258,7 +284,68 @@ abstract class CloneSlot {
      * @return {@code true} if the slot is new
      */
     boolean isUnstarted() {
-        return clone == null && (state & ~WAITED_BY_WALK) == 0;
+        return clone == null && (state & ~(WAITED_BY_WALK | AWAITED_BY_POSTPONED)) == 0;
+    }
+
+    /**
+     * The current thread gives the creation of the object up: it needs the clone of another object, which exists
+     * later, see {@link AbstractCopyContext#postpone(CloneSlot, CloneSlot)}. The slot waits for that object by a hole and
+     * nobody starts it until the hole is filled; those who have subscribed to the clone get it then.
+     *
+     * @param blocker slot of the object which is needed, {@code null} if the object may be created at any time
+     */
+    void postpone(CloneSlot blocker) {
+        if (blocker != null) {
+            addHole(blocker);
+        }
+        if (rare != null) {
+            rare.asked = null;
+        }
+        setBusy(false);
+        signalChange();
+    }
+
+    /**
+     * Tells whether the object is not created because it waits for another one, see {@link #postpone(CloneSlot)}.
+     *
+     * @return {@code true} if it waits
+     */
+    boolean isPostponed() {
+        return clone == null && rare != null && !rare.holes.isEmpty();
+    }
+
+    /**
+     * Remembers a postponed object which needs this one.
+     *
+     * @param slot slot of the postponed object
+     * @return {@code false} if the clone of this object exists already
+     */
+    boolean awaitedBy(CloneSlot slot) {
+        if (clone != null) {
+            return false;
+        }
+        Rare rare = rare();
+        if (rare.postponed == null) {
+            rare.postponed = new ArrayList<>(1);
+        }
+        rare.postponed.add(slot);
+        state |= AWAITED_BY_POSTPONED;
+        return true;
+    }
+
+    /**
+     * Returns the postponed objects which need this one, once.
+     *
+     * @return slots
+     */
+    List<CloneSlot> takePostponed() {
+        if (rare == null || rare.postponed == null) {
+            return Collections.emptyList();
+        }
+        List<CloneSlot> taken = rare.postponed;
+        rare.postponed = null;
+        state &= ~AWAITED_BY_POSTPONED;
+        return taken;
     }
 
     boolean isBusy() {
@@ -297,12 +384,12 @@ abstract class CloneSlot {
     }
 
     /**
-     * Makes the current thread the copier of the object if nobody has started copying it.
+     * Makes the current thread the copier of the object if nobody has started copying it and it is not postponed.
      *
      * @return {@code true} if the current thread must copy the object
      */
     boolean start() {
-        if (clone != null || is(FAILED) || is(BUSY)) {
+        if (clone != null || is(FAILED) || is(BUSY) || isPostponed()) {
             return false;
         }
         setBusy(true);

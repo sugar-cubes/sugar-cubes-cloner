@@ -55,6 +55,10 @@ public interface CopyContext {
      * Returns the instant copy of the object. It can be a copy, saved previously into cache, or fresh copy. The copy may not be
      * the full copy of the original object, the inner state can be processed later.
      *
+     * <p>The clone is needed at once: in a reference cycle with an object created from copied values (a record, an
+     * immutable collection) it may not exist yet, and the copy fails. A {@link TwoPhaseObjectCopier} whose objects may be
+     * in such a cycle gets the clone by {@link #copy(Object, CloneSetter)}.</p>
+     *
      * @param <T> object type
      * @param original original
      * @return clone

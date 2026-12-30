@@ -219,8 +219,10 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     @Override
     public <T> T copyComplete(T original) throws Exception {
-        DeepCompletion deep = threadStates.get().deep;
+        ThreadState state = threadStates.get();
+        DeepCompletion deep = state.deep;
         int mark = deep.enter();
+        boolean postponed = false;
         boolean outerUncertain = deep.uncertain;
         int notDeepBefore = deep.notDeep;
         deep.uncertain = false;
@@ -248,9 +250,27 @@ public class ParallelCopyContext extends AbstractCopyContext {
             }
             return clone;
         }
+        catch (PostponedException e) {
+            // the object which needs the value is created later, what is created already goes on
+            postponed = true;
+            throw e;
+        }
         finally {
+            if (postponed) {
+                leaveCollected(state, mark);
+            }
             deep.exit(mark);
             deep.uncertain |= outerUncertain;
+        }
+    }
+
+    /**
+     * Leaves the slots and the tasks collected after the mark to the enclosing copy of complete values, or to all the
+     * threads if there is none.
+     */
+    private void leaveCollected(ThreadState state, int mark) {
+        for (Object work; !state.deep.isNested() && (work = state.deep.next(mark)) != null; ) {
+            tasks.schedule(work, state.work);
         }
     }
 
@@ -355,7 +375,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
 
     /**
      * Waits for other threads; a thread which has to wait for something which in turn waits for this thread (through
-     * busy threads, holes and waiting threads) has found a reference cycle which cannot be copied.
+     * busy threads, holes and waiting threads), or for postponed objects which wait for each other, has found a
+     * reference cycle.
      */
     @Override
     boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws Exception {
@@ -370,7 +391,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 if (slot.isClaimable()) {
                     return true;
                 }
-                if (SlotDependencies.dependsOn(slot, current, waits)) {
+                if (SlotDependencies.dependsOn(slot, current, waits) || SlotDependencies.isDeadlock(slot)) {
                     // the other threads go on while the walk reads them: the slot may be ready by now, e.g. created
                     // and then taken by its second phase which waits for this thread
                     return ready.test(slot);
@@ -381,7 +402,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
                     // while the thread creates the object, it does not wait: a thread which needs an object
                     // created here would find this one through the entry and take it for a reference cycle
                     waits.remove(current);
-                    copy(unstarted.original);
+                    createPostponed(unstarted);
                     waits.put(current, slot);
                     continue;
                 }

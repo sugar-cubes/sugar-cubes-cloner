@@ -22,13 +22,17 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -47,6 +51,11 @@ class RecordGraphsTest {
     private static final int DEPTH = 64;
 
     private static final int GRAPHS = 2000;
+
+    /**
+     * For a copy which takes milliseconds.
+     */
+    private static final Duration TIMEOUT = Duration.ofSeconds(10);
 
     /**
      * Copied by its fields.
@@ -242,23 +251,197 @@ class RecordGraphsTest {
         }
     }
 
+    /**
+     * Every cycle of these graphs has an object copied by its fields: none is refused, whatever the order.
+     */
     @ParameterizedTest
     @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
-    void cycleIsClonedOrReportedAtAnyDepth(CloningMode mode) {
-        Cloner cloner = Cloners.builder().mode(mode).build();
-        for (int seed = 0; seed < GRAPHS; seed++) {
-            for (int depth : new int[] {0, DEPTH - 1, DEPTH, DEPTH + 6}) {
-                String name = "seed " + seed + ", depth " + depth;
-                Object original = nested(graph(new Random(seed), true), depth);
-                Object clone;
-                try {
-                    clone = cloner.clone(original);
+    void cycleThroughAnObjectCopiedByItsFieldsIsClonedAtAnyDepth(CloningMode mode) {
+        for (Cloner cloner : cloners(mode)) {
+            for (int seed = 0; seed < GRAPHS; seed++) {
+                for (int depth : new int[] {0, DEPTH - 1, DEPTH, DEPTH + 6}) {
+                    String name = "seed " + seed + ", depth " + depth;
+                    Object original = nested(graph(new Random(seed), true), depth);
+                    Object clone = Assertions.assertDoesNotThrow(() -> cloner.clone(original), name);
+                    assertSameShape(original, clone, name);
                 }
-                catch (ClonerException e) {
-                    Assertions.assertTrue(e.getMessage().contains("part of a reference cycle"), () -> name + ": " + e);
-                    continue;
+            }
+        }
+    }
+
+    /**
+     * Returns the cloners of a mode, one per traversal in the sequential mode.
+     */
+    private static List<Cloner> cloners(CloningMode mode) {
+        if (mode != CloningMode.SEQUENTIAL) {
+            return List.of(Cloners.builder().mode(mode).build());
+        }
+        return Stream.of(TraversalAlgorithm.values())
+            .map(traversal -> (Cloner) Cloners.builder().traversalAlgorithm(traversal).build()).toList();
+    }
+
+    /**
+     * An order whose lines reference it, and groups of the same lines in immutable collections.
+     */
+    static final class Order {
+
+        List<Object> first = new ArrayList<>();
+
+        List<Object> second = new ArrayList<>();
+
+    }
+
+    record Line(Order order, String product) {
+    }
+
+    /**
+     * Copied by its fields.
+     */
+    static final class LineGroup {
+
+        final Object lines;
+
+        LineGroup(Object lines) {
+            this.lines = lines;
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void recordsWithAParentAreClonedWithTheImmutableCollectionsOfThem(CloningMode mode) {
+        List<Function<List<Line>, Object>> kinds = List.of(List::copyOf, Set::copyOf, lines -> lines.stream().toList(),
+            lines -> Optional.of(lines.get(0)), lines -> Map.of("a", lines.get(0), "b", lines.get(1)),
+            lines -> new Two(lines.get(1), lines.get(0)), lines -> List.of(Optional.of(List.of(lines.get(1)))),
+            lines -> (Supplier<Object>) () -> lines.get(0));
+        for (Cloner cloner : cloners(mode)) {
+            for (int kind = 0; kind < kinds.size(); kind++) {
+                for (boolean linesFirst : new boolean[] {true, false}) {
+                    for (int depth : new int[] {0, DEPTH + 6}) {
+                        Order order = new Order();
+                        List<Line> lines = List.of(new Line(order, "a"), new Line(order, "b"), new Line(order, "c"));
+                        (linesFirst ? order.first : order.second).addAll(lines);
+                        List<Object> groups = linesFirst ? order.second : order.first;
+                        groups.add(new LineGroup(kinds.get(kind).apply(lines.subList(0, 2))));
+                        groups.add(new LineGroup(kinds.get(kind).apply(lines.subList(1, 3))));
+                        String name = "kind " + kind + ", lines first " + linesFirst + ", depth " + depth;
+
+                        // the parallel mode depends on the timing
+                        for (int k = mode == CloningMode.PARALLEL ? 50 : 1; k > 0; k--) {
+                            Object clone = Assertions.assertTimeoutPreemptively(TIMEOUT,
+                                () -> cloner.clone(nested(order, depth)), name);
+                            while (clone instanceof One one) {
+                                clone = one.value();
+                            }
+                            Order cloned = (Order) clone;
+                            List<Object> clonedLines = linesFirst ? cloned.first : cloned.second;
+                            List<Object> clonedGroups = linesFirst ? cloned.second : cloned.first;
+                            Assertions.assertEquals(3, clonedLines.size(), name);
+                            for (Object line : clonedLines) {
+                                Assertions.assertSame(cloned, ((Line) line).order(), name);
+                            }
+                            Assertions.assertEquals(2, clonedGroups.size(), name);
+                            for (int group = 0; group < 2; group++) {
+                                assertHoldsLines(((LineGroup) clonedGroups.get(group)).lines, clonedLines, group, name);
+                            }
+                        }
+                    }
                 }
-                assertSameShape(original, clone, name);
+            }
+        }
+    }
+
+    private static void assertHoldsLines(Object holder, List<Object> lines, int group, String name) {
+        Object first = lines.get(group);
+        Object second = lines.get(group + 1);
+        if (holder instanceof Optional<?> optional) {
+            Assertions.assertSame(first, optional.orElseThrow(), name);
+        }
+        else if (holder instanceof Map<?, ?> map) {
+            Assertions.assertSame(first, map.get("a"), name);
+            Assertions.assertSame(second, map.get("b"), name);
+        }
+        else if (holder instanceof Two two) {
+            Assertions.assertSame(second, two.first(), name);
+            Assertions.assertSame(first, two.second(), name);
+        }
+        else if (holder instanceof Set<?> set) {
+            Assertions.assertEquals(2, set.size(), name);
+            Set<Object> identities = Collections.newSetFromMap(new IdentityHashMap<>());
+            identities.addAll(set);
+            Assertions.assertTrue(identities.contains(first) && identities.contains(second), name);
+        }
+        else if (holder instanceof List<?> list && list.size() == 1) {
+            Assertions.assertSame(second, ((List<?>) ((Optional<?>) list.get(0)).orElseThrow()).get(0), name);
+        }
+        else if (holder instanceof List<?> list) {
+            Assertions.assertSame(first, list.get(0), name);
+            Assertions.assertSame(second, list.get(1), name);
+        }
+        else {
+            // the lambda captures the list of the lines
+            Assertions.assertSame(first, ((Supplier<?>) holder).get(), name);
+        }
+    }
+
+    /**
+     * A record whose parts reference it, below several mutable objects.
+     */
+    record Dept(String name, Map<String, List<Emp>> staff) {
+    }
+
+    record Emp(String name, Dept dept) {
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void recordInACycleBelowSeveralMutableObjectsIsCloned(CloningMode mode) {
+        for (Cloner cloner : cloners(mode)) {
+            Dept dept = new Dept("d", new HashMap<>());
+            for (String team : List.of("x", "y")) {
+                dept.staff().put(team, new ArrayList<>(List.of(new Emp(team + 1, dept), new Emp(team + 2, dept))));
+            }
+
+            Dept clone = cloner.clone(dept);
+
+            Assertions.assertEquals(Set.of("x", "y"), clone.staff().keySet());
+            clone.staff().forEach((team, staff) -> {
+                Assertions.assertEquals(List.of(team + 1, team + 2), staff.stream().map(Emp::name).toList());
+                staff.forEach(emp -> Assertions.assertSame(clone, emp.dept()));
+            });
+        }
+    }
+
+    /**
+     * Copied by a copier which creates it from its value.
+     */
+    static final class Box {
+
+        Object value;
+
+        Box(Object value) {
+            this.value = value;
+        }
+
+    }
+
+    /**
+     * No object of the cycle can be created first.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void cycleWithoutAnObjectWhichIsCreatedFirstIsReported(CloningMode mode) {
+        ObjectCopier<Box> copier = (original, context) -> context.register(new Box(context.copy(original.value)));
+        Cloner cloner = Cloners.builder().mode(mode).copier(Box.class, copier).build();
+        for (int length : new int[] {1, 2, 10, DEPTH + 6}) {
+            Box box = new Box(null);
+            box.value = nested(box, length);
+            for (Object original : new Object[] {box, new Object[] {"x", box}, nested(box, DEPTH + 6),
+                new Object[] {box.value, nested(box, 3)}}) {
+                // reported, not waited for by the threads of the parallel mode
+                ClonerException e = Assertions.assertTimeoutPreemptively(TIMEOUT,
+                    () -> Assertions.assertThrows(ClonerException.class, () -> cloner.clone(original)));
+                Assertions.assertTrue(e.getMessage().contains("part of a reference cycle"), e::toString);
             }
         }
     }
@@ -368,20 +551,12 @@ class RecordGraphsTest {
                 builder.traversalAlgorithm(traversal);
             }
             Cloner cloner = builder.build();
-            int cloned = 0;
             for (int seed = 0; seed < 100; seed++) {
                 Object original = parts(seed, 4000);
-                try {
-                    // a few milliseconds; if every record walked its holder again, seconds to hours
-                    Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original),
-                        traversal + ", seed " + seed);
-                    cloned++;
-                }
-                catch (ClonerException e) {
-                    Assertions.assertTrue(e.getMessage().contains("part of a reference cycle"), e::toString);
-                }
+                // a few milliseconds; if every record walked its holder again, seconds to hours
+                Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original),
+                    traversal + ", seed " + seed);
             }
-            Assertions.assertTrue(cloned > 50, traversal + ": cloned " + cloned);
         }
     }
 

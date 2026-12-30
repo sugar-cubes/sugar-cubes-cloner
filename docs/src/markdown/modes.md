@@ -88,21 +88,31 @@ copies.
 ## Shared references and cycles
 
 Every object of the graph is copied once: if two objects reference the same object, their clones reference the same
-clone, and cycles are reproduced. Objects which create their clones from already copied values (records, `Copyable`,
-single-phase custom copiers) cannot be completed while an object they wait for waits for them; the cloner reports such
-cycles with a `ClonerException`, see [Troubleshooting](troubleshooting.md).
+clone, and cycles are reproduced. Objects which create their clones from already copied values (records, immutable
+collections, `Copyable`, single-phase custom copiers) need the clones of the values first. In a cycle such an object
+is created after the one it needs; until then an object copied by its fields, a list or an array of the cycle waits
+for it with an empty place. So a cycle is cloned if an object of it is copied by its fields or is a mutable collection:
+an order whose lines are records with a reference to the order, also with `List.of()` or `Optional.of()` of the same
+lines in it. A cycle in which every object needs another one ready is reported with a `ClonerException`, see
+[Troubleshooting](troubleshooting.md).
+
+A constructor of a record in a cycle may get a component which is not completely copied: a list which waits for a
+record created later has an empty place or no elements at that moment. The clone is right if the constructor keeps the
+component as it is. If it reads through it (validates the elements, computes a value from them), it may fail or
+compute a wrong value: give such a record a copier. Outside of cycles the components are always complete.
 
 ## What depends on the mode
 
 The modes and the traversal algorithms give equal clones, but they meet the objects in different orders, and two things
 depend on it:
 
-- **Cycles through objects created from values.** A record, an immutable collection (`List.of()`) or a `Copyable` in a
-  reference cycle can be created only if the cycle is entered at an object which exists before its content, e.g. an
-  `ArrayList`. Whether it is, depends on the mode, on the order of the fields and on the nesting, in the parallel mode also
-  on the timing of the threads: the same graph may be cloned by one call and refused by the next one. The graph is either
-  cloned right or refused with a `ClonerException` ("part of a reference cycle"). Break such a cycle by a mutable object
-  copied by its fields, or give the type a `TwoPhaseObjectCopier`.
+- **Cycles through your copiers.** A `Copyable` or a custom copier which has registered its clone and then asks for a
+  value by `copy(value)` cannot wait: if the value is in a cycle with a record being created at that moment, the graph is
+  refused with a `ClonerException` ("part of a reference cycle"). Whether it is, depends on the mode, on the order of the
+  fields and on the nesting, in the parallel mode also on the timing of the threads. A `TwoPhaseObjectCopier` which gets
+  the values by `copy(value, setter)` is not refused.
+- **Components of records in cycles.** Which components are not complete when the constructor of a record in a cycle runs
+  depends on the order too.
 - **Constants of classes.** The constants of a class are shared from its first object on, a constant met earlier in the
   graph is copied, see [Constants of classes](configuration.md#constants-of-classes). Which of them comes first depends on
   the order. Name the class by `constants()` to share its constants always.

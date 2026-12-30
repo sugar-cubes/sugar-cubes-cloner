@@ -56,8 +56,11 @@ deep type of your own a `TwoPhaseObjectCopier`, see [Modes](modes.md#depth-of-th
 ## `Cannot clone ...: it is part of a reference cycle ...`
 
 An object which creates its clone from copied values (a record, a `Copyable`, a single-phase custom copier) is part of
-a cycle which needs it before its clone exists. Break the cycle for cloning, e.g. by `CopyAction.CLEAR` for one of its
-fields, or write a `TwoPhaseObjectCopier` for one of the types.
+a cycle which needs it before its clone exists. If a copier of yours is in the cycle, make it a `TwoPhaseObjectCopier`
+which gets the values by `context.copy(value, setter)`: the setter is called when the clone exists, `context.copy(value)`
+needs it at once. Otherwise break the cycle for cloning, e.g. by `CopyAction.CLEAR` for one of its fields. If the
+message says that the constructor fails or replaces a component, the constructor has read a component which is not
+completely copied, see [Modes](modes.md#shared-references-and-cycles): give the record a copier.
 
 ## `No instance allocator supports ...`
 

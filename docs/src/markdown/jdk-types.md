@@ -158,8 +158,8 @@ package is not open to the cloner, e.g. a public record of an exported package o
 without module opening, is read by its accessors. The components are
 complete together with what they reference: a constructor may read through them, e.g. check the elements of a list or
 copy them into a set, also when the record shares a component with the rest of the graph and the component was
-copied before the record, while what it references was still waiting to be copied. A record in a reference cycle
-which needs itself ready is reported, see [Modes](modes.md#shared-references-and-cycles).
+copied before the record, while what it references was still waiting to be copied. The exception is a record in a
+reference cycle, which may get a component before it is complete, see [Modes](modes.md#shared-references-and-cycles).
 
 The clone is equal to the original only if the canonical constructor keeps the values it gets: it may check them or
 copy a collection into an equal one. A constructor which changes a value (scales a number, appends to a string, wraps

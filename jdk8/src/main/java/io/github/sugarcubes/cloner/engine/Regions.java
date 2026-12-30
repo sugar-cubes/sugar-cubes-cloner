@@ -287,7 +287,12 @@ final class Regions {
      */
     private Region createNow(Region given) throws Exception {
         int before = failures;
-        context.getDriver().createNow(given.slot);
+        try {
+            context.getDriver().createNow(given.slot);
+        }
+        catch (AbstractCopyContext.PostponedException e) {
+            // it waits for an object up the stack, and the walk for it
+        }
         return failures == before ? expand(given) : null;
     }
 
@@ -368,9 +373,21 @@ final class Regions {
                 join();
             }
         }
-        // done since it was visited; otherwise its second phase runs up the stack, or it is waited for
         CloneSlot slot = region.slot;
-        return region.expanded || slot.isBusyByCurrentThread() || !slot.isCreated() ? null : expand(region);
+        if (region.expanded || slot.isBusyByCurrentThread() || slot.isWaitedByWalk()) {
+            // its second phase runs up the stack, or it is waited for
+            return null;
+        }
+        if (!slot.isCreated()) {
+            // postponed when it was visited, may be created now
+            int before = failures;
+            context.completeSlot(slot);
+            if (failures != before) {
+                return null;
+            }
+        }
+        // done since it was visited
+        return expand(region);
     }
 
     /**

@@ -89,6 +89,11 @@ public abstract class AbstractCopyContext implements CopyContext {
     private volatile Failure failure;
 
     /**
+     * Slots of the objects postponed at least once, see {@link #postpone(CloneSlot, CloneSlot)}, {@code null} if none.
+     */
+    private List<CloneSlot> postponed;
+
+    /**
      * Creates context with specified copier provider, clones map and predefined cloned objects.
      *
      * @param copierProvider copier provider
@@ -200,8 +205,10 @@ public abstract class AbstractCopyContext implements CopyContext {
         return doClone(original, copier);
     }
 
+    // a split adds a level of the stack for every object in the recursive mode
     @HotPath
     @Override
+    @SuppressWarnings("checkstyle:NPathComplexity")
     public Object copyNow(Object original) throws Exception {
         if (original == null || getOwner() == null) {
             return copy(original);
@@ -219,11 +226,18 @@ public abstract class AbstractCopyContext implements CopyContext {
             met(slot);
             return existing;
         }
-        if (isCreatedLater(original, copier, slot)) {
+        if (isCreatedLater(original, copier, slot) || !slot.start()) {
             // the caller subscribes to the clone
             return PENDING;
         }
-        return slot.start() ? create(original, copier, slot) : PENDING;
+        try {
+            // not in a method of its own: a level of the stack for every object in the recursive mode
+            return create(original, copier, slot);
+        }
+        catch (PostponedException e) {
+            // it needs an object which the thread is creating up the stack, the caller subscribes to the clone
+            return PENDING;
+        }
     }
 
     /**
@@ -339,7 +353,9 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
             CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
             if (unstarted != null) {
-                copy(unstarted.original);
+                if (!isGivenToDriver(unstarted)) {
+                    createPostponed(unstarted);
+                }
                 continue;
             }
             ValuesDriver driver = getDriver();
@@ -351,6 +367,26 @@ public abstract class AbstractCopyContext implements CopyContext {
                 return;
             }
         }
+    }
+
+    /**
+     * Beyond {@link #MAX_CREATION_DEPTH} an object created from values which nobody has started, postponed before, is
+     * given to the driver, as in {@link #copyNow(Object)}, not created nested: the walk or the frame which needs it goes
+     * on after it. A copier of the user which runs nested needs it at once.
+     */
+    private boolean isGivenToDriver(CloneSlot slot) {
+        ValuesDriver driver = getDriver();
+        if (driver == null || driver.nestedCopiers != 0 || constructionDepth()[0] < MAX_CREATION_DEPTH) {
+            return false;
+        }
+        ObjectCopier<Object> copier = copierOf(slot.original);
+        if (!(copier instanceof ValuesCopier)) {
+            return false;
+        }
+        if (slot.start()) {
+            driver.defer(slot.original, (ValuesCopier<?>) copier, slot);
+        }
+        return true;
     }
 
     /**
@@ -560,31 +596,134 @@ public abstract class AbstractCopyContext implements CopyContext {
     @SuppressWarnings("unchecked")
     protected <T> T doClone(T original, ObjectCopier<T> copier) throws Exception {
         CloneSlot slot = clones.getOrCreate(original, slotFactory);
-        Object existing = slot.getClone();
-        if (existing != null) {
-            met(slot);
-            return (T) existing;
+        while (true) {
+            Object existing = slot.getClone();
+            if (existing != null) {
+                // maybe created by another thread, which may still be filling it
+                met(slot);
+                return (T) existing;
+            }
+            if (slot.start()) {
+                return create(original, copier, slot);
+            }
+            if (!await(slot, original, CloneSlot::isCreated) && !createdByDriver(slot)) {
+                throw new PostponedException(slot);
+            }
         }
-        if (slot.start()) {
-            return create(original, copier, slot);
-        }
-        if (!await(slot, original, CloneSlot::isCreated) && !createdByDriver(slot)) {
-            throw cycle(original);
-        }
-        // created by another thread, which may still be filling it
-        met(slot);
-        return (T) slot.getClone();
     }
 
     /**
-     * Creates the object now if the driver of the thread has it and has not started it, see
+     * Creates the object now, or an object which it waits for, if the driver of the thread has it, see
      * {@link ValuesDriver#createWaited(CloneSlot)}.
      *
-     * @return {@code true} if the object is created
+     * @return {@code true} if an object is created
      */
     private boolean createdByDriver(CloneSlot slot) throws Exception {
         ValuesDriver driver = getDriver();
-        return driver != null && driver.createWaited(slot) && slot.isCreated();
+        return driver != null && driver.createWaited(slot);
+    }
+
+    /**
+     * An object cannot be created now: it needs an object which the thread is creating up the stack, a reference
+     * cycle, or one postponed itself. It gives way: it is created again when the clone of the other one exists. Until
+     * then what references it waits by a hole, as for any object being created; what needs its clone at once is
+     * postponed too, up to a second phase, which goes on without it.
+     *
+     * <p>So a cycle is refused only if every object of it needs another one ready, see {@link #checkPostponed()}. An
+     * object whose copier has registered the clone and asks for the next value after it cannot give way.</p>
+     *
+     * @param slot slot of the object, started by the current thread
+     * @param blocker slot of the object which it needs
+     * @return exception for those who need the clone of the object at once
+     * @throws Exception if the object cannot be created again
+     */
+    PostponedException postpone(CloneSlot slot, CloneSlot blocker) throws Exception {
+        if (slot.isCreated()) {
+            throw cycle(blocker.original);
+        }
+        synchronized (this) {
+            if (postponed == null) {
+                postponed = new ArrayList<>();
+            }
+            postponed.add(slot);
+        }
+        slot.postpone(blocker);
+        if (!blocker.awaitedBy(slot)) {
+            // created by another thread meanwhile
+            slot.holeFilled(blocker);
+            createLater(slot);
+        }
+        return new PostponedException(slot);
+    }
+
+    /**
+     * The clone of an object which others wait for exists: the walk goes on, the postponed objects are created.
+     *
+     * @param slot slot of the created object
+     * @throws Exception if copying fails
+     */
+    private void awaitedIsCreated(CloneSlot slot) throws Exception {
+        if (slot.isWaitedByWalk()) {
+            doneForWalk(slot);
+        }
+        for (CloneSlot waiting : slot.takePostponed()) {
+            waiting.holeFilled(slot);
+            createLater(waiting);
+        }
+    }
+
+    /**
+     * Creates the postponed object after what the thread is doing, before the object being created by it is ready: the
+     * object may be created now.
+     *
+     * @param slot slot of the object, which nobody has started
+     * @throws Exception if copying fails
+     */
+    void createLater(CloneSlot slot) throws Exception {
+        if (slot.isWaitedByWalk()) {
+            slot.notWaitedByWalk();
+            doneForWalk(slot);
+        }
+        ValuesDriver driver = getDriver();
+        if (driver != null) {
+            driver.createLater(slot);
+        }
+        else {
+            thenInvoke(() -> createPostponed(slot));
+        }
+    }
+
+    /**
+     * Creates the postponed object, unless it is created already or has to be postponed again.
+     *
+     * @param slot slot of the object
+     * @return {@code null}
+     * @throws Exception if copying fails
+     */
+    Object createPostponed(CloneSlot slot) throws Exception {
+        try {
+            copy(slot.original);
+        }
+        catch (PostponedException e) {
+            // it waits for another object now
+        }
+        return null;
+    }
+
+    /**
+     * After the copy all postponed objects are created, or they wait for each other: a reference cycle whose every
+     * object needs another one ready.
+     */
+    private synchronized void checkPostponed() {
+        if (postponed == null) {
+            return;
+        }
+        for (CloneSlot slot : postponed) {
+            if (!slot.isCreated()) {
+                throw cycle(slot.original);
+            }
+        }
+        postponed = null;
     }
 
     /**
@@ -724,8 +863,10 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     @HotPath
-    private <T> T create(T original, ObjectCopier<T> copier, CloneSlot slot) throws Exception {
+    private <T> T create(T original, ObjectCopier<T> chosen, CloneSlot slot) throws Exception {
         try {
+            // being created when the copier was looked up, and postponed then
+            ObjectCopier<T> copier = chosen == ObjectChoices.PREDEFINED ? copierOfStarted(original) : chosen;
             if (copier instanceof ConstructorCopier) {
                 return createByConstructor(original, (ConstructorCopier<T>) copier, slot);
             }
@@ -733,12 +874,25 @@ public abstract class AbstractCopyContext implements CopyContext {
                 ? createTwoPhase(original, (TwoPhaseObjectCopier<T>) copier, slot)
                 : createSinglePhase(original, copier, slot);
         }
+        catch (PostponedException e) {
+            throw postponed(original, slot, e);
+        }
         catch (Throwable e) {
             failure(original, e);
             throw e;
         }
         finally {
             failSubscriptions(slot.release(false));
+        }
+    }
+
+    private PostponedException postponed(Object original, CloneSlot slot, PostponedException e) throws Exception {
+        try {
+            return postpone(slot, e.slot);
+        }
+        catch (Throwable failure) {
+            failure(original, failure);
+            throw failure;
         }
     }
 
@@ -770,17 +924,24 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @return result of the code
      * @throws Exception if the code fails
      */
+    // the exception only tells which object is needed, it has no stack trace
+    @SuppressWarnings("PMD.PreserveStackTrace")
     Object runNested(Callable<?> code) throws Exception {
         ValuesDriver driver = getDriver();
-        if (driver == null) {
-            return code.call();
+        if (driver != null) {
+            driver.nestedCopiers++;
         }
-        driver.nestedCopiers++;
         try {
             return code.call();
         }
+        catch (PostponedException e) {
+            // the code has run up to here and does not run again
+            throw cycle(e.slot.original);
+        }
         finally {
-            driver.nestedCopiers--;
+            if (driver != null) {
+                driver.nestedCopiers--;
+            }
         }
     }
 
@@ -834,8 +995,8 @@ public abstract class AbstractCopyContext implements CopyContext {
             T clone = checkClone(original, copier.copy(original, registration));
             registration.check(clone);
             slot.completed();
-            if (slot.isWaitedByWalk()) {
-                doneForWalk(slot);
+            if (slot.isAwaited()) {
+                awaitedIsCreated(slot);
             }
             if (notDeep >= 0 && notDeep == notDeepCount()) {
                 slot.deeplyCompleted();
@@ -883,8 +1044,8 @@ public abstract class AbstractCopyContext implements CopyContext {
             throw Checks.mustNotHappen();
         }
         slot.completed();
-        if (slot.isWaitedByWalk()) {
-            doneForWalk(slot);
+        if (slot.isAwaited()) {
+            awaitedIsCreated(slot);
         }
         if (deep) {
             slot.deeplyCompleted();
@@ -1094,6 +1255,38 @@ public abstract class AbstractCopyContext implements CopyContext {
 
     }
 
+    /**
+     * The clone of an object is needed at once, and it cannot be created now, see
+     * {@link #postpone(CloneSlot, CloneSlot)}. It has the message of a refused cycle for a copier of the user which
+     * catches it, no stack trace: it is thrown for every value on the way.
+     */
+    static final class PostponedException extends ClonerException {
+
+        private static final long serialVersionUID = 1L;
+
+        /**
+         * Slot of the object which is needed.
+         */
+        final transient CloneSlot slot;
+
+        PostponedException(CloneSlot slot) {
+            super((String) null);
+            this.slot = slot;
+        }
+
+        @Override
+        public String getMessage() {
+            return cycle(slot.original).getMessage();
+        }
+
+        @Override
+        @SuppressWarnings("UnsynchronizedOverridesSynchronized")
+        public Throwable fillInStackTrace() {
+            return this;
+        }
+
+    }
+
     private static ClonerException cycle(Object original) {
         return new ClonerException(String.format("Cannot clone %s: it is part of a reference cycle with an object "
             + "which needs it ready before its own clone exists. Copiers creating the clone from copied values "
@@ -1125,6 +1318,7 @@ public abstract class AbstractCopyContext implements CopyContext {
                 task.call();
             }
             complete();
+            checkPostponed();
         }
     }
 
@@ -1151,11 +1345,19 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @throws Throwable if something went wrong
      */
     @HotPath("every call of the cloner")
+    // the exception only tells which object is needed, it has no stack trace
+    @SuppressWarnings("PMD.PreserveStackTrace")
     <T> T copyGraph(T object) throws Throwable {
-        T clone = copy(object);
-        complete();
-        runAfterCopy();
-        return clone;
+        try {
+            T clone = copy(object);
+            complete();
+            checkPostponed();
+            runAfterCopy();
+            return clone;
+        }
+        catch (PostponedException e) {
+            throw cycle(e.slot.original);
+        }
     }
 
 }

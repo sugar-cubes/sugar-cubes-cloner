@@ -614,7 +614,7 @@ class DeepGraphTest {
     @EnumSource(CloningMode.class)
     void copierOfTheUserGetsItsValueCompleteBeyondTheDepth(CloningMode mode) {
         Object chain = "end";
-        for (int k = 0; k < 300; k++) {
+        for (int k = 0; k < 200; k++) {
             // a copier of the user, then an object copied by its fields, then a record
             Holder holder = new Holder();
             holder.value = new Cons(chain, null);

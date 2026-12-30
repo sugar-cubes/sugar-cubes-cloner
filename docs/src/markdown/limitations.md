@@ -48,8 +48,8 @@ Many other objects fail because they hold one of these:
   managers.
 
 A reference cycle through objects created from values (records, `List.of()`, `Copyable`) is refused with a
-`ClonerException` if no object of it can be created first; for some graphs this depends on the mode, see
-[Modes](modes.md#what-depends-on-the-mode).
+`ClonerException` if no object of it can be created first, and for some custom copiers depending on the mode, see
+[Modes](modes.md#shared-references-and-cycles).
 
 ## Shared, not copied
 

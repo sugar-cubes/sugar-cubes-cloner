@@ -76,13 +76,23 @@ final class DeepCompletion {
     }
 
     /**
-     * Ends a copy of complete values; the slots left after a failure are dropped.
+     * Tells whether another copy of complete values encloses the current one.
+     *
+     * @return {@code true} if it is not the outermost
+     */
+    boolean isNested() {
+        return depth > 1;
+    }
+
+    /**
+     * Ends a copy of complete values. The slots left after the outermost one, after a failure, are dropped; what a nested
+     * one leaves is for the enclosing one.
      *
      * @param mark mark returned by {@link #enter()}
      */
     void exit(int mark) {
         depth--;
-        while (slots.size() > mark) {
+        while (depth == 0 && slots.size() > mark) {
             slots.pollLast();
         }
     }

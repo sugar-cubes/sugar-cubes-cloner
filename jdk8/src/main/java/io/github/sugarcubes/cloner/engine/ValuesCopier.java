@@ -223,6 +223,10 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         catch (ClonerException e) {
             throw cycleError(original, "its constructor fails", e.getCause());
         }
+        if (model.hashesKeys()) {
+            // an immutable set or map keeps the elements, in another order if their hash codes differ
+            return clone;
+        }
         Object[] kept = model.read(clone);
         for (int k = 0; k < copies.length; k++) {
             if (incomplete[k] && kept[k] != copies[k]) {
