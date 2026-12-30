@@ -23,7 +23,7 @@ package io.github.sugarcubes.cloner.platform;
 final class JdkPlatformImpl extends AbstractJdkPlatform {
 
     JdkPlatformImpl() {
-        super(new TypeKinds9(), new TypeModels9(), new LowLevelAccess9(), new ClassDefiner8());
+        super(new TypeKinds9(), new TypeModels9(), new LowLevelAccess9(), new ClassDefiner8(), new StoreFence9());
     }
 
 }

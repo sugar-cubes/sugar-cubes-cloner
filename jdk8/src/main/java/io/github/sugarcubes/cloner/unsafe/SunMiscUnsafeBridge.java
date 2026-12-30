@@ -53,6 +53,14 @@ public class SunMiscUnsafeBridge implements UnsafeBridge {
         return unsafe;
     }
 
+    /**
+     * Orders the writes made before it before the writes made after it.
+     */
+    @HotPath
+    public void storeFence() {
+        unsafe.storeFence();
+    }
+
     @Override
     public int getInt(Object o, long offset) {
         return unsafe.getInt(o, offset);

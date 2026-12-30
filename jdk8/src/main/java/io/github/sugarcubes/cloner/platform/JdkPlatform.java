@@ -63,6 +63,13 @@ public interface JdkPlatform {
     ClassDefiner classDefiner();
 
     /**
+     * Returns the fence which orders the writes of a clone before its publication.
+     *
+     * @return store fence
+     */
+    StoreFence storeFence();
+
+    /**
      * Holder of the current platform, not for direct use.
      */
     final class Current {

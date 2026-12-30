@@ -30,6 +30,8 @@ abstract class AbstractJdkPlatform implements JdkPlatform {
 
     private final ClassDefiner classDefiner;
 
+    private final StoreFence storeFence;
+
     /**
      * Creates the platform.
      *
@@ -37,13 +39,15 @@ abstract class AbstractJdkPlatform implements JdkPlatform {
      * @param typeModels type models
      * @param lowLevelAccess low-level access
      * @param classDefiner class definer
+     * @param storeFence store fence
      */
     AbstractJdkPlatform(TypeKinds typeKinds, TypeModels typeModels, LowLevelAccess lowLevelAccess,
-        ClassDefiner classDefiner) {
+        ClassDefiner classDefiner, StoreFence storeFence) {
         this.typeKinds = typeKinds;
         this.typeModels = typeModels;
         this.lowLevelAccess = lowLevelAccess;
         this.classDefiner = classDefiner;
+        this.storeFence = storeFence;
     }
 
     @Override
@@ -64,6 +68,11 @@ abstract class AbstractJdkPlatform implements JdkPlatform {
     @Override
     public ClassDefiner classDefiner() {
         return classDefiner;
+    }
+
+    @Override
+    public StoreFence storeFence() {
+        return storeFence;
     }
 
 }

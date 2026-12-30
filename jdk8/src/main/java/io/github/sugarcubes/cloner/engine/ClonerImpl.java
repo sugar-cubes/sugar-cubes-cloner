@@ -20,6 +20,8 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ObjectCopier;
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
+import io.github.sugarcubes.cloner.platform.StoreFence;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
@@ -29,6 +31,8 @@ import io.github.sugarcubes.cloner.util.HotPath;
  * @author Maxim Butov
  */
 public class ClonerImpl implements Cloner {
+
+    private static final StoreFence STORE_FENCE = JdkPlatform.current().storeFence();
 
     /**
      * Copier provider of the contexts, recognizes trivial originals.
@@ -86,6 +90,8 @@ public class ClonerImpl implements Cloner {
                     context.expect(lastSize);
                     T clone = context.copyGraph(object);
                     lastSize = context.size();
+                    // the final fields are written after the allocation, not by a constructor
+                    STORE_FENCE.fence();
                     return clone;
                 }
                 catch (StackOverflowError e) {
