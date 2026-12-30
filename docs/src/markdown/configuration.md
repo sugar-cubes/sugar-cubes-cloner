@@ -56,6 +56,10 @@ Cloner cloner = Cloners.builder()
 
 Field actions apply to the components of records too: the canonical constructor gets the value the action gives.
 
+Predicates and policies are not asked about the fields declared by classes of the JDK: the collections keep their
+content in transient fields, and clearing all transient fields must not empty them. A setting of one field
+(`fieldAction(Throwable.class, "stackTrace", ...)`) applies to any class.
+
 ## Values of fields
 
 A field can get a value of your choice instead of the copy of the original value. The supplier is called for every
@@ -161,7 +165,7 @@ everything at once:
 ```java
 Cloner cloner = Cloners.builder()
     .typePolicy(type -> type.getName().startsWith("com.acme.cache.") ? CopyAction.CLEAR : CopyAction.DEFAULT)
-    .fieldPolicy(CopyPolicy.original())   // a shallow clone: every field references the original value
+    .fieldPolicy(CopyPolicy.original())   // a shallow clone: the fields of your classes reference the original values
     .build();
 ```
 

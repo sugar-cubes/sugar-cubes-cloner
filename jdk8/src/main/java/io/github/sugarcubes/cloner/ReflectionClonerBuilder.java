@@ -323,7 +323,8 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Sets field copy policy.
+     * Sets field copy policy. The policy is not asked about the fields declared by classes of the JDK, only
+     * {@link #fieldAction(Field, CopyAction)} applies to them.
      *
      * @param fieldPolicy type copy policy
      * @return same builder instance
@@ -368,7 +369,8 @@ public final class ReflectionClonerBuilder {
     }
 
     /**
-     * Registers action for field predicate.
+     * Registers action for field predicate. The predicate is not asked about the fields declared by classes of the
+     * JDK, only {@link #fieldAction(Field, CopyAction)} applies to them.
      *
      * @param fieldPredicate field predicate
      * @param action action
@@ -418,7 +420,8 @@ public final class ReflectionClonerBuilder {
     /**
      * Registers the value which clones get in the fields matching the predicate, see
      * {@link #fieldValue(Field, Supplier)}. Values of single fields have priority over values of predicates, the
-     * predicates are tried in the order of registration.
+     * predicates are tried in the order of registration. They are not asked about the fields declared by classes of
+     * the JDK.
      *
      * @param fieldPredicate field predicate
      * @param value supplier of the value

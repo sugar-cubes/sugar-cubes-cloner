@@ -17,10 +17,23 @@ package io.github.sugarcubes.cloner;
 
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.PriorityQueue;
+import java.util.Queue;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -158,6 +171,75 @@ class FieldValuesTest {
         ClonerException error = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(new Checked("a")));
 
         Assertions.assertInstanceOf(NullPointerException.class, error.getCause());
+    }
+
+    record Key(int id) {
+    }
+
+    static class Holder {
+
+        final Map<Key, String> hash = new HashMap<>(Map.of(new Key(1), "1"));
+        final Map<List<String>, String> linked = new LinkedHashMap<>(Map.of(List.of("k"), "1"));
+        final Map<String, String> tree = new TreeMap<>(Map.of("k", "1"));
+        final Set<Key> set = new HashSet<>(Set.of(new Key(1)));
+        final Set<String> treeSet = new TreeSet<>(Set.of("k"));
+        final Queue<Integer> queue = new PriorityQueue<>(List.of(3, 1, 2));
+        final List<String> onWrite = new CopyOnWriteArrayList<>(List.of("a"));
+        transient String cached = "cached";
+
+    }
+
+    private static void assertCollections(Holder original, Holder clone) {
+        Assertions.assertEquals(original.hash, clone.hash);
+        Assertions.assertEquals(original.linked, clone.linked);
+        Assertions.assertEquals(original.tree, clone.tree);
+        Assertions.assertEquals(original.set, clone.set);
+        Assertions.assertEquals(original.treeSet, clone.treeSet);
+        Assertions.assertEquals(new ArrayList<>(original.queue), new ArrayList<>(clone.queue));
+        Assertions.assertEquals(original.onWrite, clone.onWrite);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void predicatesDoNotTouchFieldsOfJdkClasses(boolean generated) {
+        Predicate<Field> transients = field -> Modifier.isTransient(field.getModifiers());
+
+        Holder original = new Holder();
+        Holder cleared = builder(generated).fieldAction(transients, CopyAction.CLEAR).build().clone(original);
+        assertCollections(original, cleared);
+        Assertions.assertNull(cleared.cached);
+
+        Holder replaced = builder(generated).fieldValue(transients, () -> null).build().clone(original);
+        assertCollections(original, replaced);
+        Assertions.assertNull(replaced.cached);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void policyDoesNotTouchFieldsOfJdkClasses(boolean generated) {
+        Cloner cloner = builder(generated).fieldPolicy(CopyPolicy.original()).build();
+
+        Holder original = new Holder();
+        Holder shallow = cloner.clone(original);
+        Assertions.assertNotSame(original, shallow);
+        Assertions.assertSame(original.hash, shallow.hash);
+
+        Map<Key, String> clone = cloner.clone(original.hash);
+        clone.put(new Key(2), "2");
+        Assertions.assertEquals(Map.of(new Key(1), "1"), original.hash);
+        Assertions.assertEquals(2, clone.size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void settingOfOneFieldAppliesToJdkClasses(boolean generated) {
+        PriorityQueue<Integer> original = new PriorityQueue<>(List.of(3, 1, 2));
+        PriorityQueue<Integer> clone = builder(generated)
+            .fieldAction(PriorityQueue.class, "modCount", CopyAction.CLEAR)
+            .fieldAction(PriorityQueue.class, "size", CopyAction.CLEAR)
+            .build().clone(original);
+        Assertions.assertEquals(0, clone.size());
+        Assertions.assertEquals(3, original.size());
     }
 
 }

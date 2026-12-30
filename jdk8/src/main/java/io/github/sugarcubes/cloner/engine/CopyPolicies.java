@@ -27,6 +27,7 @@ import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
+import io.github.sugarcubes.cloner.util.ClassUtils;
 
 /**
  * Policies of the configuration of {@link io.github.sugarcubes.cloner.ReflectionClonerBuilder}: a custom policy, the
@@ -67,6 +68,8 @@ public final class CopyPolicies {
 
     /**
      * Returns the policy of fields: the custom policy, the actions of single fields and of predicates, the annotations.
+     * The custom policy and the predicates are not asked about the fields declared by classes of the JDK: they are
+     * written for the classes of the application, and e.g. the collections keep their content in transient fields.
      *
      * @param policy custom policy or {@code null}
      * @param actions actions of single fields
@@ -75,7 +78,22 @@ public final class CopyPolicies {
      */
     public static CopyPolicy<Field> fieldPolicy(CopyPolicy<Field> policy, Map<Field, CopyAction> actions,
         Map<Predicate<Field>, CopyAction> predicateActions) {
-        return compound(policy, actions, LinkedHashMap::new, predicateActions, new AnnotatedFieldCopyPolicy());
+        CopyPolicy<Field> ownFields = policy == null ? null
+            : field -> isOfJdk(field) ? CopyAction.DEFAULT : policy.getAction(field);
+        Map<Predicate<Field>, CopyAction> ownPredicates = new LinkedHashMap<>();
+        predicateActions.forEach((predicate, action) ->
+            ownPredicates.put(field -> !isOfJdk(field) && predicate.test(field), action));
+        return compound(ownFields, actions, LinkedHashMap::new, ownPredicates, new AnnotatedFieldCopyPolicy());
+    }
+
+    /**
+     * Checks whether the field is declared by a class of the JDK: only the settings of single fields apply to it.
+     *
+     * @param field field
+     * @return {@code true} for a field of a class of the JDK
+     */
+    static boolean isOfJdk(Field field) {
+        return ClassUtils.isJdkClass(field.getDeclaringClass());
     }
 
     private static <I> CopyPolicy<I> compound(CopyPolicy<I> policy, Map<I, CopyAction> actions,

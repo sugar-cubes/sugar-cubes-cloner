@@ -54,6 +54,7 @@ public interface FieldValues {
 
     /**
      * Returns the values of single fields and, for the other non-static fields, of the first matching predicate.
+     * The predicates are not asked about the fields declared by classes of the JDK.
      *
      * @param values values of single fields
      * @param predicateValues values of the fields matching predicates, in the order of the predicates
@@ -67,7 +68,7 @@ public interface FieldValues {
         Map<Predicate<Field>, Supplier<?>> predicates = new LinkedHashMap<>(predicateValues);
         return field -> {
             Supplier<?> value = single.get(field);
-            if (value == null && !Modifier.isStatic(field.getModifiers())) {
+            if (value == null && !Modifier.isStatic(field.getModifiers()) && !CopyPolicies.isOfJdk(field)) {
                 value = predicates.entrySet().stream()
                     .filter(entry -> entry.getKey().test(field))
                     .map(Map.Entry::getValue)
