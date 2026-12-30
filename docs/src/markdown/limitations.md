@@ -24,6 +24,7 @@ gets: `CopyAction.ORIGINAL` shares the object, `CopyAction.CLEAR` leaves `null`,
 | files and streams     | `FileDescriptor`, `FileInputStream`, `FileOutputStream`, `RandomAccessFile`, channels, selectors, file locks, directory streams (also `Files.list()` and `Files.walk()`), watch services and their keys |
 | network               | `Socket`, `ServerSocket`, `DatagramSocket`, socket channels                                                        |
 | processes             | `Process`                                                                                                         |
+| native memory         | `Deflater`, `Inflater`, `ZipFile`, the `ImageReader` and the `ImageWriter` of JPEG                                |
 | databases             | JDBC `Connection`, `Statement`, `ResultSet` (not `RowSet`), `PooledConnection`                                     |
 
 Iterators and spliterators of `LinkedList`, `ArrayDeque`, the hash tables (`HashMap`, `HashSet`, `LinkedHashMap`,
@@ -36,8 +37,8 @@ Many other objects fail because they hold one of these:
 
 - `WeakHashMap` and caches on references: descriptors of `java.beans`, caches of fonts (`TextLayout`), the AWT
   `Toolkit`, the `MBeanServer`;
-- objects which free native memory by a cleaner: direct and mapped `ByteBuffer`s, `Deflater`, `Inflater` and the zip
-  and gzip streams;
+- objects which free native memory by a cleaner: direct and mapped `ByteBuffer`s;
+- the zip and gzip streams, which hold a `Deflater` or an `Inflater`;
 - `System.out`, `System.err` and `System.in`, which write to and read from file streams, and logging handlers writing to
   them;
 - AWT and Swing components, which reach the thread group of their `AppContext`; `Graphics2D`; Swing documents

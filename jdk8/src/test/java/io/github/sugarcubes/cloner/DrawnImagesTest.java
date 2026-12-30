@@ -19,6 +19,7 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.color.ColorSpace;
 import java.awt.image.BufferedImage;
+import java.awt.image.ColorConvertOp;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 
@@ -26,8 +27,11 @@ import javax.imageio.ImageIO;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
 
 /**
  * Images which were drawn on: the clone has its own pixels also for the code which draws, and the color space of the
@@ -117,6 +121,32 @@ class DrawnImagesTest {
             Cloners.clone(new Object[] {ColorSpace.getInstance(ColorSpace.CS_sRGB)})[0]);
         // a writer embeds the profile of a color space which it does not know
         Assertions.assertEquals(jpeg(original).length, jpeg(clone).length);
+    }
+
+    @Test
+    void colorConversionMakesItsNativeTransformAgain() throws ClassNotFoundException {
+        BufferedImage image = new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB);
+        fill(image, Color.ORANGE);
+        ColorConvertOp original = new ColorConvertOp(ColorSpace.getInstance(ColorSpace.CS_GRAY), null);
+        // the transform is cached
+        int gray = original.filter(image, null).getRGB(1, 1);
+
+        ColorConvertOp clone = Cloners.clone(original);
+
+        Assertions.assertEquals(gray, clone.filter(image, null).getRGB(1, 1));
+        // it is freed with the original: a clone which has it crashes the JVM later
+        Assertions.assertTrue(JdkPlatform.current().typeKinds()
+            .isDiscarded(Class.forName("sun.java2d.cmm.lcms.LCMSTransform")));
+    }
+
+    @Test
+    void readersAndWritersOfJpegAreNotCopied() {
+        for (Object codec : new Object[] {ImageIO.getImageReadersByFormatName("jpg").next(),
+            ImageIO.getImageWritersByFormatName("jpg").next()}) {
+            UncopyableObjectException error =
+                Assertions.assertThrows(UncopyableObjectException.class, () -> Cloners.clone(codec));
+            Assertions.assertSame(codec.getClass(), error.getType());
+        }
     }
 
     private static byte[] jpeg(BufferedImage image) throws IOException {

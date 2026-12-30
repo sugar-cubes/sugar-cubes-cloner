@@ -80,8 +80,9 @@ with `UncopyableObjectException`; `CopyAction.ORIGINAL` shares such a lambda.
 ## Not copied: live objects
 
 Threads, references, open files, sockets, processes, executors and futures, JDBC connections, statements and result
-sets: a copy would not work, or would share the resource of the original. Cloning fails with
-`UncopyableObjectException` unless the configuration decides:
+sets, objects with native memory (`Deflater`, `Inflater`, the reader and the writer of JPEG): a copy would not work, or
+would share the resource of the original. Cloning fails with `UncopyableObjectException` unless the configuration
+decides:
 
 ```java
 Cloner cloner = Cloners.builder()

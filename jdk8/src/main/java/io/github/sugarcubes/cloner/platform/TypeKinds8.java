@@ -220,10 +220,11 @@ class TypeKinds8 implements TypeKinds {
     /**
      * Caches of an object which it builds again, with all their subtypes, given by name. The surface manager of an
      * image caches native surfaces over the pixels of the image: with a copy of it drawing on the clone would paint
-     * the original.
+     * the original. A color conversion ({@code ColorConvertOp}) caches a transform with a handle of native memory, which
+     * is freed with the original.
      */
     private static final List<String> DISCARDED_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
-        "sun.awt.image.SurfaceManager"
+        "sun.awt.image.SurfaceManager", "sun.java2d.cmm.ColorTransform"
     ));
 
     /**
@@ -258,18 +259,23 @@ class TypeKinds8 implements TypeKinds {
         java.nio.file.DirectoryStream.class, java.nio.file.WatchService.class, java.nio.file.WatchKey.class,
         java.util.Timer.class, java.util.concurrent.ExecutorService.class,
         // results of running computations: a copy of a pending one would never complete
-        java.util.concurrent.Future.class, java.util.concurrent.CompletionStage.class
+        java.util.concurrent.Future.class, java.util.concurrent.CompletionStage.class,
+        // keep the addresses of native memory as numbers on JDK 8: a copy would free it again; the zip and gzip streams
+        // hold them; on later JDKs they are refused by their cleaners, less clearly
+        java.util.zip.Deflater.class, java.util.zip.Inflater.class, java.util.zip.ZipFile.class
     );
 
     /**
      * Connections of databases and what runs on them, with all their subtypes, given by name: the cloner does not
      * require the module {@code java.sql}. A copy would work in the session of the original, free the same native
      * database twice (SQLite) or copy the whole database (HSQLDB in memory). Also the drawing contexts and the native
-     * surfaces of the module {@code java.desktop}: a copy would draw on the surface of the original.
+     * surfaces of the module {@code java.desktop}: a copy would draw on the surface of the original; and its reader
+     * and writer of JPEG, which keep the address of native memory as a number.
      */
     private static final List<String> UNCOPYABLE_SUPER_TYPE_NAMES = Collections.unmodifiableList(Arrays.asList(
         "java.sql.Connection", "java.sql.Statement", "java.sql.ResultSet", "javax.sql.PooledConnection",
-        "java.awt.Graphics", "sun.java2d.SurfaceData"
+        "java.awt.Graphics", "sun.java2d.SurfaceData",
+        "com.sun.imageio.plugins.jpeg.JPEGImageReader", "com.sun.imageio.plugins.jpeg.JPEGImageWriter"
     ));
 
     /**
