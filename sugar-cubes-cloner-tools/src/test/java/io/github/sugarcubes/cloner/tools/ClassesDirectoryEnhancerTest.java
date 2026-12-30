@@ -206,6 +206,89 @@ class ClassesDirectoryEnhancerTest {
             warnings.toString());
     }
 
+    /**
+     * Fills the constant pool of the class file: valid, without room for the copy constructor.
+     */
+    private static byte[] withFullConstantPool(byte[] classFile) {
+        int countOffset = 8;
+        int count = (classFile[countOffset] & 0xFF) << 8 | (classFile[countOffset + 1] & 0xFF);
+        int added = 0xFFFF - count;
+        byte integer = 3;
+        int size = 5;
+        // the new constants go first after the old ones: before the access flags
+        int end = constantPoolEnd(classFile, count);
+        byte[] result = new byte[classFile.length + added * size];
+        System.arraycopy(classFile, 0, result, 0, end);
+        result[countOffset] = (byte) 0xFF;
+        result[countOffset + 1] = (byte) 0xFF;
+        for (int k = 0; k < added; k++) {
+            result[end + k * size] = integer;
+            result[end + k * size + 2] = (byte) (k >> 16);
+            result[end + k * size + 3] = (byte) (k >> 8);
+            result[end + k * size + 4] = (byte) k;
+        }
+        System.arraycopy(classFile, end, result, end + added * size, classFile.length - end);
+        return result;
+    }
+
+    private static int constantPoolEnd(byte[] classFile, int count) {
+        int offset = 10;
+        for (int k = 1; k < count; k++) {
+            int tag = classFile[offset];
+            if (tag == 1) {
+                offset += 3 + ((classFile[offset + 1] & 0xFF) << 8 | (classFile[offset + 2] & 0xFF));
+            }
+            else if (tag == 5 || tag == 6) {
+                offset += 9;
+                k++;
+            }
+            else if (tag == 7 || tag == 8 || tag == 16 || tag == 19 || tag == 20) {
+                offset += 3;
+            }
+            else {
+                offset += tag == 15 ? 4 : 5;
+            }
+        }
+        return offset;
+    }
+
+    @Test
+    void classWithoutRoomInItsConstantPoolIsReported(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        Path node = dir.resolve(Samples.PATH + "/Node.class");
+        byte[] full = withFullConstantPool(Files.readAllBytes(node));
+        Files.write(node, full);
+        List<String> warnings = new ArrayList<>();
+
+        ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
+            Samples.MASKS, warnings::add);
+
+        Assertions.assertEquals(Samples.ENHANCED.size() - 1, report.count(Status.ENHANCED), report.toString());
+        Assertions.assertTrue(warnings.stream().anyMatch(w -> w.contains("Node gets no copy constructor: the copy "
+            + "constructor cannot be added")), warnings.toString());
+        Assertions.assertArrayEquals(full, Files.readAllBytes(node));
+    }
+
+    @Test
+    void damagedClassFileIsReported(@TempDir Path dir) throws Exception {
+        for (String name : new String[] {"Order", "Line"}) {
+            Samples.copyClasses(Files.createDirectories(dir.resolve(name)));
+            Path file = dir.resolve(name).resolve(Samples.PATH + "/" + name + ".class");
+            byte[] bytes = Files.readAllBytes(file);
+            for (int position = 10; position < bytes.length; position += 7) {
+                byte[] damaged = bytes.clone();
+                damaged[position] ^= 0x55;
+                Files.write(file, damaged);
+
+                // a warning or an enhanced class, not an exception which does not name the file
+                List<String> warnings = new ArrayList<>();
+                ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir.resolve(name),
+                    Samples.classpath(), Collections.singletonList(Samples.PACKAGE + ".**"), warnings::add);
+                Assertions.assertEquals(report.count(Status.SKIPPED), warnings.size(), warnings.toString());
+            }
+        }
+    }
+
     @Test
     void classOfJavaNewerThanTheJvmOfTheBuildIsEnhanced(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);

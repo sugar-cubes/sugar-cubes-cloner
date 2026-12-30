@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
+import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.enhancement.ClassInfo.SerialVersion;
 
 /**
@@ -75,6 +76,24 @@ public abstract class ClassHierarchy {
      * @return class information or {@code null} if the class is not found
      */
     protected abstract ClassInfo find(String name);
+
+    /**
+     * Reads the class file of a class of the hierarchy. A class of an unsupported version or a broken class file
+     * counts as not found: the subclasses get no copy constructors, the others do.
+     *
+     * @param bytes class file
+     * @param backend engine which reads it
+     * @return class information or {@code null} if the class file cannot be read
+     */
+    protected static ClassInfo read(byte[] bytes, BytecodeBackend backend) {
+        try {
+            return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
+        }
+        catch (RuntimeException e) {
+            // the engines throw anything for a broken class file
+            return null;
+        }
+    }
 
     /**
      * Tells whether the class is enhanced: compiled in this build, or loaded after the agent started.
@@ -171,6 +190,10 @@ public abstract class ClassHierarchy {
         }
         String superName = info.getSuperName();
         if (superName != null && !OBJECT.equals(superName) && !hasCopyConstructor(superName)) {
+            if (find(superName) == null) {
+                return Optional.of(String.format("superclass %s is not found or its class file cannot be read",
+                    superName.replace('/', '.')));
+            }
             return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
                 + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
         }

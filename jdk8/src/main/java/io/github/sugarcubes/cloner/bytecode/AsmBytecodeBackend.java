@@ -84,8 +84,8 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
             return true;
         }
         catch (IllegalArgumentException e) {
-            // Unsupported class file major version
-            return false;
+            // "Unsupported class file major version 99"; without a message an unknown constant of a broken file
+            return e.getMessage() == null;
         }
         catch (IndexOutOfBoundsException e) {
             // a broken file of a version which ASM knows: read() tells

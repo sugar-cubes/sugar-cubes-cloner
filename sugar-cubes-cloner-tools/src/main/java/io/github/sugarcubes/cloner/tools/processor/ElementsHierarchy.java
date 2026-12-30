@@ -160,7 +160,7 @@ final class ElementsHierarchy extends ClassHierarchy {
     private ClassInfo read(ClassFileSource source) {
         try (InputStream in = source.get().openInputStream()) {
             byte[] bytes = ClassFiles.readAll(in);
-            return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
+            return read(bytes, backend);
         }
         catch (IOException | IllegalArgumentException e) {
             return null;

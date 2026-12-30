@@ -249,8 +249,7 @@ public final class ClassesDirectoryEnhancer {
                         bytes = ClassFiles.readAll(in);
                     }
                 }
-                // a class of an unsupported version is not found: its subclasses get no copy constructors
-                return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
+                return read(bytes, backend);
             }
             catch (IOException e) {
                 throw new UncheckedIOException(e);

@@ -94,6 +94,28 @@ public final class CopyConstructorEnhancer {
         }
 
         /**
+         * Adds the members to the class file.
+         */
+        static Result added(byte[] bytes, BytecodeBackend backend, List<FieldSpec> fields, MethodSpec constructor) {
+            try {
+                byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
+                return new Result(Status.ENHANCED, enhanced, null);
+            }
+            catch (RuntimeException e) {
+                // e.g. no room in the constant pool, every engine throws its own exception
+                return failed(bytes, "the copy constructor cannot be added", e);
+            }
+        }
+
+        /**
+         * The engine has failed: the message of an exception of another kind says little without its class.
+         */
+        static Result failed(byte[] bytes, String problem, RuntimeException e) {
+            return new Result(Status.SKIPPED, bytes, String.format("%s: %s", problem,
+                e instanceof IllegalArgumentException && e.getMessage() != null ? e.getMessage() : e));
+        }
+
+        /**
          * Returns the status.
          *
          * @return status
@@ -192,8 +214,9 @@ public final class CopyConstructorEnhancer {
         try {
             structure = backend.read(bytes);
         }
-        catch (IllegalArgumentException e) {
-            return new Result(Status.SKIPPED, bytes, "the class file cannot be read: " + e.getMessage());
+        catch (RuntimeException e) {
+            // the engines throw anything for a broken class file
+            return Result.failed(bytes, "the class file cannot be read", e);
         }
         return enhance(bytes, structure, hierarchy, backend, addsField);
     }
@@ -231,8 +254,7 @@ public final class CopyConstructorEnhancer {
             fields.add(new FieldSpec(AccessFlags.PRIVATE | AccessFlags.STATIC | AccessFlags.FINAL
                 | AccessFlags.SYNTHETIC, CopyConstructorNames.FIELD_COUNT, "I", instanceFields(structure).size()));
         }
-        byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
-        return new Result(Status.ENHANCED, enhanced, null);
+        return Result.added(bytes, backend, fields, constructor);
     }
 
     /**

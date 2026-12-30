@@ -85,8 +85,7 @@ final class ClassLoaderHierarchy extends ClassHierarchy {
             if (in == null) {
                 return null;
             }
-            byte[] bytes = ClassFiles.readAll(in);
-            return backend.canRead(bytes) ? ClassInfo.read(bytes, backend) : null;
+            return read(ClassFiles.readAll(in), backend);
         }
         catch (IOException e) {
             return null;
