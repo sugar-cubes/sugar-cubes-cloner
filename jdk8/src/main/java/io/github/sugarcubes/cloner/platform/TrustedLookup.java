@@ -44,7 +44,8 @@ final class TrustedLookup {
     }
 
     /**
-     * Reads the lookup by reflection, which needs {@code java.base/java.lang.invoke} opened to the cloner on JDK 9+.
+     * Reads the lookup by reflection, which needs {@code java.base/java.lang.invoke} opened to the cloner on JDK 9+,
+     * see {@link LowLevelAccess#trustedLookup()}.
      *
      * @return trusted lookup
      * @throws ExceptionInInitializerError on the first failure, {@link NoClassDefFoundError} on the next ones
@@ -73,7 +74,7 @@ final class TrustedLookup {
      */
     static Optional<MethodHandles.Lookup> tryByReflection() {
         try {
-            return Optional.of(byReflection());
+            return Optional.of(JdkPlatform.current().lowLevelAccess().trustedLookup());
         }
         catch (LinkageError e) {
             // java.lang.invoke is not opened to the cloner

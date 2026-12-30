@@ -81,9 +81,21 @@ class LowLevelAccess9 extends LowLevelAccess8 {
             return Optional.of(VarHandleFieldAdapterImpl.FACTORY);
         }
         catch (LinkageError e) {
-            throw new ClonerException("VarHandle field access needs the trusted lookup: open java.base/java.lang.invoke "
-                + "to the cloner with --add-opens JVM option.", e);
+            throw new ClonerException("VarHandle field access needs the trusted lookup: start the JVM with the cloner "
+                + "agent (-javaagent), or open java.base/java.lang.invoke to the cloner with --add-opens JVM option.", e);
         }
+    }
+
+    @Override
+    public MethodHandles.Lookup trustedLookup() {
+        Class<?> lookup = MethodHandles.Lookup.class;
+        Module cloner = LowLevelAccess9.class.getModule();
+        Instrumentation instrumentation = AgentInstrumentation.get();
+        if (instrumentation != null && !lookup.getModule().isOpen(lookup.getPackageName(), cloner)) {
+            new InstrumentationModuleOpenerImpl(instrumentation).openPackage(lookup.getModule(), lookup.getPackageName(),
+                cloner);
+        }
+        return super.trustedLookup();
     }
 
     @Override

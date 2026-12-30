@@ -34,8 +34,12 @@ denies the memory access of `Unsafe` (`--sun-misc-unsafe-memory-access=deny`): t
 ## `The JVM denies writing the final field ... by reflection ...`
 
 JDK 26+ started with `--illegal-final-field-mutation=deny` (a future default) does not let reflection write final
-fields. Start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`, add copy constructors to the class with the
-[build tools](build-tools.md), or use a toolset with `Unsafe` field access, see [Java versions](java-versions.md).
+fields. Start the JVM with the cloner [agent](agent.md) or with `--enable-final-field-mutation=ALL-UNNAMED`, add copy
+constructors to the class with the [build tools](build-tools.md), or use a toolset with `Unsafe` field access, see
+[Java versions](java-versions.md).
+
+For a class of the JDK its package must also be open by `--add-opens`: a package opened when the JVM runs, by a module
+opener of a toolset, is not enough, see [Toolsets](toolsets.md#closed-packages-of-the-jdk).
 
 ## `The JVM denies the memory access of Unsafe ...`
 

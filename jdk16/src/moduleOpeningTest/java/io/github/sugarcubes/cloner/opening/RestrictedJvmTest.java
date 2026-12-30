@@ -15,20 +15,35 @@
  */
 package io.github.sugarcubes.cloner.opening;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
+import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.Cloners;
 import io.github.sugarcubes.cloner.ModuleOpening;
 import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.Toolsets;
 
 /**
- * Default toolset in a JVM which denies {@code Unsafe} memory access, and native access in the strictest run: the
- * expected module opening is given by the {@code expectedOpening} system property.
+ * Default toolset in a JVM which denies {@code Unsafe} memory access, and native access or the mutation of final fields
+ * in the strictest runs: the expected module opening and field access are given by the system properties
+ * {@code expectedOpening} and {@code expectedFieldAccess}.
  */
 class RestrictedJvmTest {
 
@@ -57,7 +72,8 @@ class RestrictedJvmTest {
 
         // allocateInstance is not memory access, the JVM does not deny it
         Assertions.assertEquals(String.format("Toolset[moduleOpening=%s, allocation=[UNSAFE, REFLECTION_FACTORY], "
-            + "constructorFallback=constructors, fieldAccess=[REFLECTION]]", opening), toolset.toString());
+            + "constructorFallback=constructors, fieldAccess=[%s]]", opening, System.getProperty("expectedFieldAccess")),
+            toolset.toString());
         Counted original = new Counted(7);
         int constructed = Counted.CONSTRUCTED.get();
 
@@ -68,6 +84,39 @@ class RestrictedJvmTest {
         if (opening != ModuleOpening.NONE) {
             OpeningTesting.assertClones(toolset);
         }
+    }
+
+    /**
+     * Final fields of the JDK: a package opened by the agent is not open enough to write them by reflection since
+     * JDK 26.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void finalFieldsOfTheJdkAreWritten(boolean generatedCopiers) {
+        Assumptions.assumeTrue("INSTRUMENTATION".equals(System.getProperty("expectedOpening")), "the agent");
+        Cloner cloner = Cloners.builder().generatedCopiers(generatedCopiers).build();
+        TreeMap<List<String>, String> map = new TreeMap<>(Comparator.comparing(List::size));
+        map.put(new ArrayList<>(List.of("a")), "b");
+        for (Object original : new Object[] {map, Optional.of(new ArrayList<>(List.of("a"))),
+            Collections.unmodifiableList(new ArrayList<>(List.of("a"))), new CopyOnWriteArrayList<>(List.of("a", "b")),
+            new TreeSet<>(Set.of("a", "b")), new OwnMap()}) {
+            Object clone = cloner.clone(original);
+
+            Assertions.assertNotSame(original, clone);
+            Assertions.assertEquals(original, clone);
+        }
+    }
+
+    static final class OwnMap extends HashMap<String, String> {
+
+        private static final long serialVersionUID = 1L;
+
+        final int number = Integer.parseInt("1");
+
+        OwnMap() {
+            put("a", "b");
+        }
+
     }
 
 }

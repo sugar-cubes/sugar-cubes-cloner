@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.fields;
 
+import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
@@ -23,6 +24,7 @@ import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -52,6 +54,28 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
     public ReflectionFieldAdapterImpl(Field field) {
         Checks.argNotNull(field, "field");
         this.field = field;
+    }
+
+    /**
+     * Tells whether a JVM which checks the mutation of final fields will refuse to write the field: a final field needs a permission to the module
+     * of the cloner and a package opened by the declaration of its module or by {@code --add-opens}; one opened when
+     * the JVM runs, e.g. by the agent, is accessible and not writable.
+     *
+     * @return {@code true} if the field is final and may only be read
+     */
+    boolean isWriteDenied() {
+        int modifiers = field.getModifiers();
+        if (!Modifier.isFinal(modifiers) || Modifier.isStatic(modifiers)) {
+            return false;
+        }
+        try {
+            // the same check as of the write
+            MethodHandles.lookup().unreflectSetter(field);
+            return false;
+        }
+        catch (IllegalAccessException e) {
+            return true;
+        }
     }
 
     @HotPath
@@ -218,10 +242,16 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
         if (!Modifier.isFinal(field.getModifiers())) {
             return e;
         }
-        return new ClonerException(String.format("The JVM denies writing the final field %s.%s by reflection. Allow "
-            + "it to the cloner with --enable-final-field-mutation=ALL-UNNAMED (or io.github.sugarcubes.cloner on the "
-            + "module path), add a copy constructor to the class with the build tools, or choose another field "
-            + "access, e.g. FieldAccess.UNSAFE.", field.getDeclaringClass().getName(), field.getName()), e);
+        boolean jdk = ClassUtils.isJdkClass(field.getDeclaringClass());
+        return new ClonerException(String.format("The JVM denies writing the final field %s.%s by reflection. %s, or "
+            + "choose another field access: FieldAccess.UNSAFE, or FieldAccess.VAR_HANDLE, which needs the cloner agent "
+            + "(-javaagent) or --add-opens java.base/java.lang.invoke=ALL-UNNAMED.",
+            field.getDeclaringClass().getName(), field.getName(), jdk
+                ? "Open its package to the cloner with --add-opens JVM option (a package opened by the agent when the JVM "
+                    + "runs is not enough) and, if the JVM denies the mutation, start it with "
+                    + "--enable-final-field-mutation=ALL-UNNAMED"
+                : "Allow it to the cloner with --enable-final-field-mutation=ALL-UNNAMED (or io.github.sugarcubes.cloner "
+                    + "on the module path), add a copy constructor to the class with the build tools"), e);
     }
 
 }

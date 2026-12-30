@@ -43,7 +43,7 @@ class VarHandleFieldAdapterImpl implements FieldAdapter {
     public static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
         ? staticReader(field) : Optional.of(new VarHandleFieldAdapterImpl(field));
 
-    private static final MethodHandles.Lookup LOOKUP = TrustedLookup.byReflection();
+    private static final MethodHandles.Lookup LOOKUP = JdkPlatform.current().lowLevelAccess().trustedLookup();
 
     private static Optional<FieldAdapter> staticReader(Field field) {
         if (field.getType().isPrimitive()) {

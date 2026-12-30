@@ -35,7 +35,8 @@ public enum FieldAccess {
     UNSAFE,
 
     /**
-     * {@code VarHandle} of the trusted lookup, JDK 9+. Needs {@code java.base/java.lang.invoke} opened to the cloner.
+     * {@code VarHandle} of the trusted lookup, JDK 9+. Needs {@code java.base/java.lang.invoke} opened to the cloner: by
+     * the agent of the cloner or by {@code --add-opens}.
      */
     VAR_HANDLE,
 

@@ -59,9 +59,9 @@ The options which deny a mechanism now are the defaults of future JDKs. The clon
 
 | Option                                    | JDK  | The cloner                                                                       |
 |-------------------------------------------|------|----------------------------------------------------------------------------------|
-| `--sun-misc-unsafe-memory-access=deny`    | 24+  | the default toolset accesses fields by reflection and opens packages by the agent or Narcissus; `Toolsets.unsafe()` cannot be built |
-| `--illegal-final-field-mutation=deny`     | 26+  | the default toolset writes final fields by `Unsafe`; toolsets with reflection fail on a final field and tell the remedies |
-| `--enable-final-field-mutation=...`       | 26+  | reflection writes final fields again                                             |
+| `--sun-misc-unsafe-memory-access=deny`    | 24+  | the default toolset accesses fields by reflection, and with the agent by `VarHandle` too, and opens packages by the agent or Narcissus; `Toolsets.unsafe()` cannot be built |
+| `--illegal-final-field-mutation=deny`     | 26+  | the default toolset writes final fields by `Unsafe`, or with the agent by `VarHandle`; a toolset with reflection alone fails on a final field and tells the remedies |
+| `--enable-final-field-mutation=...`       | 26+  | reflection writes final fields again, those of the JDK only in packages opened by `--add-opens` |
 | `--illegal-native-access=deny`            | 24+  | Narcissus cannot be loaded; the default toolset opens packages by the agent only |
 | `-Djdk.reflect.allowNonSerializableConstruction=true` | 28 | `ReflectionFactory` creates all classes again, until a later JDK ignores the property |
 
@@ -79,13 +79,14 @@ only if the JVM allows it to the cloner. To be ready:
   the cloner cannot make the module read it;
 - or start the JVM with `--enable-final-field-mutation=ALL-UNNAMED`;
 - for private fields of JDK classes start the JVM with the cloner agent
-  (`-javaagent:/path/to/sugar-cubes-cloner.jar`) or open their packages by `--add-opens`.
+  (`-javaagent:/path/to/sugar-cubes-cloner.jar`) or open their packages by `--add-opens`. With the agent the cloner
+  writes final fields too, of the JDK and of your classes, by `VarHandle`, which the JVM does not check.
 
 ## Tested versions
 
 The build runs the tests of every module on the JDK of the module (8, 9, 16, 24) and on JDK 17, the tests of the
 assembled multi-release jar on JDK 17 and 24, the tests without `--add-opens` on JDK 17, the tests of denied
 mechanisms on JDK 25 (`Unsafe` and native access) and JDK 27 (the mutation of final fields, alone and with `Unsafe`
-denied). Separate jobs of the CI run the tests of the jar on JDK 11, 21 and 25 and on OpenJ9 21, and the tests on the
+denied, without and with the agent). Separate jobs of the CI run the tests of the jar on JDK 11, 21 and 25 and on OpenJ9 21, and the tests on the
 early access build of the next JDK, now 28. `-PtestJdk=21` runs the tests on another JDK, see
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#tests).

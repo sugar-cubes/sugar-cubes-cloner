@@ -21,7 +21,7 @@ Cloner cloner = Cloners.builder()
 
 | Mechanism      | Choice, in the order of preference                                                          |
 |----------------|---------------------------------------------------------------------------------------------|
-| Field access   | `Unsafe`, unless its memory access is denied; reflection; `VarHandle` if `Unsafe` is denied and `java.lang.invoke` is open |
+| Field access   | `Unsafe`, unless its memory access is denied; reflection; `VarHandle` if `Unsafe` is denied and the agent is started or `java.lang.invoke` is open |
 | Allocation     | `Unsafe.allocateInstance()`; `sun.reflect.ReflectionFactory`; constructors as the last fallback |
 | Module opening | the cloner agent if started; `Unsafe`, if its memory access is allowed; [Narcissus](https://github.com/toolfactory/narcissus) if it is on the classpath |
 
@@ -57,11 +57,12 @@ Toolset toolset = Toolsets.builder()
     .build();
 ```
 
-This toolset needs the JVM started with the cloner [agent](agent.md) (`-javaagent:/path/to/sugar-cubes-cloner.jar`)
-for `ModuleOpening.INSTRUMENTATION` and with `--add-opens java.base/java.lang.invoke=ALL-UNNAMED` for
-`FieldAccess.VAR_HANDLE`, which works through the trusted lookup of the JVM.
+This toolset needs the JVM started with the cloner [agent](agent.md) (`-javaagent:/path/to/sugar-cubes-cloner.jar`),
+which opens the packages for `ModuleOpening.INSTRUMENTATION` and for `FieldAccess.VAR_HANDLE`: it works through the
+trusted lookup of the JVM. Without the agent `VAR_HANDLE` needs `--add-opens java.base/java.lang.invoke=ALL-UNNAMED`.
 
-Mechanisms are tried in the order of adding; for every type or field the first one which supports it is used. A
+Mechanisms are tried in the order of adding; for every type or field the first one which supports it is used. For a
+final field which the JVM does not let reflection write (JDK 26+) the next mechanism is used. A
 mechanism not available in the JVM fails the build with an explanation; `Toolsets.isAvailable(...)` checks it
 beforehand. The `spi` package lets you add your own allocators and field adapters.
 
@@ -84,6 +85,11 @@ openers:
 | `UNSAFE`          | `Unsafe`, needs its memory access allowed                                                 |
 | `NARCISSUS`       | the Narcissus library on the classpath (`io.github.toolfactory:narcissus:${versions.narcissus}`); since JDK 24 it needs `--enable-native-access=ALL-UNNAMED` to avoid a warning |
 | `NONE`            | only what the JVM options open                                                            |
+
+Since JDK 26 a package opened by a module opener is not open enough for reflection to write a final field of its
+classes (`TreeMap`, `Optional`, `Collections.unmodifiableList()`), whatever `--enable-final-field-mutation` says: only
+`--add-opens` is, or another field access, `UNSAFE` or `VAR_HANDLE`. The default toolset has one of them if `Unsafe`
+memory access is allowed or the agent is started.
 
 An opened package stays open for the whole JVM: after a cloner with module opening has copied a graph, a toolset
 without it copies such graphs too, while it fails in a fresh JVM. Test a toolset in a JVM of its own.

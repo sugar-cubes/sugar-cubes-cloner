@@ -72,7 +72,7 @@ public interface LowLevelAccess {
 
     /**
      * Returns the trusted lookup {@code MethodHandles.Lookup.IMPL_LOOKUP}, read by reflection: on JDK 9+ it needs
-     * {@code java.base/java.lang.invoke} opened to the cloner.
+     * {@code java.base/java.lang.invoke} opened to the cloner, which its agent does here, if it is started.
      *
      * @return trusted lookup
      * @throws LinkageError if the lookup cannot be read

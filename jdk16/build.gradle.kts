@@ -113,12 +113,16 @@ val childLoaderTest = tasks.register<Test>("childLoaderTest") {
     filter.includeTestsMatching("*.ChildLoaderCopierTest")
 }
 
+fun Test.withAgent() {
+    inputs.files(agent).withPropertyName("agent").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${agent.singleFile}") })
+}
+
 val agentTest = tasks.register<Test>("agentTest") {
     description = "Tests module opening by the cloner agent on JDK 17 without --add-opens."
     moduleOpeningTest()
     filter.includeTestsMatching("*.AgentTest")
-    inputs.files(agent).withPropertyName("agent").withNormalizer(ClasspathNormalizer::class)
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-javaagent:${agent.singleFile}") })
+    withAgent()
 }
 
 fun Test.restrictedJvmTest(expectedOpening: String, vararg denials: String) {
@@ -127,6 +131,7 @@ fun Test.restrictedJvmTest(expectedOpening: String, vararg denials: String) {
     javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(25)) })
     filter.includeTestsMatching("*.RestrictedJvmTest")
     systemProperty("expectedOpening", expectedOpening)
+    systemProperty("expectedFieldAccess", "REFLECTION")
     jvmArgs(denials.toList())
 }
 
@@ -153,6 +158,33 @@ val finalMutationDeniedTest = tasks.register<Test>("finalMutationDeniedTest") {
     finalMutationDeniedTest()
 }
 
+fun Test.restrictedJvmWithAgentTest(vararg denials: String) {
+    restrictedJvmTest("INSTRUMENTATION", *denials)
+    // the trusted lookup, which the agent opens
+    systemProperty("expectedFieldAccess", "REFLECTION, VAR_HANDLE")
+    // since JDK 26 reflection does not write the final fields of the packages opened by the agent
+    javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(JavaLanguageVersion.of(27)) })
+    withAgent()
+}
+
+val unsafeDeniedWithAgentTest = tasks.register<Test>("unsafeDeniedWithAgentTest") {
+    description = "Tests the default toolset with the agent on JDK 27 which denies Unsafe memory access."
+    restrictedJvmWithAgentTest("--sun-misc-unsafe-memory-access=deny")
+}
+
+val allDeniedWithAgentTest = tasks.register<Test>("allDeniedWithAgentTest") {
+    description = "Tests the default toolset with the agent on JDK 27 which denies all it can deny."
+    restrictedJvmWithAgentTest("--sun-misc-unsafe-memory-access=deny", "--illegal-native-access=deny",
+        "--illegal-final-field-mutation=deny")
+}
+
+val varHandleTest = tasks.register<Test>("varHandleTest") {
+    description = "Tests the default toolset on JDK 27 which denies Unsafe memory access and the mutation of final " +
+        "fields, with the package of the trusted lookup opened."
+    finalMutationDeniedTest("--sun-misc-unsafe-memory-access=deny", "--add-opens",
+        "java.base/java.lang.invoke=ALL-UNNAMED")
+}
+
 val unsafeAndFinalMutationDeniedTest = tasks.register<Test>("unsafeAndFinalMutationDeniedTest") {
     description = "Tests the cloner on JDK 27 which denies Unsafe memory access and the mutation of final fields, " +
         "enabled for the cloner."
@@ -161,7 +193,7 @@ val unsafeAndFinalMutationDeniedTest = tasks.register<Test>("unsafeAndFinalMutat
 
 tasks.named("check") {
     dependsOn(noOpensTest, childLoaderTest, agentTest, unsafeDeniedTest, unsafeAndNativeDeniedTest, finalMutationDeniedTest,
-        unsafeAndFinalMutationDeniedTest)
+        unsafeAndFinalMutationDeniedTest, unsafeDeniedWithAgentTest, allDeniedWithAgentTest, varHandleTest)
 }
 
 // the multi-release jar loads the next layer from JDK 24 on

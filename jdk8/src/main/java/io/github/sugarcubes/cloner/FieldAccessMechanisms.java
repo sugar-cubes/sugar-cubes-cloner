@@ -77,7 +77,8 @@ final class FieldAccessMechanisms {
     static FieldAdapterFactory factory(List<Mechanism<FieldAdapterFactory>> mechanisms, Context context) {
         Checks.illegalArg(mechanisms.isEmpty(), "No field access mechanisms.");
         List<FieldAdapterFactory> factories = ToolsetMechanisms.create(mechanisms, context);
-        return factories.size() == 1 ? factories.get(0) : new CompoundFieldAdapterFactory(factories);
+        return factories.size() == 1 ? factories.get(0)
+            : new CompoundFieldAdapterFactory(factories, context.platform.lowLevelAccess().checksFinalFieldMutation());
     }
 
     private static FieldAdapterFactory fieldAdapters(FieldAccess variant, Context context) {
