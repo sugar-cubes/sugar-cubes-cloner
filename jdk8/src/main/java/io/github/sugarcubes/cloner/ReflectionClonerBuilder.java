@@ -102,9 +102,9 @@ public final class ReflectionClonerBuilder {
     private final Map<Predicate<Class<?>>, CopyAction> typePredicateActions = new LinkedHashMap<>();
 
     /**
-     * Names of the classes with actions, see {@link #typeAction(String, CopyAction)}.
+     * Custom actions for the classes of the names, see {@link #typeAction(String, CopyAction)}.
      */
-    private final Set<String> typeNames = new HashSet<>();
+    private final Map<String, CopyAction> typeNameActions = new LinkedHashMap<>();
 
     /**
      * What is set for a type: an action, a copier or the shallow mode. A type gets one of them, whatever the order of
@@ -253,9 +253,7 @@ public final class ReflectionClonerBuilder {
         Checks.argNotNull(action, "action");
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
         Checks.illegalArg(clones.containsKey(original), "Clone for %s already set.", original);
-        if (action != CopyAction.DEFAULT) {
-            objectActions.put(original, action);
-        }
+        objectActions.put(original, action);
         return this;
     }
 
@@ -283,9 +281,7 @@ public final class ReflectionClonerBuilder {
         Checks.argNotNull(type, "type");
         Checks.argNotNull(action, "action");
         set(type, "an action");
-        if (action != CopyAction.DEFAULT) {
-            typeActions.put(type, action);
-        }
+        typeActions.put(type, action);
         return this;
     }
 
@@ -300,15 +296,16 @@ public final class ReflectionClonerBuilder {
     public ReflectionClonerBuilder typeAction(String type, CopyAction action) {
         Checks.argNotNull(type, "type");
         Checks.argNotNull(action, "action");
-        Checks.illegalArg(!typeNames.add(type), "Action for %s already set.", type);
+        Checks.illegalArg(typeNameActions.containsKey(type), "Action for %s already set.", type);
         typeSettings.forEach((known, setting) ->
             Checks.illegalArg(known.getName().equals(type), "%s already has %s.", type, setting));
-        return typeAction(new TypeName(type), action);
+        typeNameActions.put(type, action);
+        return this;
     }
 
-
     /**
-     * Registers action for type predicate.
+     * Registers action for type predicate. The action {@link CopyAction#DEFAULT} has no effect: the other settings of the
+     * type decide.
      *
      * @param typePredicate type predicate
      * @param action action
@@ -348,9 +345,7 @@ public final class ReflectionClonerBuilder {
         Checks.argNotNull(field, "field");
         Checks.argNotNull(action, "action");
         Checks.illegalArg(fieldActions.containsKey(field), "Action for %s already set.", field);
-        if (action != CopyAction.DEFAULT) {
-            fieldActions.put(field, action);
-        }
+        fieldActions.put(field, action);
         return this;
     }
 
@@ -371,7 +366,8 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Registers action for field predicate. The predicate is not asked about the fields declared by classes of the
-     * JDK, only {@link #fieldAction(Field, CopyAction)} applies to them.
+     * JDK, only {@link #fieldAction(Field, CopyAction)} applies to them. The action {@link CopyAction#DEFAULT} has no
+     * effect: the other settings of the field decide.
      *
      * @param fieldPredicate field predicate
      * @param action action
@@ -610,7 +606,7 @@ public final class ReflectionClonerBuilder {
     private void set(Class<?> type, String setting) {
         Checks.illegalArg(typeSettings.containsKey(type), "%s already has %s: a type gets one of an action, a copier "
             + "and the shallow mode.", type, typeSettings.get(type));
-        Checks.illegalArg(typeNames.contains(type.getName()), "%s already has an action by its name.", type);
+        Checks.illegalArg(typeNameActions.containsKey(type.getName()), "%s already has an action by its name.", type);
         typeSettings.put(type, setting);
     }
 
@@ -640,7 +636,8 @@ public final class ReflectionClonerBuilder {
 
     private boolean hasNoPolicies() {
         return objectPolicy == null && objectActions.isEmpty() && typePolicy == null && typeActions.isEmpty()
-            && typePredicateActions.isEmpty() && fieldPolicy == null && fieldActions.isEmpty();
+            && typeNameActions.isEmpty() && typePredicateActions.isEmpty() && fieldPolicy == null
+            && fieldActions.isEmpty();
     }
 
     private boolean hasNoCopiers() {
@@ -658,7 +655,7 @@ public final class ReflectionClonerBuilder {
     private ReflectionCopierProvider.Builder providerBuilder(Toolset toolset) {
         return ReflectionCopierProvider.builder(toolset)
             .policies(CopyPolicies.objectPolicy(objectPolicy, objectActions),
-                CopyPolicies.typePolicy(typePolicy, typeActions, typePredicateActions),
+                CopyPolicies.typePolicy(typePolicy, typeActions, typeNameActions, typePredicateActions),
                 CopyPolicies.fieldPolicy(fieldPolicy, fieldActions, fieldPredicateActions))
             .fieldValues(FieldValues.of(fieldValues, fieldPredicateValues))
             .copiers(copiers)
@@ -684,29 +681,6 @@ public final class ReflectionClonerBuilder {
         return ClonerAssembly.cloner(
             ClonerAssembly.withPredefined(provider, () -> providerBuilder(toolset), predefined),
             predefined, mode, traversalAlgorithm, executor);
-    }
-
-    /**
-     * Matches classes by name, without loading the class.
-     */
-    private static final class TypeName implements Predicate<Class<?>> {
-
-        private final String name;
-
-        TypeName(String name) {
-            this.name = name;
-        }
-
-        @Override
-        public boolean test(Class<?> type) {
-            return name.equals(type.getName());
-        }
-
-        @Override
-        public String toString() {
-            return name;
-        }
-
     }
 
 }

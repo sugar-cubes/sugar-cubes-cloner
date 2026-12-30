@@ -20,6 +20,20 @@ What the clone gets for an object, a type or a field is a `CopyAction`:
 Clones are created without constructors, so field initializers do not run: a cleared field gets the default value of
 its type, not the value of its initializer. To give a field another value, see [Values of fields](#values-of-fields).
 
+`DEFAULT` set for one class, field or object is an exception from a wider rule: from a predicate, from the annotations
+`@TypePolicy` and `@FieldPolicy`, from the shallow mode of the class which declares the field, and for an object from the
+action of its class:
+
+```java
+Cloner cloner = Cloners.builder()
+    // all plugins are shared except this one, which is copied
+    .typeAction(Predicates.subclass(Plugin.class), CopyAction.ORIGINAL)
+    .typeAction(CounterPlugin.class, CopyAction.DEFAULT)
+    .build();
+```
+
+For a predicate `DEFAULT` has no effect.
+
 ## Types
 
 ```java

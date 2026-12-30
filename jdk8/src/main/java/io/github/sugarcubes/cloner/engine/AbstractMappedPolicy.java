@@ -23,6 +23,7 @@ import java.util.function.Function;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
+import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
  * Copy policy implementation based on {@link Map}.
@@ -55,9 +56,7 @@ public abstract class AbstractMappedPolicy<I, K> implements CopyPolicy<I> {
      * @param mapCopyConstructor copy constructor of map as method reference
      */
     public AbstractMappedPolicy(Map<K, CopyAction> map, Function<Map<K, CopyAction>, Map<K, CopyAction>> mapCopyConstructor) {
-        Map<K, CopyAction> copy = mapCopyConstructor.apply(map);
-        copy.entrySet().removeIf(e -> e.getValue() == CopyAction.DEFAULT);
-        this.map = copy.isEmpty() ? Collections.emptyMap() : copy;
+        this.map = map.isEmpty() ? Collections.emptyMap() : mapCopyConstructor.apply(map);
     }
 
     /**
@@ -68,6 +67,17 @@ public abstract class AbstractMappedPolicy<I, K> implements CopyPolicy<I> {
      */
     protected CopyAction get(K key) {
         return map.getOrDefault(key, CopyAction.DEFAULT);
+    }
+
+    /**
+     * Returns copy action by key.
+     *
+     * @param key key
+     * @return copy action, {@code null} if not found
+     */
+    @HotPath("every object with an action of an object")
+    final CopyAction find(K key) {
+        return map.get(key);
     }
 
     /**

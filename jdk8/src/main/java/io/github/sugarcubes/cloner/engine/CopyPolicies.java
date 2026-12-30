@@ -17,7 +17,6 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -31,7 +30,8 @@ import io.github.sugarcubes.cloner.util.ClassUtils;
 
 /**
  * Policies of the configuration of {@link io.github.sugarcubes.cloner.ReflectionClonerBuilder}: a custom policy, the
- * actions of single objects, types and fields and of predicates, then the annotations of the types and fields.
+ * actions of single objects, types and fields and of predicates, then the annotations of the types and fields. The action
+ * {@link CopyAction#DEFAULT} of a single object, type or field is a decision: what comes after it is not asked.
  *
  * @author Maxim Butov
  */
@@ -50,7 +50,7 @@ public final class CopyPolicies {
     public static CopyPolicy<Object> objectPolicy(CopyPolicy<Object> policy, Map<Object, CopyAction> actions) {
         // by identity: objects of the graph are matched without calling their equals() and hashCode()
         return policy != null || !actions.isEmpty()
-            ? compound(policy, actions, IdentityHashMap::new, Collections.emptyMap(), null) : null;
+            ? new PolicyChain<>(settings(policy, actions, IdentityHashMap::new)) : null;
     }
 
     /**
@@ -58,12 +58,18 @@ public final class CopyPolicies {
      *
      * @param policy custom policy or {@code null}
      * @param actions actions of single types
+     * @param namedActions actions of single types by their names
      * @param predicateActions actions of the types matching predicates
      * @return policy
      */
     public static CopyPolicy<Class<?>> typePolicy(CopyPolicy<Class<?>> policy, Map<Class<?>, CopyAction> actions,
-        Map<Predicate<Class<?>>, CopyAction> predicateActions) {
-        return compound(policy, actions, LinkedHashMap::new, predicateActions, new AnnotatedTypeCopyPolicy());
+        Map<String, CopyAction> namedActions, Map<Predicate<Class<?>>, CopyAction> predicateActions) {
+        List<Function<Class<?>, CopyAction>> settings = settings(policy, actions, LinkedHashMap::new);
+        if (!namedActions.isEmpty()) {
+            ExactPolicy<String> names = new ExactPolicy<>(namedActions);
+            settings.add(type -> names.find(type.getName()));
+        }
+        return withFallback(settings, predicateActions, new AnnotatedTypeCopyPolicy());
     }
 
     /**
@@ -83,7 +89,8 @@ public final class CopyPolicies {
         Map<Predicate<Field>, CopyAction> ownPredicates = new LinkedHashMap<>();
         predicateActions.forEach((predicate, action) ->
             ownPredicates.put(field -> !isOfJdk(field) && predicate.test(field), action));
-        return compound(ownFields, actions, LinkedHashMap::new, ownPredicates, new AnnotatedFieldCopyPolicy());
+        return withFallback(settings(ownFields, actions, LinkedHashMap::new), ownPredicates,
+            new AnnotatedFieldCopyPolicy());
     }
 
     /**
@@ -96,23 +103,29 @@ public final class CopyPolicies {
         return ClassUtils.isJdkClass(field.getDeclaringClass());
     }
 
-    private static <I> CopyPolicy<I> compound(CopyPolicy<I> policy, Map<I, CopyAction> actions,
-        Function<Map<I, CopyAction>, Map<I, CopyAction>> mapCopyConstructor,
-        Map<Predicate<I>, CopyAction> predicateActions, CopyPolicy<I> fallback) {
-        List<CopyPolicy<I>> policies = new ArrayList<>();
+    /**
+     * Returns the settings which have priority over the predicates: the custom policy, then the actions of single inputs.
+     */
+    private static <I> List<Function<I, CopyAction>> settings(CopyPolicy<I> policy, Map<I, CopyAction> actions,
+        Function<Map<I, CopyAction>, Map<I, CopyAction>> mapCopyConstructor) {
+        List<Function<I, CopyAction>> settings = new ArrayList<>();
         if (policy != null) {
-            policies.add(policy);
+            settings.add(input -> PolicyChain.decision(policy, input));
         }
         if (!actions.isEmpty()) {
-            policies.add(new ExactPolicy<>(actions, mapCopyConstructor));
+            settings.add(new ExactPolicy<>(actions, mapCopyConstructor)::find);
         }
+        return settings;
+    }
+
+    private static <I> CopyPolicy<I> withFallback(List<Function<I, CopyAction>> settings,
+        Map<Predicate<I>, CopyAction> predicateActions, CopyPolicy<I> annotations) {
         if (!predicateActions.isEmpty()) {
-            policies.add(new PredicatePolicy<>(predicateActions));
+            PredicatePolicy<I> predicates = new PredicatePolicy<>(predicateActions);
+            settings.add(input -> PolicyChain.decision(predicates, input));
         }
-        if (fallback != null) {
-            policies.add(fallback);
-        }
-        return CopyPolicy.compound(policies);
+        settings.add(input -> PolicyChain.decision(annotations, input));
+        return new PolicyChain<>(settings);
     }
 
 }

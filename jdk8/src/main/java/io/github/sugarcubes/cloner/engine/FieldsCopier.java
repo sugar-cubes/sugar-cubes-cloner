@@ -94,7 +94,7 @@ public class FieldsCopier<T> extends TwoPhaseObjectCopier<T> {
             throw new ClonerException(String.format("No instance allocator supports %s.", type.getName()));
         });
         this.parent = (TwoPhaseObjectCopier<? super T>) withFields(parent);
-        CopyPolicy<Field> fieldPolicy = shallow ? CopyPolicy.compound(policy, CopyPolicy.original()) : policy;
+        CopyPolicy<Field> fieldPolicy = shallow ? PolicyChain.orElse(policy, CopyAction.ORIGINAL) : policy;
         this.steps = Arrays.stream(model.getFields())
             .map(field -> FieldStep.of(model, field, fieldPolicy.getAction(field), values.valueOf(field)))
             .toArray(FieldStep[]::new);

@@ -134,6 +134,8 @@ Rules:
 
 - An action is set for a type, for a field or for one object.
 - A setting for an object wins over a setting for its type. A setting for a field wins over the type of its value.
+- A setting for one type or field wins over a predicate, over an annotation and, for a field, over the shallow mode of
+  its class. The action `DEFAULT` of one type, field or object is such a setting: it makes an exception from them.
 - A type is named by its class, by its name or by a predicate. A field is named by its class and name or by a
   predicate.
 - A field gets a value from a supplier instead of a copy.
@@ -152,6 +154,8 @@ Acceptance criteria:
   `PredicateActionsTest`, `ReflectionClonerBuilderTest`, `ShallowCloneTest`, `FieldValuesTest`).
 - A conflict of settings is reported by the call of the builder which makes it, with a message which names the
   type or the object (`SettingsPrecedenceTest`).
+- The action `DEFAULT` of one type, field or object wins in each mode over what it is an exception from
+  (`SettingsPrecedenceTest`, `RecordComponentsTest`).
 
 ### Modes (F-modes) { #F-modes }
 

@@ -173,6 +173,128 @@ class SettingsPrecedenceTest {
         Assertions.assertNull(clone.list.get(0));
     }
 
+    @TypePolicy(CopyAction.ORIGINAL)
+    static class SharedByAnnotation {
+
+    }
+
+    static class Base {
+
+        Object value = new Object[] {"a"};
+
+    }
+
+    static class Sub extends Base {
+
+    }
+
+    static class Cached {
+
+        @FieldPolicy(CopyAction.CLEAR)
+        Object cached = new Sub();
+
+        Object other = new Sub();
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void defaultActionOfTypeWinsOverAnnotationAndPredicate(CloningMode mode) {
+        Object[] original = {new SharedByAnnotation(), new Sub(), new Base()};
+        List<UnaryOperator<ReflectionClonerBuilder>> settings = List.of(
+            builder -> builder.typeAction(SharedByAnnotation.class, CopyAction.DEFAULT)
+                .typeAction(Sub.class, CopyAction.DEFAULT),
+            builder -> builder.typeAction(SharedByAnnotation.class.getName(), CopyAction.DEFAULT)
+                .typeAction(Sub.class.getName(), CopyAction.DEFAULT));
+        for (UnaryOperator<ReflectionClonerBuilder> setting : settings) {
+            Cloner cloner = setting.apply(Cloners.builder().mode(mode))
+                .typeAction(Predicates.subclass(Base.class), CopyAction.ORIGINAL)
+                .build();
+
+            Object[] clone = cloner.clone(original);
+
+            Assertions.assertNotSame(original[0], clone[0]);
+            Assertions.assertSame(SharedByAnnotation.class, clone[0].getClass());
+            Assertions.assertNotSame(original[1], clone[1]);
+            Assertions.assertNotSame(((Sub) original[1]).value, ((Sub) clone[1]).value);
+            Assertions.assertSame(original[2], clone[2]);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void defaultActionOfFieldWinsOverAnnotationPredicateAndShallowMode(CloningMode mode) {
+        Cached original = new Cached();
+
+        Cached clone = Cloners.builder().mode(mode)
+            .fieldAction(Cached.class, "cached", CopyAction.DEFAULT)
+            .fieldAction(Cached.class, "other", CopyAction.DEFAULT)
+            .fieldAction(field -> field.getDeclaringClass() == Cached.class, CopyAction.CLEAR)
+            .build().clone(original);
+        Assertions.assertNotNull(clone.cached);
+        Assertions.assertNotSame(original.cached, clone.cached);
+        Assertions.assertNotNull(clone.other);
+
+        Cached shallow = Cloners.builder().mode(mode)
+            .fieldAction(Cached.class, "cached", CopyAction.DEFAULT)
+            .shallow(Cached.class)
+            .build().clone(original);
+        Assertions.assertNotNull(shallow.cached);
+        Assertions.assertNotSame(original.cached, shallow.cached);
+        Assertions.assertSame(original.other, shallow.other);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void defaultActionOfObjectWinsOverSettingsOfItsType(CloningMode mode) {
+        for (CopyAction action : new CopyAction[] {CopyAction.ORIGINAL, CopyAction.CLEAR}) {
+            Tag tag = new Tag("a");
+            SharedByAnnotation annotated = new SharedByAnnotation();
+            Holder original = holder(tag, "text");
+            original.list.add(annotated);
+            Cloner cloner = Cloners.builder().mode(mode)
+                .typeAction(Tag.class, action)
+                .objectAction(tag, CopyAction.DEFAULT)
+                .objectAction(annotated, CopyAction.DEFAULT)
+                .build();
+
+            Holder clone = cloner.clone(original);
+
+            Assertions.assertNotNull(clone.tag);
+            Assertions.assertNotSame(tag, clone.tag);
+            Assertions.assertEquals("a", clone.tag.name);
+            Assertions.assertSame(clone.tag, clone.value);
+            Assertions.assertSame(clone.tag, clone.tags[0]);
+            Assertions.assertSame(action == CopyAction.ORIGINAL ? original.tags[1] : null, clone.tags[1]);
+            Assertions.assertNotNull(clone.list.get(2));
+            Assertions.assertNotSame(annotated, clone.list.get(2));
+        }
+    }
+
+    @Test
+    void defaultActionOfObjectKeepsTheCopierOfItsType() {
+        Tag tag = new Tag("a");
+        ObjectCopier<Tag> copier = (original, context) -> context.register(new Tag(original.name + "!"));
+
+        Cloner cloner = Cloners.builder().copier(Tag.class, copier).objectAction(tag, CopyAction.DEFAULT).build();
+
+        Assertions.assertEquals("a!", cloner.clone(tag).name);
+    }
+
+    @Test
+    void policyWhichReturnsDefaultDoesNotDecide() {
+        Tag tag = new Tag("a");
+        Holder original = holder(tag, "text");
+
+        Holder clone = Cloners.builder()
+            .typePolicy(type -> CopyAction.DEFAULT)
+            .objectPolicy(object -> CopyAction.DEFAULT)
+            .typeAction(Tag.class, CopyAction.ORIGINAL)
+            .build().clone(original);
+
+        Assertions.assertSame(tag, clone.tag);
+    }
+
     @Test
     void predefinedCloneOfOrdinaryObjectSharesCopiersOfDefaults() {
         Tag tag = new Tag("a");

@@ -147,8 +147,7 @@ final class FieldsCopiers {
         TwoPhaseObjectCopier<?> parent = superType != null ? get(superType, shallow) : null;
         FieldsModel<?> model = new FieldsModel<>(type, toolset.getReflection(), allocators,
             toolset.getFieldAdapterFactory());
-        CopyPolicy<Field> policy = shallow ? CopyPolicy.compound(Arrays.asList(fieldPolicy, CopyPolicy.original()))
-            : fieldPolicy;
+        CopyPolicy<Field> policy = shallow ? PolicyChain.orElse(fieldPolicy, CopyAction.ORIGINAL) : fieldPolicy;
         // values of immutable final types are copied as is, without asking the context
         CopyPolicy<Field> effective = field -> {
             CopyAction action = policy.getAction(field);

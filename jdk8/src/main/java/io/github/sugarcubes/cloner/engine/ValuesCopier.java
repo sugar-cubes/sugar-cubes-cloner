@@ -19,6 +19,7 @@ import java.lang.reflect.Field;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
@@ -106,7 +107,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
      */
     public ValuesCopier(ValuesModel<T> model, CopyPolicy<Field> policy, FieldValues values, boolean shallow) {
         this.model = model;
-        this.policy = policy;
+        this.policy = shallow ? PolicyChain.orElse(policy, CopyAction.ORIGINAL) : policy;
         this.values = values;
         this.shallow = shallow;
     }
@@ -123,16 +124,9 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         return known;
     }
 
-    /**
-     * The value of a primitive component is read boxed, the settings of the type of the box are not for it.
-     */
-    private Rule byDefault(Class<?> type) {
-        return shallow || type.isPrimitive() ? Rule.ORIGINAL : Rule.COPY;
-    }
-
     private Rule rule(Field field) {
         if (field == null) {
-            return byDefault(Object.class);
+            return shallow ? Rule.ORIGINAL : Rule.COPY;
         }
         Supplier<?> value = values.valueOf(field);
         if (value != null) {
@@ -140,7 +134,8 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         }
         switch (policy.getAction(field)) {
             case DEFAULT:
-                return byDefault(field.getType());
+                // the value of a primitive component is read boxed, the settings of the type of the box are not for it
+                return field.getType().isPrimitive() ? Rule.ORIGINAL : Rule.COPY;
             case ORIGINAL:
                 return Rule.ORIGINAL;
             case CLEAR:

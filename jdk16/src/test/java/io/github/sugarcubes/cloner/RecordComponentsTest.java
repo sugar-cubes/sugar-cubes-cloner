@@ -507,6 +507,25 @@ class RecordComponentsTest {
     interface NumbersSupplier extends Supplier<List<Object>>, Serializable {
     }
 
+    record Pair(@FieldPolicy(CopyAction.CLEAR) Object first, Object second) {
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void defaultActionOfComponentWinsOverAnnotationAndShallowMode(CloningMode mode) {
+        Pair original = new Pair(new Object[] {"a"}, new Object[] {"b"});
+
+        Pair clone = Cloners.builder().mode(mode)
+            .fieldAction(Pair.class, "first", CopyAction.DEFAULT)
+            .shallow(Pair.class)
+            .build().clone(original);
+
+        Assertions.assertNotNull(clone.first());
+        Assertions.assertNotSame(original.first(), clone.first());
+        Assertions.assertSame(original.second(), clone.second());
+    }
+
     /**
      * The settings of the type of the box are not for a primitive value, in a record and in a lambda as in a class.
      */

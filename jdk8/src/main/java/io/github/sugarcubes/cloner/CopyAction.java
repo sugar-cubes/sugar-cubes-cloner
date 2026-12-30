@@ -32,7 +32,10 @@ package io.github.sugarcubes.cloner;
 public enum CopyAction {
 
     /**
-     * Clone the object, unless it is immutable or shared by default. For policies: the policy does not decide.
+     * Clone the object, unless it is immutable or shared by default. Set for a single object, type or field, it is a
+     * decision as any other: the actions of predicates, the annotations {@link TypePolicy} and {@link FieldPolicy} and,
+     * for an object, the action of its type do not apply. Returned by a {@link CopyPolicy}, it means that the policy does
+     * not decide.
      */
     DEFAULT,
 

@@ -76,6 +76,12 @@ public final class ReflectionCopierProvider implements CopierProvider {
     private final TypeCache<ObjectCopier<?>> copiers;
 
     /**
+     * Copiers of the objects which are copied by default whatever the type policy says, see
+     * {@link #copierByDefault(Class)}.
+     */
+    private final TypeCache<ObjectCopier<?>> copiersByDefault;
+
+    /**
      * Types of the predefined copiers.
      */
     private final Set<Class<?>> customCopierTypes;
@@ -114,6 +120,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
         this.typeCopiers = new TypeCopiers(toolset, typePolicy, builder.shallows, models, objectChoices::appliesTo);
         this.copiers = builder.caches.create(
             type -> processAction(typePolicy.getAction(type), () -> typeCopiers.find(type)));
+        this.copiersByDefault = builder.caches.create(this::copierByDefault);
         builder.copiers.forEach((type, copier) -> this.copiers.putIfAbsent(type, UserCopiers.of(copier)));
         this.customCopierTypes = new HashSet<>(builder.copiers.keySet());
         this.holeFields = new HoleFields(toolset.getFieldAdapterFactory(), builder.caches);
@@ -205,9 +212,9 @@ public final class ReflectionCopierProvider implements CopierProvider {
         if (type.isArray() ? Array.getLength(value) == 0 : typeCopiers.sharesInstances(type)) {
             return false;
         }
-        return typePolicy.getAction(type) == CopyAction.DEFAULT && !customCopierTypes.contains(type)
-            && !typeCopiers.hasConfiguredCopying(type)
-            && (objectPolicy == null || objectPolicy.getAction(value) == CopyAction.DEFAULT);
+        CopyAction action = objectPolicy != null ? PolicyChain.decision(objectPolicy, value) : null;
+        return (action != null ? action : typePolicy.getAction(type)) == CopyAction.DEFAULT
+            && !customCopierTypes.contains(type) && !typeCopiers.hasConfiguredCopying(type);
     }
 
     @HotPath("every object in the parallel and the recursive modes and with an object policy")
@@ -218,10 +225,21 @@ public final class ReflectionCopierProvider implements CopierProvider {
             return (ObjectCopier<T>) ObjectChoices.PREDEFINED;
         }
         if (objectPolicy != null) {
-            return (ObjectCopier<T>) processAction(objectPolicy.getAction(original),
-                () -> copiers.get(original.getClass()));
+            CopyAction action = PolicyChain.decision(objectPolicy, original);
+            if (action != null) {
+                return (ObjectCopier<T>) processAction(action, () -> copiersByDefault.get(original.getClass()));
+            }
         }
         return (ObjectCopier<T>) copiers.get(original.getClass());
+    }
+
+    /**
+     * Returns the copier of an object of the type of which the configuration says that it is copied by default: the
+     * action of an object has priority over the policy of its type. A copier set for the type creates copies too.
+     */
+    private ObjectCopier<?> copierByDefault(Class<?> type) {
+        return customCopierTypes.contains(type) || typePolicy.getAction(type) == CopyAction.DEFAULT
+            ? copiers.get(type) : typeCopiers.find(type);
     }
 
     /**

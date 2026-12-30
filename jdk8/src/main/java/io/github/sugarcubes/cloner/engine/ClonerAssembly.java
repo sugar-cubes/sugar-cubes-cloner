@@ -54,7 +54,8 @@ public final class ClonerAssembly {
 
     private static ReflectionCopierProvider createDefaultProvider() {
         return ReflectionCopierProvider.builder(Toolsets.defaults())
-            .policies(null, CopyPolicies.typePolicy(null, Collections.emptyMap(), Collections.emptyMap()),
+            .policies(null, CopyPolicies.typePolicy(null, Collections.emptyMap(), Collections.emptyMap(),
+                Collections.emptyMap()),
                 CopyPolicies.fieldPolicy(null, Collections.emptyMap(), Collections.emptyMap()))
             .caches(TypeCache.Kind.CLASS)
             .build();
