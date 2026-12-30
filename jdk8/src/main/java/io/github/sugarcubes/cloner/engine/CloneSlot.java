@@ -170,6 +170,13 @@ abstract class CloneSlot {
     protected abstract void signalChange();
 
     /**
+     * Wakes the threads which wait for a change: what the object depends on has changed.
+     */
+    void wake() {
+        signalChange();
+    }
+
+    /**
      * Waits for a change of the state unless the slot is already ready, failed or claimable. The wait is limited,
      * so the caller can check for a reference cycle again.
      *
@@ -373,6 +380,25 @@ abstract class CloneSlot {
      */
     void setBusy(boolean busy) {
         state = busy ? state | BUSY : state & ~BUSY;
+    }
+
+    /**
+     * The thread busy with the slot has put the creation of the object off or goes on with it: an object of the
+     * {@link ValuesDriver}.
+     *
+     * @param idle whether the thread does something else before the object
+     */
+    void setIdle(boolean idle) {
+    }
+
+    /**
+     * Tells whether the thread busy with the slot is doing something else and may go on with the object at any time.
+     * Known in the parallel mode, where the other threads ask.
+     *
+     * @return {@code true} if the thread is not working on the object
+     */
+    boolean isIdle() {
+        return false;
     }
 
     CloneSlot[] getBlockers() {

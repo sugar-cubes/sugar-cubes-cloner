@@ -52,6 +52,11 @@ final class ConcurrentCloneSlot extends CloneSlot {
     private Thread busyThread;
 
     /**
+     * See {@link #isIdle()}.
+     */
+    private volatile boolean idle;
+
+    /**
      * Number of threads waiting for a change: a change which nobody waits for notifies nobody.
      */
     private int waiters;
@@ -97,6 +102,11 @@ final class ConcurrentCloneSlot extends CloneSlot {
                 waiters--;
             }
         }
+    }
+
+    @Override
+    synchronized void wake() {
+        signalChange();
     }
 
     @Override
@@ -187,9 +197,21 @@ final class ConcurrentCloneSlot extends CloneSlot {
     }
 
     @Override
+    void setIdle(boolean idle) {
+        this.idle = idle;
+    }
+
+    @Override
+    boolean isIdle() {
+        return idle;
+    }
+
+    @Override
     void setBusy(boolean busy) {
         // called under the monitor by the synchronized methods of the base class
         super.setBusy(busy);
+        // the driver of the thread says so later
+        idle = false;
         busyThread = busy ? Thread.currentThread() : null;
     }
 

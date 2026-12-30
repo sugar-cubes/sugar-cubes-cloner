@@ -79,6 +79,18 @@ final class SlotDependencies {
     }
 
     /**
+     * Finds an object which the slot waits for, directly or transitively, as {@link #dependsOn} does.
+     *
+     * @param start slot
+     * @param target the slot looked for
+     * @param waits slots which the threads wait for
+     * @return slot or {@code null}
+     */
+    static CloneSlot findBlocker(CloneSlot start, Predicate<CloneSlot> target, Map<Thread, CloneSlot> waits) {
+        return find(start, target, slot -> awaitedBy(slot, waits), null);
+    }
+
+    /**
      * Tells whether the slot waits, directly or transitively, only for postponed objects which wait for each other, see
      * {@link CloneSlot#postpone(CloneSlot)}: nobody will create any of them.
      *
@@ -94,10 +106,12 @@ final class SlotDependencies {
     }
 
     /**
-     * Returns the slot which the thread busy with the slot waits for, or {@code null}.
+     * Returns the slot which the thread busy with the slot waits for, or {@code null}, also if the thread does not wait
+     * for the sake of the slot: it creates the object when it finds that others wait for it, see
+     * {@link CloneSlot#isIdle()}.
      */
     private static CloneSlot awaitedBy(CloneSlot slot, Map<Thread, CloneSlot> waits) {
-        Thread busy = slot.getBusyThread();
+        Thread busy = slot.isIdle() ? null : slot.getBusyThread();
         return busy != null ? waits.get(busy) : null;
     }
 

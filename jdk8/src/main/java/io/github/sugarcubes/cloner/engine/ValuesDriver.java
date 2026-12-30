@@ -16,9 +16,6 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.IdentityHashMap;
-import java.util.List;
 
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
@@ -43,6 +40,13 @@ import io.github.sugarcubes.cloner.UncopyableObjectException;
  */
 final class ValuesDriver {
 
+    /**
+     * Number of the runs of the driver nested in each other, see {@link #createIdle(CloneSlot)}, from which on an object
+     * which is waited for is not created nested if it can be created after the component being copied, see
+     * {@link #raiseIdle(CloneSlot)}: every nested run takes the stack of the thread.
+     */
+    private static final int MAX_NESTED_RUNS = 16;
+
     private final AbstractCopyContext context;
 
     /**
@@ -52,22 +56,7 @@ final class ValuesDriver {
      */
     private final ArrayDeque<Frame> frames = new ArrayDeque<>();
 
-    /**
-     * Frames of the objects given to the driver by second phases, not active yet, by their originals.
-     */
-    private final IdentityHashMap<Object, Frame> deferred = new IdentityHashMap<>();
-
-    /**
-     * Originals of {@link #deferred} in the order they came. A run of the driver nested in a frame, see
-     * {@link #create}, activates only those which came during it, see {@link #top()}.
-     */
-    private final ArrayList<Object> deferredOrder = new ArrayList<>();
-
-    /**
-     * Frames given by second phases which wait under the top of {@link #frames} and have not started, by their
-     * originals: the frame on top may need them before.
-     */
-    private final IdentityHashMap<Object, Frame> waiting = new IdentityHashMap<>();
+    private final GivenFrames given = new GivenFrames();
 
     /**
      * Slots of the postponed objects which may be created now, see {@link #createLater(CloneSlot)}.
@@ -82,9 +71,20 @@ final class ValuesDriver {
     int nestedCopiers;
 
     /**
-     * The component being copied by the frame on top.
+     * Number of the runs nested in each other.
+     */
+    private int nestedRuns;
+
+    /**
+     * The component being copied by the innermost active frame, {@code null} if there is none.
      */
     private Object copied;
+
+    /**
+     * Owner of the context when the frame started to copy the component: another one is an object whose second
+     * phase is running on the way, which needs its values at once, e.g. the keys of a hash table.
+     */
+    private CloneSlot copiedOwner;
 
     /**
      * Number of the frames moved to the top, see {@link #createFirst(CloneSlot)}.
@@ -98,7 +98,7 @@ final class ValuesDriver {
     /**
      * An object whose components are being copied.
      */
-    private static final class Frame {
+    static final class Frame {
 
         final ValuesCopier<Object> copier;
 
@@ -125,7 +125,7 @@ final class ValuesDriver {
         Frame outer;
 
         /**
-         * Number of the originals in {@link #deferredOrder} when the frame was started: those after them came
+         * {@link GivenFrames#count()} when the frame was started: those after them came
          * while its components were being copied.
          */
         int given;
@@ -167,12 +167,19 @@ final class ValuesDriver {
          * Copies the component as the copier does, see {@link ValuesCopier#copyOf}.
          */
         void copy(int k, CopyContext context) throws Exception {
-            active = true;
+            setActive(true);
             try {
                 copies[k] = ValuesCopier.copyOf(rules[k], originals[k], context);
             }
             finally {
-                active = false;
+                setActive(false);
+            }
+        }
+
+        private void setActive(boolean active) {
+            this.active = active;
+            if (slot != null) {
+                slot.setIdle(!active);
             }
         }
 
@@ -184,6 +191,20 @@ final class ValuesDriver {
             return !active && index < originals.length && originals[index] == component.original;
         }
 
+        /**
+         * Tells whether the thread is not copying a component of the frame up its stack, and the object is not created.
+         */
+        boolean isIdle() {
+            return slot != null && !active && !done;
+        }
+
+        /**
+         * Returns the slot which those who need the postponed object wait for.
+         */
+        CloneSlot postponedSlot() {
+            return slot != null ? slot : blocker;
+        }
+
         Frame(ValuesCopier<Object> copier, Object original, CloneSlot slot) {
             this.copier = copier;
             this.original = original;
@@ -191,6 +212,7 @@ final class ValuesDriver {
             this.originals = copier.model.read(original);
             this.rules = copier.rules(originals.length);
             this.copies = new Object[originals.length];
+            setActive(false);
         }
 
     }
@@ -230,7 +252,7 @@ final class ValuesDriver {
      * created after it. Nothing is left otherwise.
      */
     private void leaveRest() throws Exception {
-        for (Frame frame : deferred.values()) {
+        for (Frame frame : given.notActive()) {
             frame.slot.postpone(null);
             context.createLater(frame.slot);
         }
@@ -260,22 +282,14 @@ final class ValuesDriver {
      */
     @SuppressWarnings("unchecked")
     void defer(Object original, ValuesCopier<?> copier, CloneSlot slot) {
-        deferred.put(original, new Frame((ValuesCopier<Object>) copier, original, slot));
-        deferredOrder.add(original);
+        given.add(new Frame((ValuesCopier<Object>) copier, original, slot));
     }
 
     private Object run(Frame root) throws Exception {
         frames.push(root);
         try {
-            while (true) {
-                if (root.done) {
-                    // also created or postponed by a run nested in a copier of the user, see createWaited()
-                    if (root.blocker != null) {
-                        giveBackAbove(root);
-                        throw new AbstractCopyContext.PostponedException(root.slot != null ? root.slot : root.blocker);
-                    }
-                    return root.clone;
-                }
+            // also created or postponed by a run nested in a copier of the user, see createWaited()
+            while (!root.done) {
                 CloneSlot postponed = ready.poll();
                 if (postponed != null) {
                     context.createPostponed(postponed);
@@ -294,16 +308,26 @@ final class ValuesDriver {
                     postpone(frame, e.slot);
                 }
             }
+            return cloneOf(root);
         }
         catch (AbstractCopyContext.PostponedException e) {
             throw e;
         }
         catch (Throwable e) {
-            Frame frame = frames.peek();
-            context.failure((frame != null ? frame : root).original, e);
-            failed(e);
+            failed(root, e);
             throw e;
         }
+    }
+
+    /**
+     * Returns the clone of the root frame, which is done.
+     */
+    private Object cloneOf(Frame root) throws Exception {
+        if (root.blocker != null) {
+            giveBackAbove(root);
+            throw new AbstractCopyContext.PostponedException(root.postponedSlot());
+        }
+        return root.clone;
     }
 
     /**
@@ -327,7 +351,7 @@ final class ValuesDriver {
             frame = frames.pop();
             if (!frame.done) {
                 frame.done = true;
-                waiting.remove(frame.original);
+                given.take(frame.original);
                 frame.slot.postpone(null);
                 context.createLater(frame.slot);
             }
@@ -338,6 +362,7 @@ final class ValuesDriver {
      * Creates the object of the frame on top, all its components are copied.
      */
     private void create(Frame frame) throws Exception {
+        frame.setActive(true);
         frame.clone = frame.copier.create(frame.original, frame.originals, frame.rules, frame.copies, context);
         frames.pop();
         frame.done = true;
@@ -368,43 +393,17 @@ final class ValuesDriver {
             if (!frame.started) {
                 frame.started = true;
                 frame.notDeep = context.notDeepCount();
-                frame.given = deferredOrder.size();
-                waiting.remove(frame.original);
+                frame.given = given.count();
+                given.take(frame.original);
                 return frame;
             }
-            if (frame.copyAgain || !hasGiven(frame)) {
+            // a frame started before and moved above this one may have taken what this one was given
+            frame.given = Math.min(frame.given, given.count());
+            if (frame.copyAgain || !given.hasSince(frame.given)) {
                 return frame;
             }
-            pushGiven(frame);
+            given.activateSince(frame.given, frames);
         }
-    }
-
-    /**
-     * Pushes the frames of the objects given while the components of the frame were being copied.
-     */
-    private void pushGiven(Frame frame) {
-        List<Object> given = deferredOrder.subList(frame.given, deferredOrder.size());
-        for (Object original : given) {
-            Frame next = deferred.remove(original);
-            if (next != null) {
-                frames.push(next);
-                waiting.put(original, next);
-            }
-        }
-        given.clear();
-    }
-
-    /**
-     * Tells whether objects given while the components of the frame were being copied are not active yet.
-     */
-    private boolean hasGiven(Frame frame) {
-        for (int k = deferredOrder.size() - 1; k >= frame.given; k--) {
-            if (deferred.containsKey(deferredOrder.get(k))) {
-                return true;
-            }
-            deferredOrder.remove(k);
-        }
-        return false;
     }
 
     /**
@@ -415,11 +414,8 @@ final class ValuesDriver {
      * @param blockers slots which the holes wait for
      */
     void raiseBlockers(CloneSlot[] blockers) {
-        if (waiting.isEmpty() && deferred.isEmpty()) {
-            return;
-        }
         for (CloneSlot blocker : blockers) {
-            if (isGiven(blocker)) {
+            if (given.has(blocker)) {
                 createFirst(blocker);
             }
         }
@@ -444,7 +440,7 @@ final class ValuesDriver {
      * @return {@code true} if the driver can create the object now
      */
     boolean isGiven(CloneSlot slot) {
-        return deferred.containsKey(slot.original) || waiting.containsKey(slot.original);
+        return given.has(slot);
     }
 
     /**
@@ -454,13 +450,11 @@ final class ValuesDriver {
      * @param slot slot of the object, see {@link #isGiven(CloneSlot)}
      */
     void createFirst(CloneSlot slot) {
-        Frame frame = deferred.remove(slot.original);
-        if (frame == null) {
-            frame = waiting.get(slot.original);
-        }
-        else {
-            waiting.put(slot.original, frame);
-        }
+        raise(given.get(slot.original));
+    }
+
+    private void raise(Frame frame) {
+        given.activate(frame);
         frames.push(frame);
         raises++;
     }
@@ -472,8 +466,7 @@ final class ValuesDriver {
      * @throws Exception if copying fails
      */
     void createNow(CloneSlot slot) throws Exception {
-        Frame frame = deferred.remove(slot.original);
-        run(frame != null ? frame : waiting.remove(slot.original));
+        run(given.take(slot.original));
     }
 
     /**
@@ -489,10 +482,7 @@ final class ValuesDriver {
             // before, and then pushed to the top again if it waits under the top without having started
             CloneSlot slot = context.startFromValues(value);
             Frame component = slot != null ? new Frame((ValuesCopier<Object>) context.copierOfStarted(value), value, slot)
-                : deferred.remove(value);
-            if (component == null) {
-                component = waiting.remove(value);
-            }
+                : given.take(value);
             if (component != null) {
                 component.outer = frame;
                 frames.push(component);
@@ -500,7 +490,9 @@ final class ValuesDriver {
             }
         }
         Object outerCopied = copied;
+        CloneSlot outerOwner = copiedOwner;
         copied = value;
+        copiedOwner = context.getOwner();
         int before = raises;
         try {
             frame.copy(k, context);
@@ -511,9 +503,10 @@ final class ValuesDriver {
         }
         finally {
             copied = outerCopied;
+            copiedOwner = outerOwner;
         }
         // after the objects which came meanwhile the component is complete itself, but what it references may be not
-        if (!frame.copyAgain && !hasGiven(frame)) {
+        if (!frame.copyAgain && !given.hasSince(frame.given)) {
             frame.index++;
         }
     }
@@ -534,26 +527,7 @@ final class ValuesDriver {
         }
         CloneSlot[] blockers = slot.getBlockers();
         for (int k = -1; k < blockers.length; k++) {
-            Object original = k < 0 ? slot.original : blockers[k].original;
-            Frame frame = deferred.remove(original);
-            if (frame == null) {
-                // waiting under the top, a component of a frame which other frames came above, or a frame which
-                // has started and which they came above, not up the stack
-                waiting.remove(original);
-                frame = frames.stream().filter(candidate -> candidate.original == original && candidate.slot != null
-                    && !candidate.active && !candidate.done).findFirst().orElse(null);
-            }
-            if (frame != null) {
-                if (frame.copyAgain) {
-                    // the walk of its component does not go on where it was suspended
-                    context.forgetWalks();
-                }
-                try {
-                    run(frame);
-                }
-                catch (AbstractCopyContext.PostponedException e) {
-                    // it waits for an object up the stack, the caller sees that the slot is not created
-                }
+            if (createIdle(k < 0 ? slot : blockers[k])) {
                 return true;
             }
         }
@@ -561,10 +535,80 @@ final class ValuesDriver {
     }
 
     /**
+     * Moves to the top an object which this thread or another one waits for, if it has not started: the component being
+     * copied is copied again after it, or its object is postponed. Not if a copier which cannot be suspended is running
+     * nested in the component, and not until {@link #MAX_NESTED_RUNS}: until then the object is created nested.
+     *
+     * <p>A started frame is not moved: two frames of a reference cycle would move each other for ever.</p>
+     *
+     * @param slot slot
+     * @return {@code true} if the thread has to give way to the object
+     */
+    boolean raiseIdle(CloneSlot slot) {
+        if (nestedRuns < MAX_NESTED_RUNS || copied == null || nestedCopiers != 0 || context.getOwner() != copiedOwner
+            || !given.has(slot)) {
+            return false;
+        }
+        createFirst(slot);
+        return true;
+    }
+
+    /**
+     * Tells whether the driver has the object, and the thread is not working on it.
+     *
+     * @param slot slot
+     * @return {@code true} if {@link #createIdle(CloneSlot)} can create it
+     */
+    boolean hasIdle(CloneSlot slot) {
+        return idleFrame(slot.original) != null;
+    }
+
+    private Frame idleFrame(Object original) {
+        Frame notStarted = given.get(original);
+        if (notStarted != null) {
+            return notStarted;
+        }
+        return frames.stream().filter(frame -> frame.original == original && frame.isIdle()).findFirst().orElse(null);
+    }
+
+    /**
+     * Creates now, nested, the object of the slot if the driver has it and the thread is not working on it: an object
+     * given to the driver, or one of a frame, also started, which other frames came above, not up the stack.
+     *
+     * @param slot slot
+     * @return {@code true} if the object was created or postponed
+     * @throws Exception if copying fails
+     */
+    boolean createIdle(CloneSlot slot) throws Exception {
+        Frame frame = idleFrame(slot.original);
+        if (frame == null) {
+            return false;
+        }
+        given.take(slot.original);
+        if (frame.copyAgain) {
+            // the walk of its component does not go on where it was suspended
+            context.forgetWalks();
+        }
+        nestedRuns++;
+        try {
+            run(frame);
+        }
+        catch (AbstractCopyContext.PostponedException e) {
+            // it waits for an object up the stack, the caller sees that the slot is not created
+        }
+        finally {
+            nestedRuns--;
+        }
+        return true;
+    }
+
+    /**
      * The objects of the frames are not created: the objects waiting for them fail. The holders of an uncopyable
      * object are the objects of the frames, the innermost first, as by the recursion.
      */
-    private void failed(Throwable e) {
+    private void failed(Frame root, Throwable e) {
+        Frame top = frames.peek();
+        context.failure((top != null ? top : root).original, e);
         context.forgetWalks();
         for (Frame frame; (frame = frames.poll()) != null; ) {
             if (frame.slot != null && !frame.done) {
@@ -575,12 +619,10 @@ final class ValuesDriver {
                 context.failedFromValues(frame.slot);
             }
         }
-        for (Frame frame : deferred.values()) {
+        for (Frame frame : given.notActive()) {
             context.failedFromValues(frame.slot);
         }
-        deferred.clear();
-        deferredOrder.clear();
-        waiting.clear();
+        given.clear();
         ready.clear();
     }
 

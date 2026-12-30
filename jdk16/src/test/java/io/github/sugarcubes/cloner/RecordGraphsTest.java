@@ -30,11 +30,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -51,6 +54,8 @@ class RecordGraphsTest {
     private static final int DEPTH = 64;
 
     private static final int GRAPHS = 2000;
+
+    private static final int THREADS = 3;
 
     /**
      * For a copy which takes milliseconds.
@@ -266,6 +271,75 @@ class RecordGraphsTest {
                     assertSameShape(original, clone, name);
                 }
             }
+        }
+    }
+
+    /**
+     * The threads meet the same objects at different depths: one creates them by recursion, another one without it, and
+     * they wait for each other.
+     */
+    @Test
+    void graphSharedByADeepAndAFlatPartIsClonedByManyThreads() {
+        ExecutorService executor = Executors.newFixedThreadPool(THREADS);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            for (int seed = 0; seed < GRAPHS; seed++) {
+                Object graph = graph(new Random(seed), seed % 2 == 0);
+                Object[] original = {nested(graph, DEPTH + 6), new Object[] {graph}, nested(graph, DEPTH)};
+                String name = "seed " + seed;
+                Object clone = Assertions.assertTimeoutPreemptively(TIMEOUT, () -> cloner.clone(original), name);
+                assertSameShape(original, clone, name);
+            }
+        }
+        finally {
+            executor.shutdownNow();
+        }
+    }
+
+    /**
+     * Validates its component.
+     */
+    record Filled(Node node) {
+
+        Filled {
+            if (node.first == null) {
+                throw new IncompleteException(node);
+            }
+        }
+
+    }
+
+    /**
+     * A thread which creates records beyond the depth waits for the nodes which another thread is filling, and that one
+     * for the records which the first one has started and left.
+     */
+    @Test
+    void recordBeyondTheDepthGetsAnObjectFilledByAnotherThread() {
+        ExecutorService executor = Executors.newFixedThreadPool(THREADS);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+            List<Object> records = new ArrayList<>();
+            List<Object> nodes = new ArrayList<>();
+            for (int k = 0; k < 100; k++) {
+                One shared = new One(new ArrayList<>(List.of(k)));
+                Node node = new Node();
+                node.first = new One(shared);
+                node.second = k;
+                records.add(shared);
+                records.add(new Filled(node));
+                nodes.add(node);
+                One between = new One(shared);
+                records.add(new One(between));
+                nodes.add(between);
+            }
+            Object[] original = {nodes, new Object[] {nested(records, DEPTH + 6)}, new Object[] {nodes}};
+            for (int run = 0; run < 200; run++) {
+                Object[] clone = Assertions.assertTimeoutPreemptively(TIMEOUT, () -> cloner.clone(original));
+                Assertions.assertEquals(nodes.size(), ((List<?>) clone[0]).size());
+            }
+        }
+        finally {
+            executor.shutdownNow();
         }
     }
 

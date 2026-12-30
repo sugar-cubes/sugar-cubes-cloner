@@ -94,15 +94,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
      */
     private final Set<Class<?>> typesWithConstants = ConcurrentHashMap.newKeySet();
 
-    /**
-     * Maximal time of a single wait, after which the waiting thread checks for a reference cycle again.
-     */
-    private static final long CYCLE_CHECK_INTERVAL_MILLIS = 100;
-
-    /**
-     * Slots which threads are waiting for.
-     */
-    private final Map<Thread, CloneSlot> waits = new ConcurrentHashMap<>();
+    private final ThreadWaits waits = new ThreadWaits();
 
     /**
      * Creates an instance.
@@ -234,20 +226,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
             CloneSlot slot = slotOf(original);
             deep.add(slot);
             completeCollected(deep, mark);
-            if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
-                if (deep.uncertain) {
-                    // also what it references and other threads, or this one, copied before; the second phases and
-                    // the tasks of the objects which the walk creates are collected too
-                    completeDeeply(slot);
-                    completeCollected(deep, mark);
-                }
-                else if (deep.notDeep == notDeepBefore) {
-                    slot.deeplyCompleted();
-                }
-            }
-            if (!slot.isDeeplyCompleted()) {
-                deep.notDeep++;
-            }
+            completeReferenced(slot, deep, mark, notDeepBefore);
             return clone;
         }
         catch (PostponedException e) {
@@ -261,6 +240,26 @@ public class ParallelCopyContext extends AbstractCopyContext {
             }
             deep.exit(mark);
             deep.uncertain |= outerUncertain;
+        }
+    }
+
+    /**
+     * Completes also what the completed object references and other threads, or this one, copied before.
+     */
+    private void completeReferenced(CloneSlot slot, DeepCompletion deep, int mark, int notDeepBefore)
+        throws Exception {
+        if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
+            if (deep.uncertain) {
+                // the second phases and the tasks of the objects which the walk creates are collected too
+                completeDeeply(slot);
+                completeCollected(deep, mark);
+            }
+            else if (deep.notDeep == notDeepBefore) {
+                slot.deeplyCompleted();
+            }
+        }
+        if (!slot.isDeeplyCompleted()) {
+            deep.notDeep++;
         }
     }
 
@@ -374,51 +373,100 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     /**
+     * {@inheritDoc}
+     *
+     * <p>The threads which wait for the object, also through others, look for a reference cycle again.</p>
+     */
+    @Override
+    PostponedException postpone(CloneSlot slot, CloneSlot blocker) throws Exception {
+        PostponedException exception = super.postpone(slot, blocker);
+        waits.wakeAll();
+        return exception;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>A thread which waits for the object may create it itself.</p>
+     */
+    @Override
+    void createLater(CloneSlot slot) throws Exception {
+        super.createLater(slot);
+        waits.wakeAll();
+    }
+
+    private void checkNotAbandoned(CloneSlot slot, Object original) {
+        if (isAbandoned(slot)) {
+            throw failed(original);
+        }
+    }
+
+    private boolean givesWay(CloneSlot awaited, CloneSlot idle) {
+        return idle != null ? getDriver().raiseIdle(idle) : waits.isCycle(awaited);
+    }
+
+    /**
+     * Creates another object than the one the thread waits for: an idle one, or one whose creation is a task in the
+     * queue of another thread, which waits, e.g. for this one.
+     *
+     * @return {@code false} if there is none
+     */
+    private boolean createdOther(CloneSlot awaited, CloneSlot idle) throws Exception {
+        CloneSlot other = idle != null ? idle : SlotDependencies.unstartedBlocker(awaited);
+        if (other == null) {
+            return false;
+        }
+        // while the thread creates the object, it does not wait: a thread which needs an object created here would
+        // find this one through the entry and take it for a reference cycle
+        waits.finish();
+        if (idle != null) {
+            getDriver().createIdle(idle);
+        }
+        else {
+            createPostponed(other);
+        }
+        waits.start(awaited);
+        return true;
+    }
+
+    /**
      * Waits for other threads; a thread which has to wait for something which in turn waits for this thread (through
      * busy threads, holes and waiting threads), or for postponed objects which wait for each other, has found a
      * reference cycle.
      */
     @Override
     boolean await(CloneSlot slot, Object original, Predicate<CloneSlot> ready) throws Exception {
-        Thread current = Thread.currentThread();
-        Map<Thread, CloneSlot> waits = this.waits;
-        waits.put(current, slot);
+        waits.start(slot);
         try {
+            waits.wakeForIdle(slot);
             while (!ready.test(slot)) {
-                if (isAbandoned(slot)) {
-                    throw failed(original);
-                }
+                int seen = waits.wakeUps();
+                checkNotAbandoned(slot, original);
                 if (slot.isClaimable()) {
                     return true;
                 }
-                if (SlotDependencies.dependsOn(slot, current, waits) || SlotDependencies.isDeadlock(slot)) {
-                    // the other threads go on while the walk reads them: the slot may be ready by now, e.g. created
-                    // and then taken by its second phase which waits for this thread
+                CloneSlot idle = waits.idleOf(getDriver());
+                if (givesWay(slot, idle)) {
+                    // what the thread copies now goes on after the idle object. In a cycle the other threads go on
+                    // while the walk reads them: the slot may be ready by now, e.g. created and then taken by its
+                    // second phase which waits for this thread
                     return ready.test(slot);
                 }
-                CloneSlot unstarted = SlotDependencies.unstartedBlocker(slot);
-                if (unstarted != null) {
-                    // its creation is a task in the queue of another thread which waits, e.g. for this one;
-                    // while the thread creates the object, it does not wait: a thread which needs an object
-                    // created here would find this one through the entry and take it for a reference cycle
-                    waits.remove(current);
-                    createPostponed(unstarted);
-                    waits.put(current, slot);
-                    continue;
+                if (!createdOther(slot, idle)) {
+                    // the work of this thread may be what the other threads wait for
+                    tasks.shareAll(threadStates.get().work);
+                    waits.awaitChange(slot, ready, seen);
                 }
-                // the work of this thread may be what the other threads wait for
-                tasks.shareAll(threadStates.get().work);
-                slot.awaitChange(ready, CYCLE_CHECK_INTERVAL_MILLIS);
             }
             return true;
         }
         catch (InterruptedException e) {
             // the code of a copier between here and clone() may wrap the exception: the flag tells of the interrupt
-            current.interrupt();
+            Thread.currentThread().interrupt();
             throw e;
         }
         finally {
-            waits.remove(current);
+            waits.finish();
         }
     }
 
