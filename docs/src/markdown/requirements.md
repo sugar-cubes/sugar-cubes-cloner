@@ -218,7 +218,8 @@ Rules:
   fails with a message which names the JVM options and the tools which help.
 - A custom toolset lists the mechanisms in the order of preference. A mechanism which the JVM does not have fails
   the building of the toolset, not a later clone.
-- The interfaces of the package `spi` let an application add its own allocators and field adapters.
+- The interfaces of the package `spi` let an application add its own allocators. Custom field
+  adapters are deprecated.
 
 Acceptance criteria:
 

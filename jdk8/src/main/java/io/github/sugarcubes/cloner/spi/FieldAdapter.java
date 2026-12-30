@@ -20,6 +20,8 @@ package io.github.sugarcubes.cloner.spi;
  * matches the field type: {@code getInt}/{@code setInt} for an {@code int} field, {@code getObject}/{@code setObject}
  * for a reference field and so on. Final fields are written too: the cloner sets them on fresh copies only.
  *
+ * <p>An internal part of the cloner, not an extension point: leaves the API in 3.0.</p>
+ *
  * @author Maxim Butov
  */
 public interface FieldAdapter {

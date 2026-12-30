@@ -21,6 +21,8 @@ import java.util.Optional;
 /**
  * Factory of field adapters.
  *
+ * <p>An internal part of the cloner, not an extension point: leaves the API in 3.0.</p>
+ *
  * @author Maxim Butov
  */
 @FunctionalInterface

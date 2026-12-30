@@ -22,6 +22,8 @@ import java.lang.reflect.Field;
  * immutable collection. Knows how to read the values and to create an instance from them; what and how to copy is
  * decided by the caller.
  *
+ * <p>An internal part of the cloner, not an extension point: leaves the API in 3.0.</p>
+ *
  * @param <T> type
  * @author Maxim Butov
  */

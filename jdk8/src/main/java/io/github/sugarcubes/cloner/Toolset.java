@@ -64,7 +64,7 @@ public final class Toolset {
     }
 
     /**
-     * Returns field adapter factory.
+     * Returns field adapter factory. For the cloner itself: field adapters leave the API in 3.0.
      *
      * @return field adapter factory
      */

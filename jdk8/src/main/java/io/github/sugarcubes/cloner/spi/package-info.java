@@ -14,9 +14,10 @@
  * limitations under the License.
  */
 /**
- * Low-level extension points of the cloner: how instances are created, how fields are read and written, how types are
- * modeled. The mechanisms of a {@link io.github.sugarcubes.cloner.Toolset} implement these interfaces; custom
- * implementations are added by {@link io.github.sugarcubes.cloner.ToolsetBuilder}.
+ * Low-level mechanisms of the cloner: how instances are created, how fields are read and written, how types are
+ * modeled. The mechanisms of a {@link io.github.sugarcubes.cloner.Toolset} implement these interfaces. The allocators
+ * and the reflection are extension points: {@link io.github.sugarcubes.cloner.ToolsetBuilder} takes custom ones. The
+ * field adapters and the models are internal and leave the API in 3.0.
  *
  * <ul>
  *     <li>{@link io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory} and

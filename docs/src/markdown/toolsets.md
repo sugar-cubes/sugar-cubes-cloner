@@ -64,7 +64,14 @@ trusted lookup of the JVM. Without the agent `VAR_HANDLE` needs `--add-opens jav
 Mechanisms are tried in the order of adding; for every type or field the first one which supports it is used. For a
 final field which the JVM does not let reflection write (JDK 26+) the next mechanism is used. A
 mechanism not available in the JVM fails the build with an explanation; `Toolsets.isAvailable(...)` checks it
-beforehand. The `spi` package lets you add your own allocators and field adapters.
+beforehand. The `spi` package lets you add your own allocators.
+
+The field access serves the copying without generated copiers. [Generated copiers](performance.md#generated-copiers),
+which are on by default, read and write most fields directly, whatever the toolset says. For this reason custom field
+adapters (`fieldAdapter(...)`, `fieldAdapters(...)`) are deprecated and leave the API in 3.0: they get all fields only
+with `generatedCopiers(false)`, and none of the classes with a [copy constructor](build-tools.md) of the build tools.
+To copy the objects of a class in your own way, use a
+[custom copier](configuration.md#custom-copiers).
 
 ## Closed packages of the JDK
 

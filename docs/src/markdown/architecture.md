@@ -163,7 +163,8 @@ A toolset has three parts, each a list of mechanisms in the order of preference:
 `Toolsets.defaults()` probes the running JVM once and chooses what it allows. The other toolsets and the builder fix
 the choice. A mechanism is behind an interface of `spi`: `InstanceAllocatorFactory`, `FieldAdapterFactory`,
 `Reflection`. The models `FieldsModel`, `ValuesModel` and `ContainerModel` describe a type for the copiers: which
-fields it has, from which values it is created, how its elements are read and added.
+fields it has, from which values it is created, how its elements are read and added. The field adapters and the models
+are in `spi` for historical reasons, they are not extension points and leave the API in 3.0.
 
 ### Platform layers
 

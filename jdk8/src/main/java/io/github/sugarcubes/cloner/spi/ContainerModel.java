@@ -20,6 +20,8 @@ package io.github.sugarcubes.cloner.spi;
  * list its elements, to fill a container with elements and to look up a key; what and how to copy is decided by the
  * caller.
  *
+ * <p>An internal part of the cloner, not an extension point: leaves the API in 3.0.</p>
+ *
  * @param <T> container type
  * @author Maxim Butov
  */

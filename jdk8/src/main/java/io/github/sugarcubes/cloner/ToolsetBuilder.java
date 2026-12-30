@@ -155,8 +155,9 @@ public final class ToolsetBuilder {
     }
 
     /**
-     * Adds mechanisms reading and writing fields. Mechanisms and custom adapters are tried in the order of adding; for
-     * every field the first one able to access it is used.
+     * Adds mechanisms reading and writing fields. Mechanisms are tried in the order of adding; for every field the
+     * first one able to access it is used. Generated copiers read and write most fields directly, see
+     * {@link ReflectionClonerBuilder#generatedCopiers(boolean)}.
      *
      * @param fieldAccess mechanisms in order of preference
      * @return same builder instance
@@ -171,22 +172,32 @@ public final class ToolsetBuilder {
     }
 
     /**
-     * Adds a custom field adapter factory.
+     * Adds a custom field adapter factory. Generated copiers bypass it: which fields it reads and writes depends on the
+     * JDK, it gets all of them only with {@link ReflectionClonerBuilder#generatedCopiers(boolean)
+     * generatedCopiers(false)}.
      *
      * @param fieldAdapter field adapter factory
      * @return same builder instance
+     * @deprecated field adapters are an internal part of the cloner and leave the API in 3.0. Choose the mechanisms by
+     *     {@link #fieldAccess(FieldAccess...)}; to copy or to change values in your own way, use an
+     *     {@link ObjectCopier} of the class or a field action.
      */
+    @Deprecated
     public ToolsetBuilder fieldAdapter(FieldAdapterFactory fieldAdapter) {
         return fieldAdapters(fieldAdapter);
     }
 
     /**
-     * Adds custom field adapter factories. Mechanisms and custom adapters are tried in the order of adding; for every
-     * field the first one able to access it is used.
+     * Adds custom field adapter factories. Mechanisms and custom adapters are tried in the order of adding.
+     * Generated copiers bypass custom adapters, see {@link #fieldAdapter(FieldAdapterFactory)}.
      *
      * @param fieldAdapters field adapter factories in order of preference
      * @return same builder instance
+     * @deprecated field adapters are an internal part of the cloner and leave the API in 3.0. Choose the mechanisms by
+     *     {@link #fieldAccess(FieldAccess...)}; to copy or to change values in your own way, use an
+     *     {@link ObjectCopier} of the class or a field action.
      */
+    @Deprecated
     public ToolsetBuilder fieldAdapters(FieldAdapterFactory... fieldAdapters) {
         Checks.elementsNotNull(fieldAdapters, "fieldAdapters");
         List<Mechanism<FieldAdapterFactory>> list = fieldAdapterList();

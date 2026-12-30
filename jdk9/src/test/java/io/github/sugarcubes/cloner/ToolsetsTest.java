@@ -30,6 +30,7 @@ import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 
+@SuppressWarnings("deprecation")
 class ToolsetsTest {
 
     static class Counted {
@@ -151,6 +152,26 @@ class ToolsetsTest {
         Assertions.assertInstanceOf(UnsafeFieldAdapterImpl.class,
             toolset.getFieldAdapterFactory().newAdapter(value).get());
         Assertions.assertEquals(Collections.singletonList("first"), asked);
+    }
+
+    /**
+     * The limitation documented at {@link ToolsetBuilder#fieldAdapter(FieldAdapterFactory)}.
+     */
+    @Test
+    void customAdapterGetsAllFieldsWithoutGeneratedCopiers() {
+        FieldAdapterFactory reflection = Toolsets.reflection().getFieldAdapterFactory();
+        List<String> asked = new ArrayList<>();
+        Toolset toolset = Toolsets.builder()
+            .fieldAdapter(field -> {
+                asked.add(field.getName());
+                return reflection.newAdapter(field);
+            })
+            .build();
+
+        Counted clone = Cloners.builder().toolset(toolset).generatedCopiers(false).build().clone(new Counted(7));
+
+        Assertions.assertEquals(7, clone.value);
+        Assertions.assertTrue(asked.contains("value"), asked.toString());
     }
 
     @Test

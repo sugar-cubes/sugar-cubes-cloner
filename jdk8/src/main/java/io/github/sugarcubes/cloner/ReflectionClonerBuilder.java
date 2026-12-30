@@ -557,7 +557,8 @@ public final class ReflectionClonerBuilder {
     /**
      * Enables or disables generated copiers. A class copied by its fields gets a generated copier when it is copied
      * for the first time: a class with the private access of the copied class, which reads all fields and writes
-     * non-final ones directly, bypassing the field access of the toolset; final fields are written by the toolset.
+     * non-final ones directly, bypassing the field access of the toolset; final fields are written by method handles or
+     * by the toolset, depending on the JDK.
      * Generated classes are shared by cloners with the same field policies. Needs the ClassFile API (JDK 24+) or ASM on
      * the classpath; classes which cannot get a generated copier (e.g. JDK classes, whose class loader does not see the
      * cloner) are copied as usual. Enabled by default.

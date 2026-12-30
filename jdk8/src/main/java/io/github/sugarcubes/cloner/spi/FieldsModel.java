@@ -25,6 +25,8 @@ import java.util.Optional;
  * to allocate an instance and to read and write the fields declared by the type itself; what and how to copy is
  * decided by the caller.
  *
+ * <p>An internal part of the cloner, not an extension point: leaves the API in 3.0.</p>
+ *
  * @param <T> type
  * @author Maxim Butov
  */
