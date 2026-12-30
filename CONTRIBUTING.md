@@ -288,7 +288,9 @@ GitHub release runs it again: a draft or a pre-release does not change the root.
 
 [CHANGELOG.md](CHANGELOG.md) follows [Common Changelog](https://common-changelog.org): it is written for the users
 by hand when a version is released, the commits are its source, not its content. Changes are grouped into Changed,
-Added, Removed and Fixed, breaking changes are prefixed with **Breaking:**.
+Added, Removed and Fixed, breaking changes are prefixed with **Breaking:**. The headings have no dates: those are on
+the page of the [releases](https://github.com/sugar-cubes/sugar-cubes-cloner/releases). The section of the next version
+is marked `- Unreleased`.
 
 ## Versions
 
@@ -341,12 +343,12 @@ uploading it, `publishAllPublicationsToProjectLocalRepository` publishes to the 
 
 ### Releasing
 
-1. Set the release date in the section of the version in CHANGELOG.md and the version in README.md and
+1. Remove the mark `- Unreleased` of the version in CHANGELOG.md, set the version in README.md and
    examples/README.md, check that `docs/src/resources/llms.txt`, which summarizes the API for AI agents, is in line
    with the changes; commit it to `main`. The documentation takes the version from the tag.
 2. Tag the commit: `git tag v2.0.0 && git push origin v2.0.0`. The workflow refuses a tag whose section of
-   CHANGELOG.md is missing or empty, and the tag of a release, not a pre-release, whose section has no date or whose
-   version README.md and examples/README.md do not name.
+   CHANGELOG.md is missing or empty, and the tag of a release, not a pre-release, whose section is still marked
+   `- Unreleased` or whose version README.md and examples/README.md do not name.
 3. Check the deployment in the Central Portal and publish it. Until the release is on Maven Central, the API check of
    every commit after the tag fails: its baseline is the released version, which is not there yet. Publish before the
    next push to `main`; delete the tag of a release which is abandoned.
