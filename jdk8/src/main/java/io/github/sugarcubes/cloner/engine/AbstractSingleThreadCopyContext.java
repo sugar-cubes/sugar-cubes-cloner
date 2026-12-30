@@ -173,17 +173,37 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     private ValuesDriver driver;
 
     /**
-     * See {@link #walkMemo()}, created by the first walk: the work which a copy queues counts only for the values
-     * remembered, see {@link WalkMemo#progressed()}.
+     * The search for what the values reference, see {@link #completeDeeply(CloneSlot)}, created by the first walk.
      */
-    WalkMemo walkMemo;
+    private Regions regions;
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Every reference is followed once in a copy, see {@link Regions}.</p>
+     */
+    @Override
+    void completeDeeply(CloneSlot start) throws Exception {
+        if (regions == null) {
+            References references = references();
+            if (references == null) {
+                return;
+            }
+            regions = new Regions(this, references);
+        }
+        regions.complete(start);
+    }
 
     @Override
-    WalkMemo walkMemo() {
-        if (walkMemo == null) {
-            walkMemo = new WalkMemo();
+    void doneForWalk(CloneSlot slot) {
+        regions.done(slot);
+    }
+
+    @Override
+    void forgetWalks() {
+        if (regions != null) {
+            regions.forget();
         }
-        return walkMemo;
     }
 
     @HotPath

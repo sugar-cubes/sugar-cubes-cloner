@@ -70,6 +70,11 @@ abstract class CloneSlot {
     static final int DEEPLY_COMPLETED = 32;
 
     /**
+     * See {@link #waitedByWalk()}.
+     */
+    static final int WAITED_BY_WALK = 64;
+
+    /**
      * The original object, the key of the slot in a {@link SlotMap}; final, so a slot published by a race is seen
      * with its original.
      */
@@ -219,6 +224,23 @@ abstract class CloneSlot {
      */
     void deeplyCompleted() {
         state |= DEEPLY_COMPLETED;
+    }
+
+    /**
+     * A walk which completes what a value references waits for this object, being created or completed, see
+     * {@link Regions}: the context tells the walk when it is done.
+     */
+    void waitedByWalk() {
+        state |= WAITED_BY_WALK;
+    }
+
+    /**
+     * Tells whether a walk waits for this object.
+     *
+     * @return {@code true} if a walk waits
+     */
+    boolean isWaitedByWalk() {
+        return is(WAITED_BY_WALK);
     }
 
     boolean isClaimable() {

@@ -91,6 +91,8 @@
             <property name="violationSuppressXPath" value="self::ClassDeclaration[@SimpleName = (
                 (: accepted, hot :) 'AbstractCopyContext', 'ParallelCopyContext', 'ParallelTasks', 'CloneSlot',
                 'ConcurrentCloneSlot',
+                (: accepted, the methods of the copy context for one thread :) 'AbstractSingleThreadCopyContext',
+                (: accepted, one algorithm on one state, in small steps :) 'Regions', 'ValuesDriver',
                 (: accepted, the methods of CopierProvider and the reads of the builder :) 'ReflectionCopierProvider',
                 (: accepted, API :) 'RegistrationContext', 'ReflectionClonerBuilder', 'ToolsetBuilder', 'UnsafeBridge',
                 'SunMiscUnsafeBridge', 'JdkInternalMiscUnsafeBridge9', 'CodeEmitter', 'Emitter', 'CodeLengthBound',

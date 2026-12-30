@@ -1,0 +1,388 @@
+/*
+ * Copyright 2017-2026 the original author or authors.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.github.sugarcubes.cloner;
+
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+/**
+ * Random graphs of records, immutable lists and mutable objects: the constructors of the records check that everything
+ * they reference is complete, on both sides of the depth from which the objects created from values are created without
+ * recursion; the time grows with the size of the graph, not faster.
+ */
+class RecordGraphsTest {
+
+    /**
+     * {@code AbstractCopyContext.MAX_CREATION_DEPTH}.
+     */
+    private static final int DEPTH = 64;
+
+    private static final int GRAPHS = 2000;
+
+    /**
+     * Copied by its fields.
+     */
+    static final class Node {
+
+        Object first;
+
+        Object second;
+
+    }
+
+    /**
+     * Copied by its fields, which are final.
+     */
+    static final class FinalNode {
+
+        final Object first;
+
+        final Object second;
+
+        FinalNode(Object first, Object second) {
+            this.first = first;
+            this.second = second;
+        }
+
+    }
+
+    /**
+     * A constructor met an object which is not complete.
+     */
+    static final class IncompleteException extends RuntimeException {
+
+        private static final long serialVersionUID = 1L;
+
+        IncompleteException(Object holder) {
+            super("Incomplete " + holder.getClass().getName());
+        }
+
+    }
+
+    /**
+     * The constructors check their components in a graph without cycles only.
+     */
+    private static final ThreadLocal<Boolean> CHECKED = ThreadLocal.withInitial(() -> false);
+
+    record One(Object value) {
+
+        One {
+            check(this, value);
+        }
+
+    }
+
+    record Two(Object first, Object second) {
+
+        Two {
+            check(this, first);
+            check(this, second);
+        }
+
+    }
+
+    private static void check(Object holder, Object component) {
+        if (!CHECKED.get()) {
+            return;
+        }
+        if (component == null) {
+            throw new IncompleteException(holder);
+        }
+        Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        Deque<Object> queue = new ArrayDeque<>(List.of(component));
+        for (Object object; (object = queue.poll()) != null; ) {
+            if (seen.add(object)) {
+                for (Object reference : references(object)) {
+                    if (reference == null) {
+                        throw new IncompleteException(object);
+                    }
+                    queue.add(reference);
+                }
+            }
+        }
+    }
+
+    /**
+     * No object of a graph is without references, but the numbers: a container without elements is not filled yet.
+     */
+    private static Collection<?> references(Object object) {
+        if (object instanceof Node node) {
+            return Arrays.asList(node.first, node.second);
+        }
+        if (object instanceof FinalNode node) {
+            return Arrays.asList(node.first, node.second);
+        }
+        if (object instanceof One one) {
+            return Collections.singletonList(one.value);
+        }
+        if (object instanceof Two two) {
+            return Arrays.asList(two.first, two.second);
+        }
+        if (object instanceof Object[] array) {
+            return Arrays.asList(array);
+        }
+        if (object instanceof Integer) {
+            return List.of();
+        }
+        Collection<?> elements = object instanceof Map<?, ?> map ? map.values() : (Collection<?>) object;
+        return elements.isEmpty() ? Collections.singletonList(null) : elements;
+    }
+
+    /**
+     * Creates a graph whose every object references objects created before it, mostly the last ones.
+     */
+    private static Object graph(Random random, boolean cyclic) {
+        List<Object> all = new ArrayList<>(List.of(1));
+        List<Node> nodes = new ArrayList<>();
+        int near = 1 + random.nextInt(6);
+        int kinds = 4 + random.nextInt(5);
+        Supplier<Object> any = () -> all.get(random.nextInt(4) == 0 ? random.nextInt(all.size())
+            : Math.max(0, all.size() - 1 - random.nextInt(near)));
+        for (int size = 5 + random.nextInt(100); size > 0; size--) {
+            all.add(switch (random.nextInt(kinds)) {
+                case 0 -> new One(any.get());
+                case 1 -> new Two(any.get(), any.get());
+                case 2 -> new ArrayList<>(List.of(any.get(), any.get()));
+                case 3 -> {
+                    Node node = new Node();
+                    node.first = any.get();
+                    node.second = any.get();
+                    nodes.add(node);
+                    yield node;
+                }
+                case 4 -> List.of(any.get(), any.get());
+                case 5 -> new Object[] {any.get(), any.get()};
+                case 6 -> new FinalNode(any.get(), any.get());
+                case 7 -> new LinkedHashMap<>(Map.of(size, any.get()));
+                default -> throw new IllegalStateException();
+            });
+        }
+        for (int k = 1 + random.nextInt(4); cyclic && !nodes.isEmpty() && k > 0; k--) {
+            nodes.get(random.nextInt(nodes.size())).second = all.get(all.size() - 1 - random.nextInt(near));
+        }
+        return all.get(all.size() - 1);
+    }
+
+    private static void assertSameShape(Object original, Object clone, String name) {
+        Map<Object, Object> clones = new IdentityHashMap<>();
+        Deque<Object[]> queue = new ArrayDeque<>();
+        queue.add(new Object[] {original, clone});
+        for (Object[] pair; (pair = queue.poll()) != null; ) {
+            Assertions.assertNotNull(pair[1], name);
+            Assertions.assertSame(pair[0].getClass(), pair[1].getClass(), name);
+            Object known = pair[0] instanceof Integer ? pair[1] : clones.put(pair[0], pair[1]);
+            if (known != null) {
+                Assertions.assertTrue(known == pair[1], name);
+                continue;
+            }
+            List<?> originals = List.copyOf(references(pair[0]));
+            List<Object> copies = new ArrayList<>(references(pair[1]));
+            Assertions.assertEquals(originals.size(), copies.size(), name);
+            for (int k = 0; k < originals.size(); k++) {
+                queue.add(new Object[] {originals.get(k), copies.get(k)});
+            }
+        }
+    }
+
+    private static Object nested(Object graph, int depth) {
+        Object result = graph;
+        for (int k = 0; k < depth; k++) {
+            result = new One(result);
+        }
+        return result;
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void constructorsGetCompleteComponentsAtAnyDepth(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        for (int seed = 0; seed < GRAPHS; seed++) {
+            for (int depth : new int[] {0, DEPTH - 1, DEPTH, DEPTH + 6}) {
+                String name = "seed " + seed + ", depth " + depth;
+                Object original = nested(graph(new Random(seed), false), depth);
+                CHECKED.set(true);
+                Object clone;
+                try {
+                    clone = Assertions.assertDoesNotThrow(() -> cloner.clone(original), name);
+                }
+                finally {
+                    CHECKED.remove();
+                }
+                assertSameShape(original, clone, name);
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void cycleIsClonedOrReportedAtAnyDepth(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        for (int seed = 0; seed < GRAPHS; seed++) {
+            for (int depth : new int[] {0, DEPTH - 1, DEPTH, DEPTH + 6}) {
+                String name = "seed " + seed + ", depth " + depth;
+                Object original = nested(graph(new Random(seed), true), depth);
+                Object clone;
+                try {
+                    clone = cloner.clone(original);
+                }
+                catch (ClonerException e) {
+                    Assertions.assertTrue(e.getMessage().contains("part of a reference cycle"), () -> name + ": " + e);
+                    continue;
+                }
+                assertSameShape(original, clone, name);
+            }
+        }
+    }
+
+    /**
+     * A part of a list, an item and what it references, and the holder of the list.
+     */
+    record Tag(String name) {
+    }
+
+    /**
+     * Copied by its fields.
+     */
+    static final class Item {
+
+        Tag tag;
+
+    }
+
+    /**
+     * Reads the tags of its items.
+     */
+    record Group(List<Object> members, String tags) {
+
+        Group(List<Object> members) {
+            this(members, null);
+        }
+
+        Group {
+            StringBuilder text = new StringBuilder();
+            for (Object member : members) {
+                text.append(member instanceof Item item ? item.tag.name() : "-");
+            }
+            tags = text.toString();
+        }
+
+    }
+
+    record Link(Object head, Link tail) {
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void componentCompletedAfterItWasCopiedIsCompleteWithWhatItReferences(CloningMode mode) {
+        for (int length : new int[] {10, DEPTH, DEPTH + 1, DEPTH + 2, 100}) {
+            Tag tag = new Tag("t");
+            Item item = new Item();
+            item.tag = tag;
+            Group group = new Group(new ArrayList<>(List.of(item, new Tag("other"))));
+            Link chain = new Link(new ArrayList<>(List.of(tag, group)), null);
+            for (int k = 1; k < length; k++) {
+                chain = new Link("x", chain);
+            }
+
+            Link clone = Cloners.builder().mode(mode).build().clone(chain);
+
+            while (clone.tail() != null) {
+                clone = clone.tail();
+            }
+            Assertions.assertEquals("t-", ((Group) ((List<?>) clone.head()).get(1)).tags(), "length " + length);
+        }
+    }
+
+    /**
+     * Creates a graph of equal parts of a few random objects, which reference each other, the holder of the parts and
+     * the list of the parts.
+     */
+    private static Object parts(int seed, int count) {
+        Node holder = new Node();
+        List<Object> list = new ArrayList<>();
+        holder.first = list;
+        holder.second = holder;
+        int size = 1 + new Random(seed).nextInt(4);
+        for (int part = 0; part < count; part++) {
+            Random random = new Random(seed);
+            List<Object> objects = new ArrayList<>(List.of(holder, list));
+            Supplier<Object> any = () -> objects.get(random.nextInt(objects.size()));
+            Node node = new Node();
+            node.first = holder;
+            objects.add(node);
+            for (int k = 0; k < size; k++) {
+                Object target = any.get();
+                objects.add(switch (random.nextInt(6)) {
+                    case 0 -> new One(target);
+                    case 1 -> new Two(target, any.get());
+                    case 2 -> new ArrayList<>(Arrays.asList(target));
+                    case 3 -> List.of(target);
+                    case 4 -> new Object[] {target};
+                    case 5 -> (Supplier<Object>) () -> target;
+                    default -> throw new IllegalStateException();
+                });
+            }
+            node.second = objects.get(objects.size() - 1);
+            list.add(objects.get(2 + random.nextInt(objects.size() - 2)));
+        }
+        return holder;
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void timeGrowsWithTheSizeOfTheGraph(CloningMode mode) {
+        List<TraversalAlgorithm> traversals = mode == CloningMode.SEQUENTIAL ? List.of(TraversalAlgorithm.values())
+            : List.of(TraversalAlgorithm.DEPTH_FIRST);
+        for (TraversalAlgorithm traversal : traversals) {
+            ReflectionClonerBuilder builder = Cloners.builder().mode(mode);
+            if (mode == CloningMode.SEQUENTIAL) {
+                builder.traversalAlgorithm(traversal);
+            }
+            Cloner cloner = builder.build();
+            int cloned = 0;
+            for (int seed = 0; seed < 100; seed++) {
+                Object original = parts(seed, 4000);
+                try {
+                    // a few milliseconds; if every record walked its holder again, seconds to hours
+                    Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original),
+                        traversal + ", seed " + seed);
+                    cloned++;
+                }
+                catch (ClonerException e) {
+                    Assertions.assertTrue(e.getMessage().contains("part of a reference cycle"), e::toString);
+                }
+            }
+            Assertions.assertTrue(cloned > 50, traversal + ": cloned " + cloned);
+        }
+    }
+
+}

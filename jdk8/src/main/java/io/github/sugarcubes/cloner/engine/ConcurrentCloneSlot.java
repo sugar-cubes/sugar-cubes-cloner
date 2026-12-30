@@ -35,7 +35,7 @@ final class ConcurrentCloneSlot extends CloneSlot {
     /**
      * Bit of {@link #published} after the flags of the state: the clone is set.
      */
-    private static final int HAS_CLONE = DEEPLY_COMPLETED << 1;
+    private static final int HAS_CLONE = WAITED_BY_WALK << 1;
 
     /**
      * The flags of the state and {@link #HAS_CLONE}, written under the monitor after every change: a thread which reads
