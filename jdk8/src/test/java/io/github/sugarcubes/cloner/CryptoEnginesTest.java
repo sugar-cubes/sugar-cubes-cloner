@@ -17,11 +17,18 @@ package io.github.sugarcubes.cloner;
 
 import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
+import java.security.Security;
+import java.security.Signature;
 import java.util.Arrays;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import javax.crypto.Cipher;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
@@ -158,6 +165,66 @@ class CryptoEnginesTest {
         mac.update(REST);
 
         Assertions.assertArrayEquals(mac.doFinal(), clone.doFinal());
+    }
+
+    /**
+     * The clone of an engine of any provider of the JVM goes on by itself, or the engine is refused: a state in native
+     * memory would be shared.
+     */
+    @Test
+    void ciphersOfEveryProviderAreCopiedOrRefused() throws Exception {
+        for (Provider provider : Security.getProviders()) {
+            for (String algorithm : new String[] {"AES/CBC/PKCS5Padding", "AES/CTR/NoPadding", "AES/GCM/NoPadding"}) {
+                Cipher cipher;
+                try {
+                    cipher = Cipher.getInstance(algorithm, provider);
+                    cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(new byte[16], "AES"));
+                }
+                catch (GeneralSecurityException e) {
+                    // not of this provider
+                    continue;
+                }
+                cipher.update(FIRST);
+                String name = provider.getName() + " " + algorithm;
+                Cipher clone;
+                try {
+                    clone = Cloners.clone(cipher);
+                }
+                catch (UncopyableObjectException e) {
+                    Assertions.assertTrue(e.getMessage().contains("native memory"), name + ": " + e.getMessage());
+                    continue;
+                }
+                Assertions.assertArrayEquals(clone.doFinal(REST), cipher.doFinal(REST), name);
+            }
+        }
+    }
+
+    @Test
+    void signaturesOfEveryProviderAreCopiedOrRefused() throws Exception {
+        KeyPair keys = KeyPairGenerator.getInstance("RSA").generateKeyPair();
+        for (Provider provider : Security.getProviders()) {
+            Signature signature;
+            try {
+                signature = Signature.getInstance("SHA256withRSA", provider);
+                signature.initSign(keys.getPrivate());
+            }
+            catch (GeneralSecurityException e) {
+                // not of this provider
+                continue;
+            }
+            signature.update(FIRST);
+            Signature clone;
+            try {
+                clone = Cloners.clone(signature);
+            }
+            catch (UncopyableObjectException e) {
+                Assertions.assertTrue(e.getMessage().contains("native memory"), provider + ": " + e.getMessage());
+                continue;
+            }
+            clone.update(REST);
+            signature.update(REST);
+            Assertions.assertArrayEquals(clone.sign(), signature.sign(), provider.getName());
+        }
     }
 
     @Test

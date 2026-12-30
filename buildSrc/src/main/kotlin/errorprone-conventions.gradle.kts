@@ -35,7 +35,9 @@ val errorproneMain = tasks.register<JavaCompile>("errorproneMain") {
             listOf("--system", home.path)
         }
         else {
-            listOf("-bootclasspath", home.resolve("jre/lib/rt.jar").path)
+            listOf("-bootclasspath", listOf("rt.jar", "jce.jar").joinToString(File.pathSeparator) {
+                home.resolve("jre/lib/$it").path
+            })
         }
     })
     options.annotationProcessorPath = errorprone

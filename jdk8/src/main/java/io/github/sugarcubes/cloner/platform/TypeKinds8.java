@@ -145,6 +145,18 @@ class TypeKinds8 implements TypeKinds {
     ));
 
     /**
+     * Prefix of the names of the classes of the provider OpenJCEPlus of the JDKs of IBM, whose engines keep the ids of
+     * native contexts of their operations. Its keys and key generators have no operation in progress.
+     */
+    private static final String OPEN_JCE_PLUS = "com.ibm.crypto.plus.provider.";
+
+    /**
+     * Engines of cryptography which keep the state of an operation.
+     */
+    private static final List<Class<?>> CRYPTO_ENGINES = unmodifiableList(javax.crypto.CipherSpi.class,
+        java.security.SignatureSpi.class, javax.crypto.KeyAgreementSpi.class);
+
+    /**
      * Objects of the running JVM with all their subtypes, shared: class loaders, reflection objects, keys of
      * thread-local and class values. Their identity is what matters, a copy would be another object. Also generators
      * of secure random numbers and resource bundles.
@@ -366,7 +378,7 @@ class TypeKinds8 implements TypeKinds {
                 return ClassUtils.isJdkClass(type);
             }
         }
-        return false;
+        return name.startsWith(OPEN_JCE_PLUS) && isSubtype(type, CRYPTO_ENGINES);
     }
 
     private static boolean isListedImmutable(Class<?> type) {

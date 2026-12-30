@@ -99,8 +99,9 @@ waiting for it, is not copied, also when the graph has only the `readLock()` or 
 unlock.
 
 On OpenJ9 a `Cipher` (AES in the modes CBC and GCM, ChaCha20) and a `Signature` of elliptic curves keep the state
-of the operation in native memory, which a copy by fields does not reach: they are not copied. On HotSpot their state
-is in their fields, and they are copied.
+of the operation in native memory, which a copy by fields does not reach: they are not copied, nor are the ciphers, the
+signatures and the key agreements of the provider OpenJCEPlus of IBM Semeru. On HotSpot the state is in the fields, and
+they are copied.
 
 A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
 `.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.
