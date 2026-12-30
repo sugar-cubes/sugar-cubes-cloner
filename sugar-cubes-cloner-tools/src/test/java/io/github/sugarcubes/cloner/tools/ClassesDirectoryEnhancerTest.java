@@ -64,6 +64,19 @@ class ClassesDirectoryEnhancerTest {
     }
 
     @Test
+    void superclassMayBeEnhancedBeforeByOtherMasks(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        List<String> warnings = new ArrayList<>();
+        for (String name : new String[] {"Line", "DiscountLine"}) {
+            ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(),
+                Collections.singletonList(Samples.PACKAGE + "." + name), warnings::add);
+
+            Assertions.assertEquals(1, report.count(Status.ENHANCED), report.toString());
+        }
+        Assertions.assertEquals(Collections.emptyList(), warnings);
+    }
+
+    @Test
     void enhancedClassesAreClonedByCopyConstructors(@TempDir Path dir) throws Exception {
         Samples.copyClasses(dir);
         ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });

@@ -39,6 +39,7 @@ import com.acme.model.Base;
 import com.acme.model.Derived;
 import com.acme.model.Legacy;
 import com.acme.model.Line;
+import com.acme.model.OfLibrary;
 import com.acme.model.Order;
 import com.acme.other.LateLoaded;
 import com.acme.other.Unlisted;
@@ -62,7 +63,8 @@ class CopyConstructorAgentTest {
 
     @Test
     void listedClassesGetCopyConstructors() {
-        for (Class<?> type : Arrays.asList(Base.class, Base.Primitives.class, Order.class, Line.class)) {
+        for (Class<?> type : Arrays.asList(Base.class, Base.Primitives.class, Order.class, Line.class,
+            OfLibrary.class)) {
             Assertions.assertTrue(CopyConstructorChecks.hasCopyConstructor(type), type.getName());
         }
         // not listed, and listed but with a superclass without a copy constructor

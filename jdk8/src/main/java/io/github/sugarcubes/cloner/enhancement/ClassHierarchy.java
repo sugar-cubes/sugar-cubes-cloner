@@ -195,17 +195,18 @@ public abstract class ClassHierarchy {
     }
 
     /**
-     * Tells whether the class has a copy constructor or gets it in this enhancement.
+     * Tells whether the class has a copy constructor or gets it in this enhancement. An enhanced class may have it
+     * already without matching the masks, e.g. a class of a library loaded with the agent.
      *
      * @param name internal name
      * @return {@code true} if instances of subclasses can call it
      */
     public boolean hasCopyConstructor(String name) {
-        if (isLocal(name)) {
-            return isTarget(name) && !problem(name).isPresent();
-        }
         ClassInfo info = find(name);
-        return info != null && info.hasCopyConstructor();
+        if (info == null) {
+            return false;
+        }
+        return info.hasCopyConstructor() || (isLocal(name) && isTarget(name) && !problem(name).isPresent());
     }
 
     /**
