@@ -15,6 +15,10 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.ArrayDeque;
+import java.util.Arrays;
+import java.util.Deque;
+
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.TypePolicy;
@@ -33,12 +37,40 @@ public class AnnotatedTypeCopyPolicy implements CopyPolicy<Class<?>> {
             return annotation.value();
         }
         for (Class<?> t = type; (t = t.getSuperclass()) != null; ) {
-            annotation = t.getDeclaredAnnotation(TypePolicy.class);
-            if (annotation != null && annotation.applyToSubtypes()) {
-                return annotation.value();
+            CopyAction action = actionForSubtypes(t);
+            if (action != null) {
+                return action;
+            }
+        }
+        for (Class<?> t = type; t != null; t = t.getSuperclass()) {
+            CopyAction action = actionOfInterfaces(t);
+            if (action != null) {
+                return action;
             }
         }
         return CopyAction.DEFAULT;
+    }
+
+    /**
+     * Returns the action of the nearest annotated interface among those which the type declares and their super
+     * interfaces.
+     */
+    private static CopyAction actionOfInterfaces(Class<?> type) {
+        Deque<Class<?>> interfaces = new ArrayDeque<>(Arrays.asList(type.getInterfaces()));
+        while (!interfaces.isEmpty()) {
+            Class<?> next = interfaces.remove();
+            CopyAction action = actionForSubtypes(next);
+            if (action != null) {
+                return action;
+            }
+            interfaces.addAll(Arrays.asList(next.getInterfaces()));
+        }
+        return null;
+    }
+
+    private static CopyAction actionForSubtypes(Class<?> type) {
+        TypePolicy annotation = type.getDeclaredAnnotation(TypePolicy.class);
+        return annotation != null && annotation.applyToSubtypes() ? annotation.value() : null;
     }
 
 }

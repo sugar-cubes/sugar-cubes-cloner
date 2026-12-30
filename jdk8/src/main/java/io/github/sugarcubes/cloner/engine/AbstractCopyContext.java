@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
+import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -81,6 +82,11 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Tasks invoked when the whole graph is copied, created on the first task.
      */
     private List<Callable<?>> afterCopy;
+
+    /**
+     * The last failure, with the object where it arose. Volatile: a helper thread of the parallel mode may have failed.
+     */
+    private volatile Failure failure;
 
     /**
      * Creates context with specified copier provider, clones map and predefined cloned objects.
@@ -728,7 +734,7 @@ public abstract class AbstractCopyContext implements CopyContext {
                 : createSinglePhase(original, copier, slot);
         }
         catch (Throwable e) {
-            failure(e);
+            failure(original, e);
             throw e;
         }
         finally {
@@ -962,11 +968,11 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
         catch (UncopyableObjectException e) {
             e.addHolder(original.getClass());
-            failure(e);
+            failure(original, e);
             throw e;
         }
         catch (Throwable e) {
-            failure(e);
+            failure(original, e);
             throw e;
         }
         finally {
@@ -978,11 +984,58 @@ public abstract class AbstractCopyContext implements CopyContext {
 
     /**
      * Learns of a failure of a copy, before the slot of the object is marked failed and the objects waiting for it
-     * fail with {@link #failed(Object)}.
+     * fail with {@link #failed(Object)}. Remembers the type of the object which has failed first, for the message.
      *
+     * @param original original object
      * @param e failure
      */
-    void failure(Throwable e) {
+    void failure(Object original, Throwable e) {
+        Failure known = failure;
+        if (known == null || known.cause != e) {
+            failure = new Failure(original, e);
+        }
+    }
+
+    /**
+     * Returns the exception thrown by the cloner for the failure of a copy, with the type of the object which could not
+     * be copied.
+     *
+     * @param e failure
+     * @return exception, the failure itself if it is one of the cloner
+     */
+    ClonerException toClonerException(Exception e) {
+        if (e instanceof ClonerException) {
+            return (ClonerException) e;
+        }
+        Failure known = failure;
+        return known != null && known.cause == e ? known.exception() : new ClonerException(e);
+    }
+
+    /**
+     * Failure of the copy of an object.
+     */
+    private static final class Failure {
+
+        private static final String NULL_ELEMENT = ". Does a setting clear its elements (CopyAction.CLEAR), which it does "
+            + "not accept as null? Share them (CopyAction.ORIGINAL), or set a copier for the collection.";
+
+        private final Object original;
+
+        private final Throwable cause;
+
+        Failure(Object original, Throwable cause) {
+            this.original = original;
+            this.cause = cause;
+        }
+
+        ClonerException exception() {
+            boolean nullElement = cause instanceof NullPointerException
+                && (original instanceof Collection || original instanceof Map);
+            String remedy = nullElement ? NULL_ELEMENT : "";
+            return new ClonerException(String.format("Cannot copy an object of %s: %s%s", original.getClass(), cause,
+                remedy), cause);
+        }
+
     }
 
     /**

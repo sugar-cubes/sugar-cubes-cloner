@@ -65,16 +65,33 @@ final class ToolsetMechanisms {
 
         final String description;
 
+        /**
+         * Whether the mechanism reads or writes memory by {@code Unsafe}.
+         */
+        final boolean unsafeMemoryAccess;
+
         final Function<Context, T> factory;
 
         /**
-         * Creates the mechanism.
+         * Creates the mechanism which does not access memory by {@code Unsafe}.
          *
          * @param description description of the mechanism
          * @param factory creates the mechanism in the context
          */
         Mechanism(String description, Function<Context, T> factory) {
+            this(description, false, factory);
+        }
+
+        /**
+         * Creates the mechanism.
+         *
+         * @param description description of the mechanism
+         * @param unsafeMemoryAccess whether the mechanism reads or writes memory by {@code Unsafe}
+         * @param factory creates the mechanism in the context
+         */
+        Mechanism(String description, boolean unsafeMemoryAccess, Function<Context, T> factory) {
             this.description = description;
+            this.unsafeMemoryAccess = unsafeMemoryAccess;
             this.factory = factory;
         }
 

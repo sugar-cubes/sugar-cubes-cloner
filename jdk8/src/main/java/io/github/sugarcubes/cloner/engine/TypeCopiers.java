@@ -17,7 +17,6 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Modifier;
-import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
@@ -158,16 +157,13 @@ final class TypeCopiers {
     }
 
     /**
-     * Tells whether values of the declared type are of this very class: a final class or an enum whose constants
-     * have no bodies.
+     * Tells whether values of the declared type are of this very class: a final class. An enum whose constants have no
+     * bodies is final too; the constants themselves are not known until the enum is initialized.
      *
      * @param type declared type
      * @return {@code true} if all values of the type are of this class
      */
     static boolean isExact(Class<?> type) {
-        if (type.isEnum()) {
-            return Arrays.stream(type.getEnumConstants()).allMatch(constant -> constant.getClass() == type);
-        }
         return Modifier.isFinal(type.getModifiers());
     }
 

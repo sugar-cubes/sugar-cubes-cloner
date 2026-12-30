@@ -247,6 +247,8 @@ final class ValuesDriver {
             }
         }
         catch (Throwable e) {
+            Frame frame = frames.peek();
+            context.failure((frame != null ? frame : root).original, e);
             failed(e);
             throw e;
         }

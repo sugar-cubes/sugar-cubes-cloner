@@ -181,7 +181,7 @@ Classes can carry their own rules:
 public class Settings { ... }
 
 @TypePolicy(value = CopyAction.CLEAR, applyToSubtypes = true)
-public abstract class Session { ... }
+public abstract class Session { ... }   // also an interface: its implementations
 
 public class Order {
 

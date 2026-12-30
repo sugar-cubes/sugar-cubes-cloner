@@ -27,6 +27,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.sugarcubes.cloner.fields.ReflectionFieldAdapterImpl;
 import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
+import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 
 class ToolsetsTest {
@@ -181,6 +182,28 @@ class ToolsetsTest {
         Assertions.assertFalse(Toolsets.isAvailable(FieldAccess.NARCISSUS));
         Assertions.assertFalse(Toolsets.isAvailable(ModuleOpening.NARCISSUS));
         Assertions.assertFalse(Toolsets.isAvailable(ModuleOpening.INSTRUMENTATION));
+    }
+
+    @Test
+    void useOfUnsafeIsAPropertyOfTheMechanism() {
+        FieldAdapterFactory reflection = Toolsets.reflection().getFieldAdapterFactory();
+        FieldAdapterFactory custom = new FieldAdapterFactory() {
+
+            @Override
+            public Optional<FieldAdapter> newAdapter(Field field) {
+                return reflection.newAdapter(field);
+            }
+
+            @Override
+            public String toString() {
+                return "UNSAFE_FREE";
+            }
+
+        };
+        Assertions.assertFalse(Toolsets.builder().fieldAdapter(custom).build().usesUnsafeMemoryAccess());
+        Assertions.assertTrue(Toolsets.builder().build().usesUnsafeMemoryAccess());
+        Assertions.assertTrue(Toolsets.builder().fieldAccess(FieldAccess.UNSAFE).build().usesUnsafeMemoryAccess());
+        Assertions.assertFalse(Toolsets.builder().fieldAccess(FieldAccess.REFLECTION).build().usesUnsafeMemoryAccess());
     }
 
 }

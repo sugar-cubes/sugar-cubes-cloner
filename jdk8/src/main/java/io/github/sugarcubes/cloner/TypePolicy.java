@@ -39,7 +39,9 @@ public @interface TypePolicy {
     CopyAction value();
 
     /**
-     * Apply the action to subtypes.
+     * Apply the action to subtypes: the subclasses, and the implementations of an interface. The annotation of the class
+     * itself has priority, then the one of the nearest superclass, then those of the interfaces, of the class and of
+     * its superclasses, nearest first.
      *
      * @return apply for subtypes
      */

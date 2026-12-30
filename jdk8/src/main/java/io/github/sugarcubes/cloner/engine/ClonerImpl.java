@@ -77,7 +77,7 @@ public class ClonerImpl implements Cloner {
         if (object == null) {
             return null;
         }
-        ObjectCopier<T> copier = copierProvider.getCopier(object);
+        ObjectCopier<T> copier = copierOf(object);
         if (copier == ObjectCopier.NOOP) {
             return object;
         }
@@ -97,11 +97,28 @@ public class ClonerImpl implements Cloner {
                 catch (StackOverflowError e) {
                     throw tooDeep(e);
                 }
+                catch (Exception e) {
+                    throw context.toClonerException(e);
+                }
                 finally {
                     context.release();
                 }
             }
         );
+    }
+
+    @HotPath
+    private <T> ObjectCopier<T> copierOf(T object) {
+        try {
+            return copierProvider.getCopier(object);
+        }
+        catch (ClonerException e) {
+            throw e;
+        }
+        catch (RuntimeException e) {
+            // a policy or a predicate of the application
+            throw new ClonerException(e);
+        }
     }
 
     /**

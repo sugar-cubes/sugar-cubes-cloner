@@ -117,7 +117,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
     }
 
     @Override
-    void failure(Throwable e) {
+    void failure(Object original, Throwable e) {
+        super.failure(original, e);
         tasks.failure(e);
     }
 

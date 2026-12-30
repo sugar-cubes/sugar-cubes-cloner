@@ -49,7 +49,7 @@ final class FieldAccessMechanisms {
      * @return mechanism
      */
     static Mechanism<FieldAdapterFactory> of(FieldAccess variant) {
-        return new Mechanism<>(variant.name(), context -> fieldAdapters(variant, context));
+        return new Mechanism<>(variant.name(), variant == FieldAccess.UNSAFE, context -> fieldAdapters(variant, context));
     }
 
     /**
@@ -61,7 +61,7 @@ final class FieldAccessMechanisms {
         List<Mechanism<FieldAdapterFactory>> list = new ArrayList<>();
         list.add(new Mechanism<>(FieldAccess.REFLECTION.name(),
             context -> ReflectionFieldAdapterImpl.factory(context.reflection)));
-        list.add(new Mechanism<>(FieldAccess.UNSAFE.name() + " if reflection cannot access",
+        list.add(new Mechanism<>(FieldAccess.UNSAFE.name() + " if reflection cannot access", true,
             context -> unsafeIfAvailable(context.unsafe)));
         return list;
     }

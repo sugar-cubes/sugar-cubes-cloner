@@ -25,6 +25,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import io.github.sugarcubes.cloner.engine.AnnotatedTypeCopyPolicy;
+
 class CopyPolicyTest {
 
     /**
@@ -77,6 +79,40 @@ class CopyPolicyTest {
         Assertions.assertSame(shared, clone.get(0));
         Assertions.assertNotSame(original.get(1), clone.get(1));
         Assertions.assertEquals(0, AllEqual.HASH_CODES.get());
+    }
+
+    @TypePolicy(value = CopyAction.ORIGINAL, applyToSubtypes = true)
+    interface Shared {
+    }
+
+    @TypePolicy(CopyAction.CLEAR)
+    interface NotForSubtypes {
+    }
+
+    interface SubShared extends NotForSubtypes, Shared {
+    }
+
+    @TypePolicy(value = CopyAction.CLEAR, applyToSubtypes = true)
+    static class Cleared {
+    }
+
+    static class Implementation implements SubShared {
+    }
+
+    static class SubImplementation extends Implementation {
+    }
+
+    static class ClearedImplementation extends Cleared implements Shared {
+    }
+
+    @Test
+    void annotationOfInterfaceAppliesToImplementations() {
+        CopyPolicy<Class<?>> policy = new AnnotatedTypeCopyPolicy();
+
+        Assertions.assertEquals(CopyAction.ORIGINAL, policy.getAction(Implementation.class));
+        Assertions.assertEquals(CopyAction.ORIGINAL, policy.getAction(SubImplementation.class));
+        Assertions.assertEquals(CopyAction.CLEAR, policy.getAction(ClearedImplementation.class));
+        Assertions.assertEquals(CopyAction.DEFAULT, policy.getAction(ArrayList.class));
     }
 
 }

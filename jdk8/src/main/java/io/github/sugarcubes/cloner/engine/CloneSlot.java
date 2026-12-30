@@ -16,7 +16,6 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.function.Consumer;
@@ -106,9 +105,9 @@ abstract class CloneSlot {
         private List<Subscription> subscriptions;
 
         /**
-         * Slots whose clones this slot waits for, one entry per hole.
+         * Slots whose clones this slot waits for.
          */
-        private CloneSlot[] blockers = NO_SLOTS;
+        private final Holes holes = new Holes();
 
         /**
          * Originals which the copier of the user has asked the context for, {@code null} if none.
@@ -290,7 +289,7 @@ abstract class CloneSlot {
     }
 
     CloneSlot[] getBlockers() {
-        return rare != null ? rare.blockers : NO_SLOTS;
+        return rare != null && !rare.holes.isEmpty() ? rare.holes.toArray() : NO_SLOTS;
     }
 
     TwoPhaseObjectCopier<Object> getCopier() {
@@ -411,11 +410,7 @@ abstract class CloneSlot {
      * @param blocker slot whose clone is waited for
      */
     void addHole(CloneSlot blocker) {
-        Rare rare = rare();
-        CloneSlot[] current = rare.blockers;
-        CloneSlot[] updated = Arrays.copyOf(current, current.length + 1);
-        updated[current.length] = blocker;
-        rare.blockers = updated;
+        rare().holes.add(blocker);
     }
 
     /**
@@ -424,14 +419,12 @@ abstract class CloneSlot {
      * @param blocker slot whose clone has been set
      */
     void holeFilled(CloneSlot blocker) {
-        List<CloneSlot> updated = new ArrayList<>(Arrays.asList(rare.blockers));
-        updated.remove(blocker);
-        rare.blockers = updated.toArray(NO_SLOTS);
+        rare.holes.remove(blocker);
         completeIfNoHoles();
     }
 
     private void completeIfNoHoles() {
-        if (is(SECOND_PHASE_DONE) && getBlockers().length == 0) {
+        if (is(SECOND_PHASE_DONE) && (rare == null || rare.holes.isEmpty())) {
             state |= COMPLETED;
         }
         signalChange();
