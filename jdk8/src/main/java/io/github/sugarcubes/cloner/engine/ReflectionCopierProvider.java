@@ -114,7 +114,7 @@ public final class ReflectionCopierProvider implements CopierProvider {
         this.typeCopiers = new TypeCopiers(toolset, typePolicy, builder.shallows, models, objectChoices::appliesTo);
         this.copiers = builder.caches.create(
             type -> processAction(typePolicy.getAction(type), () -> typeCopiers.find(type)));
-        builder.copiers.forEach(this.copiers::putIfAbsent);
+        builder.copiers.forEach((type, copier) -> this.copiers.putIfAbsent(type, UserCopiers.of(copier)));
         this.customCopierTypes = new HashSet<>(builder.copiers.keySet());
         this.holeFields = new HoleFields(toolset.getFieldAdapterFactory(), builder.caches);
         this.references = new References(toolset.getFieldAdapterFactory(), builder.caches);

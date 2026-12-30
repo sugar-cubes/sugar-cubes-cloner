@@ -15,8 +15,10 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
@@ -235,6 +237,20 @@ final class ConcurrentCloneSlot extends CloneSlot {
     synchronized void holeFilled(CloneSlot blocker) {
         super.holeFilled(blocker);
         publish();
+    }
+
+    @Override
+    synchronized void asked(Object original) {
+        super.asked(original);
+    }
+
+    @Override
+    void forEachAsked(Consumer<Object> action) {
+        List<Object> asked = new ArrayList<>();
+        synchronized (this) {
+            super.forEachAsked(asked::add);
+        }
+        asked.forEach(action);
     }
 
     @Override

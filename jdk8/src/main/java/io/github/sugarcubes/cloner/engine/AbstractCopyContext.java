@@ -377,7 +377,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
             if (walk.walksReferences(k)) {
                 walk.from = k;
-                references.forEach(slot.original, copierOf(slot.original), walk);
+                references.forEach(slot, copierOf(slot.original), walk);
             }
         }
         walk.markDeeplyCompleted();

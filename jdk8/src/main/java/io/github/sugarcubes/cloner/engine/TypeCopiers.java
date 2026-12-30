@@ -256,7 +256,7 @@ final class TypeCopiers {
         Reflection reflection = toolset.getReflection();
         Constructor<? extends ObjectCopier<?>> constructor =
             reflection.makeAccessible(reflection.getDeclaredConstructor(copierClass));
-        return ClonerExceptionUtils.replaceException(() -> constructor.newInstance());
+        return UserCopiers.of(ClonerExceptionUtils.replaceException(() -> constructor.newInstance()));
     }
 
 }

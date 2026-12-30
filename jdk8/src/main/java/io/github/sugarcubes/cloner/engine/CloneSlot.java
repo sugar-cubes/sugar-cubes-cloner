@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -108,6 +109,11 @@ abstract class CloneSlot {
          * Slots whose clones this slot waits for, one entry per hole.
          */
         private CloneSlot[] blockers = NO_SLOTS;
+
+        /**
+         * Originals which the copier of the user has asked the context for, {@code null} if none.
+         */
+        private List<Object> asked;
 
     }
 
@@ -429,6 +435,30 @@ abstract class CloneSlot {
             state |= COMPLETED;
         }
         signalChange();
+    }
+
+    /**
+     * Remembers an original which the copier of the user, copying the object of this slot, has asked the context for.
+     *
+     * @param original original object
+     */
+    void asked(Object original) {
+        Rare rare = rare();
+        if (rare.asked == null) {
+            rare.asked = new ArrayList<>();
+        }
+        rare.asked.add(original);
+    }
+
+    /**
+     * Passes the originals remembered by {@link #asked(Object)} to the action.
+     *
+     * @param action action
+     */
+    void forEachAsked(Consumer<Object> action) {
+        if (rare != null && rare.asked != null) {
+            rare.asked.forEach(action);
+        }
     }
 
     /**

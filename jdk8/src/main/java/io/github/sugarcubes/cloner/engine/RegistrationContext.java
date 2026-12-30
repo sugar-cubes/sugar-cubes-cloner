@@ -53,6 +53,11 @@ public final class RegistrationContext implements PendingFieldContext {
     private List<Hole> holes;
 
     /**
+     * The slot remembers what the copier asks for, see {@link UserCopiers}.
+     */
+    private boolean remembers;
+
+    /**
      * Field of a copy constructor waiting for the clone of its value.
      */
     private static final class Hole {
@@ -102,6 +107,23 @@ public final class RegistrationContext implements PendingFieldContext {
     }
 
     /**
+     * The slot remembers from now on what the copier asks for: it is a copier of the user.
+     */
+    void remember() {
+        remembers = true;
+    }
+
+    /**
+     * Remembers the original if it is copied and what it references may be not complete yet.
+     */
+    private void asked(Object asked) {
+        CloneSlot askedSlot = asked != null ? context.slotOf(asked) : null;
+        if (askedSlot != null && !askedSlot.isDeeplyCompleted()) {
+            slot.asked(asked);
+        }
+    }
+
+    /**
      * Returns the depth of the objects created whole by the current thread, see
      * {@link AbstractCopyContext#constructionDepth()}.
      *
@@ -124,7 +146,11 @@ public final class RegistrationContext implements PendingFieldContext {
     @HotPath
     @Override
     public <T> T copy(T original) throws Exception {
-        return context.copy(original);
+        T clone = context.copy(original);
+        if (remembers) {
+            asked(original);
+        }
+        return clone;
     }
 
     @Override
@@ -157,19 +183,30 @@ public final class RegistrationContext implements PendingFieldContext {
     @HotPath
     @Override
     public Object copyNow(Object original) throws Exception {
-        return context.copyNow(original);
+        Object clone = context.copyNow(original);
+        if (remembers) {
+            asked(original);
+        }
+        return clone;
     }
 
     @HotPath
     @Override
     public <T> void subscribe(T original, CloneSetter<? super T> setter) throws Exception {
         context.subscribe(original, setter);
+        if (remembers) {
+            asked(original);
+        }
     }
 
     @HotPath
     @Override
     public <T> T copyComplete(T original) throws Exception {
-        return context.copyComplete(original);
+        T clone = context.copyComplete(original);
+        if (remembers) {
+            asked(original);
+        }
+        return clone;
     }
 
     @HotPath

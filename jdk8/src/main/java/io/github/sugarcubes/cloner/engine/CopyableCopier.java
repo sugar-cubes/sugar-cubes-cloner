@@ -30,7 +30,7 @@ public final class CopyableCopier<T extends Copyable<T>> implements ObjectCopier
     @HotPath
     @Override
     public T copy(T original, CopyContext context) throws Exception {
-        return original.copy(context);
+        return original.copy(UserCopiers.remembering(context));
     }
 
 }

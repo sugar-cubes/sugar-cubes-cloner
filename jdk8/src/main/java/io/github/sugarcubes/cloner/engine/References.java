@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.function.Consumer;
 
 import io.github.sugarcubes.cloner.ObjectCopier;
-import io.github.sugarcubes.cloner.generation.GeneratedFieldsCopier;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.util.TypeCache;
@@ -41,8 +40,6 @@ import io.github.sugarcubes.cloner.util.TypeCache;
  * @author Maxim Butov
  */
 final class References {
-
-    private static final String ENGINE = ObjectCopier.class.getPackage().getName() + ".engine.";
 
     private static final FieldAdapter[] NO_FIELDS = new FieldAdapter[0];
 
@@ -65,20 +62,23 @@ final class References {
     }
 
     /**
-     * Passes the objects which the original references to the action.
+     * Passes the objects which the original references to the action, also those which a copier of the user has asked
+     * the context for.
      *
-     * @param original original object
+     * @param slot slot of the original
      * @param copier copier of the original
      * @param action action
      * @throws Exception if a field cannot be read
      */
     @SuppressWarnings("unchecked")
-    void forEach(Object original, ObjectCopier<?> copier, Consumer<Object> action) throws Exception {
+    void forEach(CloneSlot slot, ObjectCopier<?> copier, Consumer<Object> action) throws Exception {
+        Object original = slot.original;
         ObjectCopier<?> chosen = ChoosingCopier.chooseFor(original, copier);
-        if (!isOfEngine(chosen)) {
+        if (UserCopiers.isOfUser(chosen)) {
             if (!original.getClass().isArray()) {
                 forEachField(original, action);
             }
+            slot.forEachAsked(action);
             return;
         }
         if (chosen instanceof ValuesCopier) {
@@ -111,11 +111,6 @@ final class References {
         for (Object value : values) {
             action.accept(value);
         }
-    }
-
-    private static boolean isOfEngine(ObjectCopier<?> copier) {
-        return copier != ObjectCopier.COPYABLE
-            && (copier instanceof GeneratedFieldsCopier || copier.getClass().getName().startsWith(ENGINE));
     }
 
     private FieldAdapter[] referenceFields(Class<?> type) {

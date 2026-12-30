@@ -35,6 +35,8 @@ import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
+
 /**
  * A constructor of a record reads a collection through a component, and the collection is shared with the rest of
  * the graph and copied before the record: the collection is complete for the constructor however its copier builds
@@ -413,6 +415,109 @@ class SharedCollectionComponentsTest {
             builder.traversalAlgorithm(traversal);
         }
         return builder.build();
+    }
+
+    /**
+     * An element of a bag, copied by its fields.
+     */
+    static final class Coin {
+
+        String name;
+
+        Coin(String name) {
+            this.name = name;
+        }
+
+    }
+
+    /**
+     * Copied by a copier of the user, its coins one by one: the engine does not know the list.
+     */
+    static class Bag {
+
+        final List<Coin> coins = new ArrayList<>();
+
+    }
+
+    /**
+     * Copies itself, its coins one by one.
+     */
+    static final class CopyableBag extends Bag implements Copyable<CopyableBag> {
+
+        @Override
+        public CopyableBag copy(CopyContext context) {
+            CopyableBag clone = context.register(new CopyableBag());
+            for (Coin coin : coins) {
+                clone.coins.add(ClonerExceptionUtils.replaceException(() -> context.copy(coin)));
+            }
+            return clone;
+        }
+
+    }
+
+    /**
+     * Reads the coins of its bag.
+     */
+    record View(Bag bag, String names) {
+
+        View(Bag bag) {
+            this(bag, null);
+        }
+
+        View {
+            names = bag.coins.stream().map(coin -> coin.name).toList().toString();
+        }
+
+    }
+
+    private static List<ObjectCopier<Bag>> bagCopiers() {
+        ObjectCopier<Bag> singlePhase = (original, context) -> {
+            Bag clone = context.register(new Bag());
+            for (Coin coin : original.coins) {
+                clone.coins.add(context.copy(coin));
+            }
+            return clone;
+        };
+        ObjectCopier<Bag> twoPhase = new TwoPhaseObjectCopier<>() {
+
+            @Override
+            public Bag allocate(Bag original) {
+                return new Bag();
+            }
+
+            @Override
+            public void deepCopy(Bag original, Bag clone, CopyContext context) throws Exception {
+                for (Coin coin : original.coins) {
+                    clone.coins.add(context.copy(coin));
+                }
+            }
+
+        };
+        return List.of(singlePhase, twoPhase);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void objectsWhichACopierOfTheUserAsksForAreCompleteForTheConstructor(CloningMode mode) {
+        TraversalAlgorithm[] traversals = mode == CloningMode.SEQUENTIAL ? TraversalAlgorithm.values()
+            : new TraversalAlgorithm[] {null};
+        for (TraversalAlgorithm traversal : traversals) {
+            for (ObjectCopier<Bag> copier : bagCopiers()) {
+                for (Bag bag : List.of(new Bag(), new CopyableBag())) {
+                    bag.coins.add(new Coin("a"));
+                    bag.coins.add(new Coin("b"));
+                    ReflectionClonerBuilder builder = Cloners.builder().mode(mode).copier(Bag.class, copier);
+                    if (traversal != null) {
+                        builder.traversalAlgorithm(traversal);
+                    }
+
+                    Object[] clone = builder.build().clone(new Object[] {bag, new View(bag)});
+
+                    Assertions.assertSame(clone[0], ((View) clone[1]).bag());
+                    Assertions.assertEquals("[a, b]", ((View) clone[1]).names(), traversal + ", " + bag.getClass());
+                }
+            }
+        }
     }
 
 }
