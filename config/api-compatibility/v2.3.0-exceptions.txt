@@ -1,0 +1,3 @@
+# Commits marked as breaking which 2.4.0 carries though it is a minor version, by a decision of the owner of the
+# project; see "Compatibility of behaviour" in CONTRIBUTING.md. One full hash per line. Removed after the release.
+63e71798fc5cbc533acfcdb274492305ef6b0bda # predicates and policies of fields do not apply to JDK classes (#111)

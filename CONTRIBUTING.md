@@ -242,8 +242,10 @@ A breaking change is marked in its commit by `!` or a `BREAKING CHANGE:` footer,
 is accepted in `config/api-compatibility/<tag of the last release>.txt`, reviewed with the change: one element per line
 as japicmp excludes it (`io.github.sugarcubes.cloner.Cloners#defaults()`, `io.github.sugarcubes.cloner.Cloner` for a
 class), comments after `#`. Any other incompatible change fails the check. The next release must then be a major
-version: the check of the tagged commit fails otherwise. After the release the list of the previous one fails the
-check until it is removed.
+version: the check of the tagged commit fails otherwise. The owner of the project may allow a commit marked as breaking
+in a minor release: its full hash is listed in `config/api-compatibility/<tag of the last release>-exceptions.txt`,
+with the reason in [Compatibility of behaviour](#compatibility-of-behaviour); any other marked commit still fails the
+check. After the release the lists of the previous one fail the check until they are removed.
 
 ## Compatibility of behaviour
 
@@ -258,9 +260,11 @@ JDK and of libraries which the cloner knows and for the configuration of the use
   before, or fail on a type it copied by mistake): the commit is `feat`, the entry goes to "Changed" and tells how to
   get the old behaviour back by the configuration, if there is a way.
 - **Major releases** carry the changes which break a configuration: an action, a policy, a copier or an option which
-  no longer applies or means something else, marked by `!` as above. One exception was accepted: 2.4.0 refuses two settings
-  for one type or object, which 2.3.0 accepted and of which it applied one silently; the changelog marks it
-  **Breaking:**.
+  no longer applies or means something else, marked by `!` as above. Two exceptions were accepted for 2.4.0,
+  the changelog marks them **Breaking:**. It refuses two settings for one type or object, which 2.3.0 accepted and of
+  which it applied one silently. It does not ask predicates and policies about the fields of the classes of the JDK:
+  the predicate for transient fields which the documentation recommended emptied the collections of the JDK; a setting
+  of one field still applies to any class.
 
 Releases are collected rather than frequent: a minor release is preceded by a release candidate, a pre-release on
 GitHub with the jars attached and in GitHub Packages (not on Maven Central), which stays at least a week; patch

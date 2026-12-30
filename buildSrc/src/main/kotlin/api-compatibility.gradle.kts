@@ -3,7 +3,9 @@
 // unless the change is accepted in config/api-compatibility/<tag of the release>.txt. The packages exported by the
 // module descriptor are the API packages, and no package of the release stops being exported. A release with a
 // breaking change since the last one, an accepted change or a commit marked by "!" or a "BREAKING CHANGE:" footer
-// (Conventional Commits, see CONTRIBUTING.md), must be a major version. The report is build/reports/japicmp/index.html.
+// (Conventional Commits, see CONTRIBUTING.md), must be a major version; the commits listed in
+// config/api-compatibility/<tag of the release>-exceptions.txt are allowed in a minor one. The report is
+// build/reports/japicmp/index.html.
 
 import java.lang.module.ModuleDescriptor
 import java.util.zip.ZipFile
@@ -23,21 +25,34 @@ val baselineTag = providers.exec {
 val baseline =
     if (baselineTag.result.get().exitValue == 0) baselineTag.standardOutput.asText.get().trim() else null
 
+// the hash and the message of every commit, after a separator which no message has
+val commitSeparator = '\u001e'
 val commitsSinceBaseline = providers.exec {
     workingDir = rootDir
-    commandLine("git", "log", "--format=%B", "$baseline..HEAD")
+    commandLine("git", "log", "--format=%x1e%H%n%B", "$baseline..HEAD")
     isIgnoreExitValue = true
 }
-val breakingCommits = baseline != null && Regex("""(?m)^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:""")
-    .containsMatchIn(commitsSinceBaseline.standardOutput.asText.get())
+val breakingMark = Regex("""(?m)^[a-z]+(\([^)]*\))?!:|^BREAKING[ -]CHANGE:""")
+val markedCommits =
+    if (baseline == null) listOf()
+    else commitsSinceBaseline.standardOutput.asText.get().split(commitSeparator)
+        .filter { breakingMark.containsMatchIn(it) }.map { it.substringBefore('\n').trim() }
+
+fun entries(file: File?) = file?.takeIf { it.isFile }?.readLines()
+    ?.map { it.substringBefore('#').trim() }?.filter { it.isNotEmpty() }.orEmpty()
 
 // the incompatible changes accepted since the release, as exclusions of japicmp (package.Class#member), one per line,
 // with comments after #; the lists of the older releases are removed when a version is released
 val acceptedDirectory = rootProject.layout.projectDirectory.dir("config/api-compatibility").asFile
 val acceptedFile = baseline?.let { File(acceptedDirectory, "$it.txt") }
-val accepted = acceptedFile?.takeIf { it.isFile }?.readLines()
-    ?.map { it.substringBefore('#').trim() }?.filter { it.isNotEmpty() }.orEmpty()
-val staleLists = acceptedDirectory.listFiles { file -> file.name.endsWith(".txt") && file != acceptedFile }
+val accepted = entries(acceptedFile)
+// the full hashes of the commits marked as breaking which the owner of the project has allowed in a minor release
+val exceptionsFile = baseline?.let { File(acceptedDirectory, "$it-exceptions.txt") }
+val exceptions = entries(exceptionsFile)
+val unknownExceptions = exceptions - markedCommits.toSet()
+val breakingCommits = markedCommits - exceptions.toSet()
+val staleLists = acceptedDirectory
+    .listFiles { file -> file.name.endsWith(".txt") && file != acceptedFile && file != exceptionsFile }
     ?.map { it.name }.orEmpty()
 
 val ci = providers.environmentVariable("CI").isPresent
@@ -89,6 +104,7 @@ val checkApiCompatibility = tasks.register<JavaExec>("checkApiCompatibility") {
     inputs.property("staleLists", staleLists)
     inputs.property("version", version)
     inputs.property("breakingCommits", breakingCommits)
+    inputs.property("unknownExceptions", unknownExceptions)
     outputs.file(report)
     classpath = japicmp
     mainClass.set("japicmp.JApiCmp")
@@ -114,10 +130,14 @@ val checkApiCompatibility = tasks.register<JavaExec>("checkApiCompatibility") {
             throw GradleException("Accepted changes of older releases in config/api-compatibility: $staleLists, " +
                 "remove them")
         }
-        val breaking = accepted.isNotEmpty() || breakingCommits
+        if (unknownExceptions.isNotEmpty()) {
+            throw GradleException("Exceptions in config/api-compatibility which are not commits marked as breaking " +
+                "since $baseline: $unknownExceptions")
+        }
+        val breaking = accepted.isNotEmpty() || breakingCommits.isNotEmpty()
         if (release && breaking && major(version) <= major(baseline)) {
             throw GradleException("$version has breaking changes since $baseline (accepted in " +
-                "config/api-compatibility or commits marked as breaking): it must be a major version")
+                "config/api-compatibility or commits marked as breaking: $breakingCommits): it must be a major version")
         }
         val exported = exports(jar.get().asFile)
         if (exported != packages.get().toSet()) {
