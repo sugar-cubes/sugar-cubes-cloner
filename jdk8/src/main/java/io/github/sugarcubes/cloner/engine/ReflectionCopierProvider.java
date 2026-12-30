@@ -225,14 +225,19 @@ public final class ReflectionCopierProvider implements CopierProvider {
     }
 
     /**
-     * Returns the copier of the type unless an object policy chooses per object.
+     * Returns the copier of the type unless an object policy chooses per object or the type is not copied.
      *
      * @param type type of an object being copied
      * @return copier or {@code null}
      */
     @Override
     public ObjectCopier<?> typeCopier(Class<?> type) {
-        return objectChoices.appliesTo(type) ? null : copiers.get(type);
+        if (objectChoices.appliesTo(type)) {
+            return null;
+        }
+        ObjectCopier<?> copier = copiers.get(type);
+        // the context decides per object whether to refuse
+        return copier instanceof UncopyableCopier ? null : copier;
     }
 
     /**

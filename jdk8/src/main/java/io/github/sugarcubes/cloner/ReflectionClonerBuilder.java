@@ -646,11 +646,8 @@ public final class ReflectionClonerBuilder {
     /**
      * Returns the provider of copiers: the shared one if the cloner copies by default.
      */
-    private ReflectionCopierProvider provider() {
-        Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
-        ReflectionCopierProvider provider = copiesByDefault() ? ClonerAssembly.defaultProvider()
-            : providerBuilder(toolset).build();
-        return ClonerAssembly.withPredefined(provider, () -> providerBuilder(toolset), clones.keySet());
+    private ReflectionCopierProvider provider(Toolset toolset) {
+        return copiesByDefault() ? ClonerAssembly.defaultProvider() : providerBuilder(toolset).build();
     }
 
     private ReflectionCopierProvider.Builder providerBuilder(Toolset toolset) {
@@ -672,13 +669,16 @@ public final class ReflectionClonerBuilder {
      * @return cloner
      */
     public Cloner build() {
-        ReflectionCopierProvider provider = provider();
+        Toolset toolset = this.toolset != null ? this.toolset : Toolsets.defaults();
+        ReflectionCopierProvider provider = provider(toolset);
         // an executor without a mode means the parallel mode
         CloningMode mode = this.mode != null ? this.mode
             : this.executor != null ? CloningMode.PARALLEL : CloningMode.SEQUENTIAL;
         IdentityHashMap<Object, Object> predefined =
             ClonerAssembly.predefinedClones(provider, clones, singletonFields, constantClasses);
-        return ClonerAssembly.cloner(provider, predefined, mode, traversalAlgorithm, executor);
+        return ClonerAssembly.cloner(
+            ClonerAssembly.withPredefined(provider, () -> providerBuilder(toolset), predefined),
+            predefined, mode, traversalAlgorithm, executor);
     }
 
     /**

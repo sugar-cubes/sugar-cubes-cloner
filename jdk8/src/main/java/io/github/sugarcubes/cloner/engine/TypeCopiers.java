@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
@@ -85,8 +86,7 @@ final class TypeCopiers {
      * Creates the copier of the type.
      *
      * @param type type
-     * @return copier
-     * @throws UncopyableObjectException if the instances of the type cannot be copied
+     * @return copier, an {@link UncopyableCopier} if the instances of the type cannot be copied
      */
     ObjectCopier<?> find(Class<?> type) {
         if (sharesInstances(type)) {
@@ -181,14 +181,17 @@ final class TypeCopiers {
 
     /**
      * Default copiers of JDK types except hidden classes: immutable objects and objects of the running JVM are
-     * shared, uncopyable types fail, discarded types become {@code null}, some types are cloned with their
+     * shared, uncopyable types are refused, discarded types become {@code null}, some types are cloned with their
      * {@code clone()} method.
      *
      * @return copier or {@code null} if the type is copied by its model
      */
     private ObjectCopier<?> jdkCopier(Class<?> type) {
         TypeKinds kinds = JdkPlatform.current().typeKinds();
-        checkCopyable(type, kinds);
+        Supplier<UncopyableObjectException> refusal = refusal(type, kinds);
+        if (refusal != null) {
+            return new UncopyableCopier(refusal);
+        }
         if (kinds.isDiscarded(type)) {
             return ObjectCopier.NULL;
         }
@@ -202,26 +205,26 @@ final class TypeCopiers {
     }
 
     /**
-     * Fails for the live objects of the JVM and of the languages: neither shared nor copied unless the type policy or a
+     * Refuses the live objects of the JVM and of the languages: neither shared nor copied unless the type policy or a
      * copier says so, even in shallow mode.
+     *
+     * @return creates the exception, {@code null} if the type is copyable
      */
-    private static void checkCopyable(Class<?> type, TypeKinds kinds) {
+    private static Supplier<UncopyableObjectException> refusal(Class<?> type, TypeKinds kinds) {
         if (kinds.isUncopyable(type)) {
-            throw new UncopyableObjectException(type);
+            return () -> new UncopyableObjectException(type);
         }
         if (kinds.isIteratorOfRebuilt(type)) {
-            throw new UncopyableObjectException(type, "an iterator of a linked list, a deque, a hash table or an "
+            return () -> new UncopyableObjectException(type, "an iterator of a linked list, a deque, a hash table or an "
                 + "immutable set or map is not copied: it keeps a position in the structure of the original, and the "
                 + "clone of the collection is built again from its elements", null);
         }
         if (kinds.keepsNativeState(type)) {
-            throw new UncopyableObjectException(type, "the state of the operation is in native memory (the "
+            return () -> new UncopyableObjectException(type, "the state of the operation is in native memory (the "
                 + "cryptography of OpenJ9): a copy would share it with the original", null);
         }
         Optional<String> uncopyable = LanguageTypes.uncopyable(type);
-        if (uncopyable.isPresent()) {
-            throw new UncopyableObjectException(type, uncopyable.get(), null);
-        }
+        return uncopyable.isPresent() ? () -> new UncopyableObjectException(type, uncopyable.get(), null) : null;
     }
 
     /**

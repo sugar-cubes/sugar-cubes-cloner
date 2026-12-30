@@ -66,6 +66,14 @@ class UncopyableObjectTest {
 
     }
 
+    static class Service {
+
+        static final Thread DEFAULT = new Thread("default");
+
+        Thread thread = DEFAULT;
+
+    }
+
     static class Resources {
 
         Object resource;
@@ -200,6 +208,62 @@ class UncopyableObjectTest {
         Task clone = Cloners.builder().objectAction(original.worker, CopyAction.ORIGINAL).build().clone(original);
 
         Assertions.assertSame(original.worker, clone.worker);
+    }
+
+    static final Thread SHARED = new Thread("shared");
+
+    private static Object[] cloneShared(ReflectionClonerBuilder builder) {
+        return builder.build().clone(new Object[] {SHARED, Collections.singletonList(SHARED), SHARED});
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void singletonsAreShared(CloningMode mode) {
+        for (ReflectionClonerBuilder builder : Arrays.asList(
+            Cloners.builder().singleton(SHARED),
+            Cloners.builder().singleton(UncopyableObjectTest.class, "SHARED"),
+            Cloners.builder().constants(UncopyableObjectTest.class))) {
+            Object[] clone = cloneShared(builder.mode(mode));
+
+            Assertions.assertSame(SHARED, clone[0]);
+            Assertions.assertEquals(Collections.singletonList(SHARED), clone[1]);
+            Assertions.assertSame(SHARED, clone[2]);
+            Assertions.assertSame(SHARED, builder.build().clone(SHARED));
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void singletonOfFieldHasPriorityOverClearedType(CloningMode mode) {
+        Object[] clone = cloneShared(Cloners.builder().mode(mode).typeAction(Thread.class, CopyAction.CLEAR)
+            .singleton(UncopyableObjectTest.class, "SHARED"));
+
+        Assertions.assertSame(SHARED, clone[0]);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void predefinedCloneIsGiven(CloningMode mode) {
+        Thread other = new Thread("other");
+        Cloner cloner = Cloners.builder().mode(mode).clone(SHARED, other).build();
+
+        Assertions.assertSame(other, cloner.clone(new Object[] {SHARED})[0]);
+        Assertions.assertSame(other, cloner.clone(SHARED));
+        Assertions.assertThrows(UncopyableObjectException.class, () -> cloner.clone(new Task()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantOfClassIsShared(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        Service own = new Service();
+        own.thread = new Thread("own");
+
+        Assertions.assertSame(Service.DEFAULT, cloner.clone(new Service()).thread);
+        UncopyableObjectException error =
+            Assertions.assertThrows(UncopyableObjectException.class, () -> cloner.clone(own));
+        Assertions.assertTrue(error.getMessage().startsWith("Cannot copy java.lang.Thread in "
+            + Service.class.getName() + ": "), error.getMessage());
     }
 
     @Test

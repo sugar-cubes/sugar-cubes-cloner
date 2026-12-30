@@ -648,14 +648,31 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param <T> type of the object
      * @param original original object
      * @return copier
+     * @throws UncopyableObjectException if the type of the object is not copied and the object has no clone
      */
     @HotPath
     <T> ObjectCopier<T> copierOf(T original) {
         ObjectCopier<T> copier = copierProvider.getCopier(original);
-        if (copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL) {
+        if (copier instanceof UncopyableCopier) {
+            refuseUnlessCloned(original, (UncopyableCopier) (ObjectCopier<?>) copier);
+        }
+        else if (copier != ObjectCopier.NOOP && copier != ObjectCopier.NULL) {
             registerConstants(original.getClass());
         }
         return copier;
+    }
+
+    /**
+     * An object of a type which is not copied may have a clone without copying: a predefined one, or itself if it is a
+     * singleton or a constant of a class copied before.
+     *
+     * @throws UncopyableObjectException if the object has no clone
+     */
+    private void refuseUnlessCloned(Object original, UncopyableCopier copier) {
+        CloneSlot slot = clones.get(original);
+        if (slot == null || slot.getClone() == null) {
+            throw copier.refusal();
+        }
     }
 
     /**

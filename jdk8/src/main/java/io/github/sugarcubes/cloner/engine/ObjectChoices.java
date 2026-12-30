@@ -20,10 +20,11 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ObjectCopier;
-import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.HotPath;
 
@@ -95,28 +96,33 @@ final class ObjectChoices {
     }
 
     /**
-     * Returns the objects which the provider shares or clears by their types, their copiers or the object policy, so
-     * that their predefined clones would never be asked for. An object of a type which cannot be copied is not among
-     * them: the context looks for its clone before it fails.
+     * Returns the originals whose predefined clones would never be asked for: the provider shares or clears them by
+     * their types, their copiers or the object policy, or it has no copier for them, e.g. the toolset cannot read
+     * their fields. An object which is shared and is its own clone is not among them, nor is an object of a type which
+     * is not copied: the context looks for its clone before it refuses, see {@link UncopyableCopier}.
      *
      * @param provider provider of copiers without predefined clones
-     * @param originals objects with predefined clones
-     * @return objects whose copiers do not copy
+     * @param clones predefined clones by their originals
+     * @return originals whose clones have priority over their types
      */
-    static List<Object> copiedTrivially(CopierProvider provider, Collection<Object> originals) {
+    static List<Object> overridden(CopierProvider provider, Map<Object, Object> clones) {
         List<Object> result = new ArrayList<>();
-        for (Object original : originals) {
-            try {
-                ObjectCopier<?> copier = provider.getCopier(original);
-                if (copier == ObjectCopier.NOOP || copier == ObjectCopier.NULL) {
-                    result.add(original);
-                }
+        clones.forEach((original, clone) -> {
+            if (isOverridden(provider, original, clone)) {
+                result.add(original);
             }
-            catch (UncopyableObjectException e) {
-                // not shared and not cleared
-            }
-        }
+        });
         return result;
+    }
+
+    private static boolean isOverridden(CopierProvider provider, Object original, Object clone) {
+        try {
+            ObjectCopier<?> copier = provider.getCopier(original);
+            return copier == ObjectCopier.NULL || (copier == ObjectCopier.NOOP && clone != original);
+        }
+        catch (ClonerException e) {
+            return true;
+        }
     }
 
 }

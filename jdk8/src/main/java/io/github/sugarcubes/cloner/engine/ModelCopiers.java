@@ -151,8 +151,7 @@ final class ModelCopiers {
      *
      * @param type hidden class
      * @param shallow shallow mode
-     * @return copier
-     * @throws UncopyableObjectException if the instances cannot be copied
+     * @return copier, an {@link UncopyableCopier} if the instances cannot be copied
      */
     ObjectCopier<?> hidden(Class<?> type, boolean shallow) {
         if (!LambdaValuesModel.hasState(type)) {
@@ -163,11 +162,13 @@ final class ModelCopiers {
             model = LambdaValuesModel.of(type, toolset.getReflection());
         }
         catch (ClonerException e) {
-            throw new UncopyableObjectException(type, "the lambda captures values, which cannot be read, open the "
-                + "package of the lambda to the cloner or use a toolset with module opening", e);
+            return new UncopyableCopier(() -> new UncopyableObjectException(type, "the lambda captures values, which "
+                + "cannot be read, open the package of the lambda to the cloner or use a toolset with module opening",
+                e));
         }
         if (!model.isPresent()) {
-            throw new UncopyableObjectException(type, "instances of hidden classes with state are not copied", null);
+            return new UncopyableCopier(() -> new UncopyableObjectException(type, "instances of hidden classes with "
+                + "state are not copied", null));
         }
         return new ValuesCopier<>(model.get(), fieldPolicy, fieldValues, shallow);
     }
