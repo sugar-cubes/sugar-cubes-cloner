@@ -15,14 +15,18 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.io.Serializable;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
@@ -487,6 +491,47 @@ class RecordComponentsTest {
 
     private static Cloner cloner(CloningMode mode) {
         return Cloners.builder().mode(mode).build();
+    }
+
+    record Numbers(int primitive, Integer boxed) {
+    }
+
+    static class NumbersByFields {
+
+        int primitive = 1;
+
+        Integer boxed = 1000;
+
+    }
+
+    interface NumbersSupplier extends Supplier<List<Object>>, Serializable {
+    }
+
+    /**
+     * The settings of the type of the box are not for a primitive value, in a record and in a lambda as in a class.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void settingsOfTheBoxDoNotTouchAPrimitiveComponent(CloningMode mode) {
+        int primitive = 1;
+        Integer boxed = 1000;
+        NumbersSupplier lambda = () -> Arrays.asList(primitive, boxed);
+        Map<UnaryOperator<ReflectionClonerBuilder>, List<Object>> expected = Map.of(
+            builder -> builder.clone(1, 2), Arrays.asList(1, 1000),
+            builder -> builder.copier(Integer.class, (ObjectCopier<Integer>) (value, context) -> context.register(-value)),
+            Arrays.asList(1, -1000),
+            builder -> builder.typeAction(Integer.class, CopyAction.CLEAR), Arrays.asList(1, null));
+
+        expected.forEach((setting, values) -> {
+            Cloner cloner = setting.apply(Cloners.builder().mode(mode)).build();
+
+            Numbers numbers = cloner.clone(new Numbers(primitive, boxed));
+            NumbersByFields byFields = cloner.clone(new NumbersByFields());
+
+            Assertions.assertEquals(values, Arrays.asList(byFields.primitive, byFields.boxed));
+            Assertions.assertEquals(values, Arrays.asList(numbers.primitive, numbers.boxed));
+            Assertions.assertEquals(values, cloner.clone(lambda).get());
+        });
     }
 
 }

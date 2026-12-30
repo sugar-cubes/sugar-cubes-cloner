@@ -123,10 +123,16 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         return known;
     }
 
+    /**
+     * The value of a primitive component is read boxed, the settings of the type of the box are not for it.
+     */
+    private Rule byDefault(Class<?> type) {
+        return shallow || type.isPrimitive() ? Rule.ORIGINAL : Rule.COPY;
+    }
+
     private Rule rule(Field field) {
-        Rule byDefault = shallow ? Rule.ORIGINAL : Rule.COPY;
         if (field == null) {
-            return byDefault;
+            return byDefault(Object.class);
         }
         Supplier<?> value = values.valueOf(field);
         if (value != null) {
@@ -134,7 +140,7 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
         }
         switch (policy.getAction(field)) {
             case DEFAULT:
-                return byDefault;
+                return byDefault(field.getType());
             case ORIGINAL:
                 return Rule.ORIGINAL;
             case CLEAR:
