@@ -107,10 +107,10 @@ public final class ReflectionClonerBuilder {
     private final Set<String> typeNames = new HashSet<>();
 
     /**
-     * What is set for a type, by the name of its class: an action, a copier or the shallow mode. A type gets one of
-     * them, whatever the order of the calls.
+     * What is set for a type: an action, a copier or the shallow mode. A type gets one of them, whatever the order of
+     * the calls. Classes of one name from different class loaders are different types.
      */
-    private final Map<String, String> typeSettings = new HashMap<>();
+    private final Map<Class<?>, String> typeSettings = new HashMap<>();
 
     /**
      * Custom field copy policy.
@@ -301,7 +301,8 @@ public final class ReflectionClonerBuilder {
         Checks.argNotNull(type, "type");
         Checks.argNotNull(action, "action");
         Checks.illegalArg(!typeNames.add(type), "Action for %s already set.", type);
-        Checks.illegalArg(typeSettings.containsKey(type), "%s already has %s.", type, typeSettings.get(type));
+        typeSettings.forEach((known, setting) ->
+            Checks.illegalArg(known.getName().equals(type), "%s already has %s.", type, setting));
         return typeAction(new TypeName(type), action);
     }
 
@@ -606,11 +607,10 @@ public final class ReflectionClonerBuilder {
      * @throws IllegalArgumentException if something is set for the type already
      */
     private void set(Class<?> type, String setting) {
-        String name = type.getName();
-        Checks.illegalArg(typeSettings.containsKey(name), "%s already has %s: a type gets one of an action, a copier "
-            + "and the shallow mode.", type, typeSettings.get(name));
-        Checks.illegalArg(typeNames.contains(name), "%s already has an action by its name.", type);
-        typeSettings.put(name, setting);
+        Checks.illegalArg(typeSettings.containsKey(type), "%s already has %s: a type gets one of an action, a copier "
+            + "and the shallow mode.", type, typeSettings.get(type));
+        Checks.illegalArg(typeNames.contains(type.getName()), "%s already has an action by its name.", type);
+        typeSettings.put(type, setting);
     }
 
     /**

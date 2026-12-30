@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -181,6 +183,36 @@ class SettingsPrecedenceTest {
         Assertions.assertSame(replacement, clone.tag);
         Assertions.assertSame(replacement, clone.tags[0]);
         Assertions.assertNotSame(replacement, clone.tags[1]);
+    }
+
+    /**
+     * Loads the class again, as another plugin with a class of the same name would.
+     */
+    private static Class<?> loadedAgain(Class<?> type) throws ClassNotFoundException {
+        URL[] urls = {type.getProtectionDomain().getCodeSource().getLocation()};
+        return new URLClassLoader(urls, null).loadClass(type.getName());
+    }
+
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void classesOfOneNameFromTwoLoadersAreTwoTypes() throws Exception {
+        Class<?> other = loadedAgain(Tag.class);
+        Assertions.assertNotSame(Tag.class, other);
+        Tag tag = new Tag("a");
+
+        Cloner cloner = Cloners.builder()
+            .typeAction(Tag.class, CopyAction.ORIGINAL)
+            .typeAction(other, CopyAction.CLEAR)
+            .build();
+
+        Assertions.assertSame(tag, cloner.clone(tag));
+        // the name is of both
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Cloners.builder()
+            .typeAction(other, CopyAction.ORIGINAL)
+            .typeAction(Tag.class.getName(), CopyAction.CLEAR));
+        Assertions.assertThrows(IllegalArgumentException.class, () -> Cloners.builder()
+            .typeAction(Tag.class.getName(), CopyAction.CLEAR)
+            .copier((Class<Object>) (Class) other, ObjectCopier.NOOP));
     }
 
 }
