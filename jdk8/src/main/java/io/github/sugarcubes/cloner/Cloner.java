@@ -29,7 +29,9 @@ package io.github.sugarcubes.cloner;
 public interface Cloner {
 
     /**
-     * Creates a deep clone of the object.
+     * Creates a deep clone of the object. The object itself is copied even if it is a constant of a class, e.g. a template
+     * in a {@code static final} field, unless the configuration names it as shared, or values of its type are shared
+     * anyway (immutable values, enums, ...).
      *
      * @param <T> object type
      * @param object object to clone

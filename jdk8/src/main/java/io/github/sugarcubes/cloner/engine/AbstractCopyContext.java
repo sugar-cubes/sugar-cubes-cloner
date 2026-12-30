@@ -34,6 +34,7 @@ import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -92,6 +93,11 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Slots of the objects postponed at least once, see {@link #postpone(CloneSlot, CloneSlot)}, {@code null} if none.
      */
     private List<CloneSlot> postponed;
+
+    /**
+     * The object given to {@code clone()} until its slot exists, see {@link #registerConstants(Object[])}.
+     */
+    private Object root;
 
     /**
      * Creates context with specified copier provider, clones map and predefined cloned objects.
@@ -772,13 +778,17 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
-     * Registers the constants as singletons, see {@link #registerConstants(Class)}.
+     * Registers the constants as singletons, see {@link #registerConstants(Class)}, but not the object given to
+     * {@code clone()}: the caller asks for a copy of it. A constant of the JDK is shared even then, the JDK compares it by
+     * identity.
      *
      * @param constants constants of a type
      */
     void registerConstants(Object[] constants) {
         for (Object constant : constants) {
-            clones.getOrCreate(constant, SINGLETON);
+            if (constant != root || ClassUtils.isJdkClass(constant.getClass())) {
+                clones.getOrCreate(constant, SINGLETON);
+            }
         }
     }
 
@@ -1349,7 +1359,9 @@ public abstract class AbstractCopyContext implements CopyContext {
     @SuppressWarnings("PMD.PreserveStackTrace")
     <T> T copyGraph(T object) throws Throwable {
         try {
+            root = object;
             T clone = copy(object);
+            root = null;
             complete();
             checkPostponed();
             runAfterCopy();

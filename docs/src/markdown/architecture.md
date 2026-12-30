@@ -326,7 +326,7 @@ Each decision names the forces behind it and what it costs.
 
 - Context: sentinels and canonical instances are compared by identity, and a copy of one breaks the clone.
 - Decision: the objects referenced by `static final` fields of the classes of copied objects are shared, also for
-  JDK classes.
+  JDK classes. The object given to `clone()` is an exception: the caller asks for a copy of it.
 - Consequences: new sentinels of a new JDK are covered without a release. A mutable object kept in a `static final`
   field is shared too, and the configuration names the exceptions.
 

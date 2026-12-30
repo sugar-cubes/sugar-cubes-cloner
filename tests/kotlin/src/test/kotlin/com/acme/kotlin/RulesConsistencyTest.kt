@@ -84,7 +84,9 @@ class RulesConsistencyTest {
             assertEquals(sharedAtRuntime, skippedByTools, type.name)
         }
         assertEquals(false, byTypes.clone(Config.DEFAULT) === Config.DEFAULT)
-        assertEquals(true, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
+        // a constant is shared inside of a graph, the object given to clone() is copied
+        assertEquals(true, Cloners.clone(arrayOf<Any>(Config("own"), Config.DEFAULT))[1] === Config.DEFAULT)
+        assertEquals(false, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
     }
 
     @Test

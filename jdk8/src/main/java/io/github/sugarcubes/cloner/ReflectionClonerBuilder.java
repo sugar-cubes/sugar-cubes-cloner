@@ -536,7 +536,8 @@ public final class ReflectionClonerBuilder {
      * of a field in a {@code static final} field and compares the field with it by identity. Before the first object
      * of a class is copied in a call of the cloner, the constants of the class and its superclasses become
      * singletons: every reference to them in the graph references the original. A constant met before the first
-     * object of its class is copied as usual, and so are references to it later.
+     * object of its class is copied as usual, and so are references to it later. The object given to {@code clone()} is
+     * copied too, unless its class is of the JDK.
      *
      * <p>The constants are the values of the {@code static final} reference fields, except values shared anyway
      * (immutable values, enums, empty arrays, loggers, ...), values whose copying is configured (an action of the type

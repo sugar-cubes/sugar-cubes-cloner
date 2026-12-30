@@ -189,7 +189,7 @@ a `Throwable` which is not built yet.
 
 The cloner copies fields; it does not call `writeObject()`, `readObject()` or `readResolve()`. A single or canonical
 instance kept in a `static final` field of its own class is shared by default, as a [constant of the
-class](configuration.md#constants-of-classes). A class which keeps such instances in another way, e.g. in a registry
+class](configuration.md#constants-of-classes), unless it is the object given to `clone()`. A class which keeps such instances in another way, e.g. in a registry
 asked by `readResolve()`, gets a second instance in the clone unless it is shared:
 
 ```java

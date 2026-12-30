@@ -98,7 +98,7 @@ Rules:
   the like.
 - Identities of the JVM are shared: classes, class loaders, reflection objects, method handles, `ThreadLocal` keys.
 - Constants of classes are shared, also those of the JDK: sentinels and canonical instances which the JDK compares
-  by identity.
+  by identity. The object given to `clone()` is copied even if it is a constant, except those of the JDK.
 - The array lists, linked lists, deques and hash tables of the JDK are rebuilt from the copies of their elements. A
   rebuilt hash table places its keys by their hash codes in the clone. A rebuilt collection has the modification
   counter of the original, so the views copied with it keep working.

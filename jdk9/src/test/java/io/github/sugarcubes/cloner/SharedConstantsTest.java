@@ -244,7 +244,57 @@ public class SharedConstantsTest {
     @ParameterizedTest
     @EnumSource(CloningMode.class)
     void constantOfTheClassItselfIsShared(CloningMode mode) {
-        Assertions.assertSame(Settings.EMPTY, cloner(mode).clone(Settings.EMPTY));
+        Assertions.assertSame(Settings.EMPTY, cloneAny(cloner(mode), Settings.EMPTY));
+    }
+
+    /**
+     * A constant which is a template of new objects.
+     */
+    static class Template {
+
+        static final Template DEFAULTS = new Template();
+
+        static final Options OPTIONS = new Options();
+
+        final Map<String, Object> values = new HashMap<>();
+
+        Options options = OPTIONS;
+
+        static {
+            DEFAULTS.values.put("self", DEFAULTS);
+            DEFAULTS.options = OPTIONS;
+        }
+
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantGivenToCloneIsCopied(CloningMode mode) {
+        Cloner cloner = cloner(mode);
+        // the copiers of the types are chosen by the first copy
+        for (int k = 0; k < 2; k++) {
+            Template clone = cloner.clone(Template.DEFAULTS);
+
+            Assertions.assertNotSame(Template.DEFAULTS, clone);
+            Assertions.assertNotSame(Template.DEFAULTS.values, clone.values);
+            Assertions.assertSame(clone, clone.values.get("self"));
+            // the other constants are shared
+            Assertions.assertSame(Template.OPTIONS, clone.options);
+        }
+        // not the object given to clone()
+        Assertions.assertSame(Template.DEFAULTS, ((Object[]) cloner.clone(new Object[] {new Template(), Template.DEFAULTS}))[1]);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void constantGivenToCloneIsSharedIfTheConfigurationNamesIt(CloningMode mode) {
+        Assertions.assertSame(Template.DEFAULTS,
+            Cloners.builder().mode(mode).constants(Template.class).build().clone(Template.DEFAULTS));
+        Assertions.assertSame(Template.DEFAULTS,
+            Cloners.builder().mode(mode).singleton(Template.class, "DEFAULTS").build().clone(Template.DEFAULTS));
+        Assertions.assertSame(Template.DEFAULTS,
+            Cloners.builder().mode(mode).objectAction(Template.DEFAULTS, CopyAction.ORIGINAL).build().clone(Template.DEFAULTS));
+        Assertions.assertSame(Proxy.NO_PROXY, cloner(mode).clone(Proxy.NO_PROXY));
     }
 
     @ParameterizedTest

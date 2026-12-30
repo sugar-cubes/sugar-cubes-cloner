@@ -136,6 +136,17 @@ configured (an action of the type or of the object, a copier of the type, `clone
 change (caches, registries; an unmodifiable view is a constant, its elements are not), static fields which are not
 final.
 
+The object given to `clone()` is copied even if it is a constant, so a constant can serve as a template, and the
+references to it in the graph lead to the copy. Only what the builder names as shared (`singleton()`, `constants()`,
+the action `ORIGINAL`) and the constants of the JDK are returned as they are:
+
+```java
+Settings mine = Cloners.clone(Settings.DEFAULTS);   // mine != Settings.DEFAULTS
+```
+
+So a class whose fixed set of instances is compared by identity, like an enum written by hand, needs an action, a
+copy of one of them given to `clone()` is one more instance.
+
 A constant met before the first object of its class is copied, and so are the references to it later in the same
 call: the graph keeps one clone per original. Name the class to share its constants from the start, also of a class
 whose objects are never copied, e.g. a holder of constants:
