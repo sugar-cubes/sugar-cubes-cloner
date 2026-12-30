@@ -127,7 +127,16 @@ of the original, so its views copied with it keep working, and so do the copied 
 `Vector`, which keep an index. An iterator or a spliterator of a linked list, a deque, a hash table or an immutable
 set or map of more than two elements keeps a position in the structure of the original (a node, an index of the
 array, a bucket), which the rebuilt clone does not have: it is not copied, cloning fails with `UncopyableObjectException` as for the live objects. Clear the field which holds it
-(`CopyAction.CLEAR`) or give it a copier. A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
+(`CopyAction.CLEAR`) or give it a copier.
+
+An entry of a `HashMap`, a `LinkedHashMap` or a `Hashtable` held by the graph, e.g. in a list of the entries sorted by
+value, is copied with its key and value, but it does not belong to the clone of the map: `setValue()` of the copied
+entry does not change the cloned map. It also references the entries next to it in the original: the copy of an entry of
+a `LinkedHashMap` takes all the entries along. Hold the keys, or copies of the entries (`Map.entry()`,
+`AbstractMap.SimpleEntry`). An entry of a `TreeMap`, an `EnumMap` or a `ConcurrentHashMap` stays an entry of the cloned
+map, an entry of an `IdentityHashMap` is not copied.
+
+A subclass of a hash table (an LRU cache extending `LinkedHashMap`, an anonymous `new HashMap<>() { }`) is
 copied by its fields, keeping its own state, and rebuilt by its own `put()` after the whole graph is copied if a key
 is not found in it, e.g. a key hashed by identity; if its `clear()` or `put()` refuses, cloning fails with a
 `ClonerException` which names the class: set a copier for it. Other collections, e.g. `TreeMap`, are copied by their fields. The clone of an `ArrayBlockingQueue` does not
