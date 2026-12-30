@@ -75,6 +75,10 @@ The cloner decides by types. Objects which look like plain data are copied field
 - **Identity.** Every copy is a new object: `System.identityHashCode()` differs, keys of an `IdentityHashMap` are
   copies, and the clone is not registered where the original is (listeners added to a global registry, caches keyed by
   the original object).
+- **Finalizers.** Whether the clones of a class with `finalize()` are finalized depends on how they are created: those of
+  `Unsafe`, the default, are not, those of `ReflectionFactory` (`Toolsets.conservative()`) and of
+  [copy constructors](build-tools.md) are. A class which frees a native resource in `finalize()` leaks it in the first
+  case and frees it twice in the second. Share the type or give it a copier, as any object with a native resource.
 - **State outside the object.** Static fields belong to classes, values of a `ThreadLocal` belong to threads: neither
   is copied. A monitor (`synchronized`, `wait()`) is not part of the state either, the clone starts unlocked.
 - **Serialization hooks.** `writeObject()`, `readObject()` and `readResolve()` are not called, see
