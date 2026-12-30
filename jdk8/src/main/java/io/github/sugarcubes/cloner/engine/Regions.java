@@ -428,7 +428,7 @@ final class Regions {
                 top().waits++;
             }
         }
-        references.forEach(slot, context.copierOf(slot.original), this::reference);
+        references.forEach(slot, context.copierOfStarted(slot.original), this::reference);
         return null;
     }
 

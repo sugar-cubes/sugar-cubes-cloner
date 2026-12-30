@@ -91,8 +91,8 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
             // chosen per object
             return super.copierOf(original);
         }
-        // not ChoosingCopier.chooseFor(): the check is inline, a call would add a level of inlining for every object
-        return copier instanceof ChoosingCopier ? ((ChoosingCopier<T>) copier).choose(original) : (ObjectCopier<T>) copier;
+        // the check is inline, a call would add a level of inlining for every object
+        return copier instanceof ChoosingCopier ? choose(original, (ChoosingCopier<T>) copier) : (ObjectCopier<T>) copier;
     }
 
     /**

@@ -31,9 +31,20 @@ public interface CopierProvider {
      *
      * @param <T> object type
      * @param original original object
+     * @return copier, not a {@link ChoosingCopier}
+     */
+    default <T> ObjectCopier<T> getCopier(T original) {
+        return ChoosingCopier.chooseFor(original, findCopier(original));
+    }
+
+    /**
+     * Returns copier for the object, or the {@link ChoosingCopier} of its type, which has not chosen yet.
+     *
+     * @param <T> object type
+     * @param original original object
      * @return copier
      */
-    <T> ObjectCopier<T> getCopier(T original);
+    <T> ObjectCopier<T> findCopier(T original);
 
     /**
      * Returns the copier of every object of the type, which a copy context may keep for the type: {@code null} if the

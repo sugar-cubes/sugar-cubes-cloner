@@ -406,7 +406,7 @@ final class ValuesDriver {
             // an object created from values not created yet: started now, or given to the driver by a second phase
             // before, and then pushed to the top again if it waits under the top without having started
             CloneSlot slot = context.startFromValues(value);
-            Frame component = slot != null ? new Frame((ValuesCopier<Object>) context.copierOf(value), value, slot)
+            Frame component = slot != null ? new Frame((ValuesCopier<Object>) context.copierOfStarted(value), value, slot)
                 : deferred.remove(value);
             if (component == null) {
                 component = waiting.remove(value);

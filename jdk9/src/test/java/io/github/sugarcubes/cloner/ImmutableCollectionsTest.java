@@ -15,11 +15,16 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
@@ -64,6 +69,32 @@ public class ImmutableCollectionsTest {
         Cloner cloner = Cloners.builder().build();
         assertThat(cloner.clone(List.of(1, 2, 3)), equalTo(List.of(1, 2, 3)));
         assertThat(cloner.clone(List.of(1, 2, 3, 4, 5)), equalTo(List.of(1, 2, 3, 4, 5)));
+    }
+
+    /**
+     * The elements are not listed again for every reference to the collection: it would take a minute.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    @SuppressWarnings("unchecked")
+    void bigCollectionsMayBeSharedByManyObjects(CloningMode mode) {
+        Set<Integer> set = Set.of(IntStream.range(0, 100_000).boxed().toArray(Integer[]::new));
+        Map<Integer, Integer> map = Map.ofEntries(set.stream().map(key -> Map.entry(key, key)).toArray(Map.Entry[]::new));
+        Object[] original = new Object[200_000];
+        for (int k = 0; k < original.length; k += 2) {
+            original[k] = set;
+            original[k + 1] = map;
+        }
+        Cloner cloner = Cloners.builder().mode(mode).build();
+
+        Object[] clone = Assertions.assertTimeoutPreemptively(Duration.ofSeconds(20), () -> cloner.clone(original));
+
+        assertThat(clone[0], not(sameInstance(set)));
+        assertThat(clone[0], equalTo(set));
+        assertThat(clone[1], equalTo(map));
+        for (int k = 0; k < clone.length; k++) {
+            Assertions.assertSame(clone[k % 2], clone[k]);
+        }
     }
 
 }

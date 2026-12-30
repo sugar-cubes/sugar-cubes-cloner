@@ -213,15 +213,15 @@ public final class ReflectionCopierProvider implements CopierProvider {
     @HotPath("every object in the parallel and the recursive modes and with an object policy")
     @Override
     @SuppressWarnings("unchecked")
-    public <T> ObjectCopier<T> getCopier(T original) {
+    public <T> ObjectCopier<T> findCopier(T original) {
         if (predefined && objectChoices.isPredefined(original)) {
             return (ObjectCopier<T>) ObjectChoices.PREDEFINED;
         }
         if (objectPolicy != null) {
-            return ChoosingCopier.chooseFor(original,
-                processAction(objectPolicy.getAction(original), () -> copiers.get(original.getClass())));
+            return (ObjectCopier<T>) processAction(objectPolicy.getAction(original),
+                () -> copiers.get(original.getClass()));
         }
-        return ChoosingCopier.chooseFor(original, copiers.get(original.getClass()));
+        return (ObjectCopier<T>) copiers.get(original.getClass());
     }
 
     /**

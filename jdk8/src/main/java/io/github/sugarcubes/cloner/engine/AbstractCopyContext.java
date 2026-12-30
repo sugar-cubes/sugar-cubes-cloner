@@ -377,7 +377,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
             if (walk.walksReferences(k)) {
                 walk.from = k;
-                references.forEach(slot, copierOf(slot.original), walk);
+                references.forEach(slot, copierOfStarted(slot.original), walk);
             }
         }
         walk.markDeeplyCompleted();
@@ -652,7 +652,10 @@ public abstract class AbstractCopyContext implements CopyContext {
      */
     @HotPath
     <T> ObjectCopier<T> copierOf(T original) {
-        ObjectCopier<T> copier = copierProvider.getCopier(original);
+        ObjectCopier<T> copier = copierProvider.findCopier(original);
+        if (copier instanceof ChoosingCopier) {
+            copier = choose(original, (ChoosingCopier<T>) copier);
+        }
         if (copier instanceof UncopyableCopier) {
             refuseUnlessCloned(original, (UncopyableCopier) (ObjectCopier<?>) copier);
         }
@@ -660,6 +663,39 @@ public abstract class AbstractCopyContext implements CopyContext {
             registerConstants(original.getClass());
         }
         return copier;
+    }
+
+    /**
+     * Returns the copier chosen for the object. If the choice takes time and the object is copied or being copied
+     * already, the copier only tells that the object is not shared: the context finds its slot.
+     *
+     * @param <T> type of the object
+     * @param original original object
+     * @param copier copier of the type, which chooses
+     * @return copier
+     */
+    @HotPath("every array and immutable collection")
+    @SuppressWarnings("unchecked")
+    final <T> ObjectCopier<T> choose(T original, ChoosingCopier<T> copier) {
+        if (copier.readsOriginal()) {
+            CloneSlot slot = clones.get(original);
+            if (slot != null && !slot.isUnstarted()) {
+                return (ObjectCopier<T>) ObjectChoices.PREDEFINED;
+            }
+        }
+        return copier.choose(original);
+    }
+
+    /**
+     * Returns the copier of an object which has a slot already, see {@link #choose(Object, ChoosingCopier)}.
+     *
+     * @param <T> type of the object
+     * @param original original object of a slot
+     * @return copier which has created or creates the clone
+     */
+    <T> ObjectCopier<T> copierOfStarted(T original) {
+        ObjectCopier<T> copier = copierOf(original);
+        return copier == ObjectChoices.PREDEFINED ? copierProvider.getCopier(original) : copier;
     }
 
     /**

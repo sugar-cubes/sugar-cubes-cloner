@@ -38,8 +38,8 @@ import io.github.sugarcubes.cloner.util.HotPath;
 final class ObjectChoices {
 
     /**
-     * Copier of an object with a predefined clone: only tells the context that the object is not shared; the context
-     * finds the clone and does not call the copier.
+     * Copier of an object with a predefined clone or one which is copied already: only tells the context that the object
+     * is not shared; the context finds the slot of the object and does not call the copier.
      */
     static final ObjectCopier<Object> PREDEFINED = (original, context) -> {
         throw Checks.mustNotHappen();

@@ -39,6 +39,16 @@ public abstract class ChoosingCopier<T> implements ObjectCopier<T> {
     public abstract ObjectCopier<T> choose(T original);
 
     /**
+     * Tells whether the choice reads the whole original, e.g. all elements of a collection: a copy context does not ask
+     * then for an object which it copies already, a graph may have many references to it.
+     *
+     * @return {@code true} if the choice takes time
+     */
+    public boolean readsOriginal() {
+        return false;
+    }
+
+    /**
      * Returns the copier of the object: the copier chosen for it if the copier of its type chooses, otherwise the
      * copier of the type.
      *

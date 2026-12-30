@@ -259,7 +259,7 @@ abstract class CloneSlot {
      * @return {@code true} if the slot is new
      */
     boolean isUnstarted() {
-        return clone == null && state == 0;
+        return clone == null && (state & ~WAITED_BY_WALK) == 0;
     }
 
     boolean isBusy() {

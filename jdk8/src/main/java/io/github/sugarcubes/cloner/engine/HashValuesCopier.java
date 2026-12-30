@@ -92,6 +92,11 @@ public class HashValuesCopier<T> extends ChoosingCopier<T> {
         return shallow || HashKeys.knownAtOnce(model.read(original), model.isMap()) ? values : checkedFields;
     }
 
+    @Override
+    public boolean readsOriginal() {
+        return true;
+    }
+
     private void rebuildIfKeysNotFound(T clone, CopyContext context) throws Exception {
         Object[] elements = model.read(clone);
         int step = model.isMap() ? 2 : 1;
