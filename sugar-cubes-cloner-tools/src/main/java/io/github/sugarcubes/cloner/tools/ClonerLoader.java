@@ -145,7 +145,7 @@ final class ClonerLoader extends URLClassLoader {
             throw new ClassNotFoundException(name);
         }
         byte[] bytes;
-        try (InputStream in = resource.openStream()) {
+        try (InputStream in = ClassFiles.open(resource)) {
             bytes = relocate(ClassFiles.readAll(in), CLONER_BYTECODE, TOOLS_BYTECODE);
         }
         catch (IOException e) {

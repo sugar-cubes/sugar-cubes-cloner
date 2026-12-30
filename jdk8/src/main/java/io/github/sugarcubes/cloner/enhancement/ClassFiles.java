@@ -18,6 +18,8 @@ package io.github.sugarcubes.cloner.enhancement;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URL;
+import java.net.URLConnection;
 
 /**
  * Reading of class files on JDK 8.
@@ -66,6 +68,20 @@ public final class ClassFiles {
      */
     public static int majorVersion(byte[] bytes) {
         return (bytes[MAJOR_VERSION_OFFSET] & BYTE) << Byte.SIZE | (bytes[MAJOR_VERSION_OFFSET + 1] & BYTE);
+    }
+
+    /**
+     * Opens the resource past the cache of the JVM for the connections to jars: the cache would keep a jar open and
+     * give the old content of a jar which is built again while the JVM lives, e.g. in a daemon of a build tool.
+     *
+     * @param resource resource
+     * @return stream
+     * @throws IOException if the resource cannot be read
+     */
+    public static InputStream open(URL resource) throws IOException {
+        URLConnection connection = resource.openConnection();
+        connection.setUseCaches(false);
+        return connection.getInputStream();
     }
 
     /**

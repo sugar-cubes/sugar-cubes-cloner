@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.tools;
 
+import java.io.File;
+import java.io.IOException;
 import java.io.ObjectStreamClass;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,6 +25,8 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.jar.JarEntry;
+import java.util.jar.JarOutputStream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -74,6 +78,39 @@ class ClassesDirectoryEnhancerTest {
             Assertions.assertEquals(1, report.count(Status.ENHANCED), report.toString());
         }
         Assertions.assertEquals(Collections.emptyList(), warnings);
+    }
+
+    private static void writeJar(Path jar, Path classes, String name) throws IOException {
+        try (JarOutputStream output = new JarOutputStream(Files.newOutputStream(jar))) {
+            output.putNextEntry(new JarEntry(Samples.PATH + "/" + name + ".class"));
+            output.write(Samples.classFile(classes, name));
+        }
+    }
+
+    /**
+     * Two builds in one JVM: a daemon of a build tool.
+     */
+    @Test
+    void jarBuiltAgainIsReadAgain(@TempDir Path dir, @TempDir Path library) throws Exception {
+        Samples.copyClasses(dir);
+        Samples.copyClasses(library);
+        Path jar = library.resolve("library.jar");
+        writeJar(jar, library, "Line");
+        Files.delete(dir.resolve(Samples.PATH + "/Line.class"));
+        List<File> classpath = new ArrayList<>(Samples.classpath());
+        classpath.add(jar.toFile());
+        List<String> masks = Collections.singletonList(Samples.PACKAGE + ".DiscountLine");
+        List<String> warnings = new ArrayList<>();
+
+        Assertions.assertEquals(1, ClassesDirectoryEnhancer.enhance(dir, classpath, masks, warnings::add)
+            .count(Status.SKIPPED));
+        Assertions.assertTrue(warnings.get(0).contains("Line has no copy constructor"), warnings.toString());
+
+        ClassesDirectoryEnhancer.enhance(library, Samples.classpath(),
+            Collections.singletonList(Samples.PACKAGE + ".Line"), warnings::add);
+        writeJar(jar, library, "Line");
+        Assertions.assertEquals(1, ClassesDirectoryEnhancer.enhance(dir, classpath, masks, warnings::add)
+            .count(Status.ENHANCED), warnings.toString());
     }
 
     @Test

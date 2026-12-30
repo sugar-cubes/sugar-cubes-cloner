@@ -245,7 +245,7 @@ public final class ClassesDirectoryEnhancer {
                     if (resource == null) {
                         return null;
                     }
-                    try (InputStream in = resource.openStream()) {
+                    try (InputStream in = ClassFiles.open(resource)) {
                         bytes = ClassFiles.readAll(in);
                     }
                 }

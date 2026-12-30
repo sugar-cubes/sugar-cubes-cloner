@@ -153,7 +153,7 @@ public final class ClassMasks {
      */
     public static List<String> parse(URL resource) throws IOException {
         List<String> masks = new ArrayList<>();
-        try (BufferedReader reader = new BufferedReader(new InputStreamReader(resource.openStream(),
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(ClassFiles.open(resource),
             StandardCharsets.UTF_8))) {
             boolean first = true;
             for (String line; (line = reader.readLine()) != null; first = false) {
