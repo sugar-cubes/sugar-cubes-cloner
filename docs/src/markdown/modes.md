@@ -91,3 +91,18 @@ Every object of the graph is copied once: if two objects reference the same obje
 clone, and cycles are reproduced. Objects which create their clones from already copied values (records, `Copyable`,
 single-phase custom copiers) cannot be completed while an object they wait for waits for them; the cloner reports such
 cycles with a `ClonerException`, see [Troubleshooting](troubleshooting.md).
+
+## What depends on the mode
+
+The modes and the traversal algorithms give equal clones, but they meet the objects in different orders, and two things
+depend on it:
+
+- **Cycles through objects created from values.** A record, an immutable collection (`List.of()`) or a `Copyable` in a
+  reference cycle can be created only if the cycle is entered at an object which exists before its content, e.g. an
+  `ArrayList`. Whether it is, depends on the mode, on the order of the fields and on the nesting, in the parallel mode also
+  on the timing of the threads: the same graph may be cloned by one call and refused by the next one. The graph is either
+  cloned right or refused with a `ClonerException` ("part of a reference cycle"). Break such a cycle by a mutable object
+  copied by its fields, or give the type a `TwoPhaseObjectCopier`.
+- **Constants of classes.** The constants of a class are shared from its first object on, a constant met earlier in the
+  graph is copied, see [Constants of classes](configuration.md#constants-of-classes). Which of them comes first depends on
+  the order. Name the class by `constants()` to share its constants always.

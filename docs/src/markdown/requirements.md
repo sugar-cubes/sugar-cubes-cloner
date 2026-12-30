@@ -166,8 +166,11 @@ Rules:
 - The recursive mode copies in one thread by recursion and names the whole path to an object in its errors.
 - The parallel mode, experimental, copies by the thread which calls `clone()` and the threads of an executor.
   `clone()` returns when all of them are done.
-- All modes give equal clones for the same graph and configuration.
-- The sequential mode traverses depth first or breadth first. The order does not change the result.
+- All modes give equal clones for the same graph and configuration, with two exceptions, see
+  [Modes](modes.md#what-depends-on-the-mode): whether a cycle through objects created from values is cloned or refused,
+  and whether a constant met before the first object of its class is shared or copied.
+- The sequential mode traverses depth first or breadth first. The order does not change the result but for the same
+  exceptions.
 
 Acceptance criteria:
 

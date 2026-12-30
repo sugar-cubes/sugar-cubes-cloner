@@ -47,6 +47,10 @@ Many other objects fail because they hold one of these:
 - connection pools and everything which reaches them: data sources, entity managers and sessions of JPA, transaction
   managers.
 
+A reference cycle through objects created from values (records, `List.of()`, `Copyable`) is refused with a
+`ClonerException` if no object of it can be created first; for some graphs this depends on the mode, see
+[Modes](modes.md#what-depends-on-the-mode).
+
 ## Shared, not copied
 
 These are not copied, the clone references the originals: immutable values, identities of the JVM (class loaders,
