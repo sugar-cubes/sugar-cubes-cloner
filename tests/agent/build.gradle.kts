@@ -1,6 +1,8 @@
 // Tests of the cloner agent which adds copy constructors to classes when they are loaded: the multi-release jar of the
 // cloner as the agent, the engine ASM on JDK 8, the ClassFile API on JDK 25, the ASM of the class loader on JDK 17.
 
+import java.time.Duration
+
 plugins {
     id("java-conventions")
 }
@@ -49,6 +51,8 @@ tasks.withType<JavaCompile>().configureEach {
 fun Test.agentTest(jdk: Int, withAsm: Boolean) {
     group = "verification"
     useJUnitPlatform()
+    // a deadlock in the class loading does not let the JVM exit
+    timeout.set(Duration.ofMinutes(5))
     testClassesDirs = sourceSets.test.get().output.classesDirs
     classpath = if (withAsm) sourceSets.test.get().runtimeClasspath
         else sourceSets.test.get().runtimeClasspath.filter { !it.name.startsWith("asm-") }

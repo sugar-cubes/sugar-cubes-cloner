@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.agenttest;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectStreamClass;
 import java.lang.instrument.ClassFileTransformer;
@@ -26,6 +27,10 @@ import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Enumeration;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
@@ -35,6 +40,7 @@ import com.acme.model.Derived;
 import com.acme.model.Legacy;
 import com.acme.model.Line;
 import com.acme.model.Order;
+import com.acme.other.LateLoaded;
 import com.acme.other.Unlisted;
 import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.Cloners;
@@ -104,6 +110,58 @@ class CopyConstructorAgentTest {
         line.setCached(7);
 
         Assertions.assertEquals(7, Cloners.clone(line).getCached());
+    }
+
+    /**
+     * A class loader which finds resources by a class of the application, loaded when it is first needed.
+     */
+    static final class PluginLoader extends URLClassLoader {
+
+        final CountDownLatch finding = new CountDownLatch(1);
+
+        final CountDownLatch helperLoading = new CountDownLatch(1);
+
+        PluginLoader(URL classes) {
+            super(new URL[] {classes}, CopyConstructorAgentTest.class.getClassLoader());
+        }
+
+        Class<?> load(String name) throws ClassNotFoundException {
+            return findClass(name);
+        }
+
+        @Override
+        public Enumeration<URL> findResources(String name) throws IOException {
+            finding.countDown();
+            try {
+                helperLoading.await(5, TimeUnit.SECONDS);
+                // the other thread is in the class loading
+                Thread.sleep(200);
+            }
+            catch (InterruptedException e) {
+                throw new IOException(e);
+            }
+            return LateLoaded.touch(super.findResources(name));
+        }
+
+    }
+
+    @Test
+    void masksAreReadWithoutLocks() throws Exception {
+        PluginLoader plugin = new PluginLoader(Unlisted.class.getProtectionDomain().getCodeSource().getLocation());
+        FutureTask<Class<?>> pluginClass = new FutureTask<>(() -> plugin.load(Unlisted.class.getName()));
+        FutureTask<String> helper = new FutureTask<>(() -> {
+            plugin.finding.await(5, TimeUnit.SECONDS);
+            plugin.helperLoading.countDown();
+            return LateLoaded.touch("loaded");
+        });
+        for (FutureTask<?> task : Arrays.asList(pluginClass, helper)) {
+            Thread thread = new Thread(task);
+            thread.setDaemon(true);
+            thread.start();
+        }
+
+        Assertions.assertEquals("loaded", helper.get(20, TimeUnit.SECONDS));
+        Assertions.assertSame(plugin, pluginClass.get(20, TimeUnit.SECONDS).getClassLoader());
     }
 
     @Test

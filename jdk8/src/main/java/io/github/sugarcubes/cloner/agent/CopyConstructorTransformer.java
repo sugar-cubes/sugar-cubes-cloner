@@ -158,16 +158,29 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         return declared::contains;
     }
 
+    /**
+     * Returns the masks of the class loader. They are read outside of the lock of the map: a class loader finds
+     * resources by its own code, which may load classes and wait for a thread which loads them, and that thread comes
+     * here too. Threads may read the same masks twice, the first ones stay.
+     */
     private ClassMasks masksOf(ClassLoader loader) {
-        return masks.computeIfAbsent(loader, key -> {
-            try {
-                return ClassMasks.read(key);
-            }
-            catch (UncheckedIOException | IllegalArgumentException e) {
-                AgentLog.warning(String.format("Copy constructors: cannot read the masks of %s.", key), e);
-                return ClassMasks.NONE;
-            }
-        });
+        ClassMasks known = masks.get(loader);
+        if (known != null) {
+            return known;
+        }
+        ClassMasks read = readMasks(loader);
+        ClassMasks first = masks.putIfAbsent(loader, read);
+        return first != null ? first : read;
+    }
+
+    private static ClassMasks readMasks(ClassLoader loader) {
+        try {
+            return ClassMasks.read(loader);
+        }
+        catch (UncheckedIOException | IllegalArgumentException e) {
+            AgentLog.warning(String.format("Copy constructors: cannot read the masks of %s.", loader), e);
+            return ClassMasks.NONE;
+        }
     }
 
     /**
