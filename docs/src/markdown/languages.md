@@ -151,3 +151,28 @@ ${versions.gradle.kotlin1} and ${gradle.version}.
   Java classes of the same source set.
 - The Groovy compiler reads the copy constructor of a Java superclass, whose parameters are classes of the cloner: the
   cloner must be on the compile classpath (`implementation`, not `runtimeOnly`).
+
+### sbt
+
+There is no plugin for sbt. The cloner needs none to clone Scala classes, it only does without copy constructors:
+
+```scala
+libraryDependencies += "io.github.sugar-cubes" % "sugar-cubes-cloner" % "${cloner.version}"
+```
+
+To get copy constructors, start the application and the tests with the [agent](agent.md), in a JVM of their own:
+
+```scala
+// needed by the agent on JDK 23 and older
+libraryDependencies += "org.ow2.asm" % "asm" % "${versions.asm}" % Runtime
+
+fork := true
+javaOptions += {
+  val cloner = update.value.select(moduleFilter("io.github.sugar-cubes", "sugar-cubes-cloner")).head
+  s"-javaagent:$cloner"
+}
+```
+
+List the classes in `src/main/resources/META-INF/sugar-cubes-cloner/copy-constructors`, in the
+[format of the build tools](build-tools.md#which-classes). These settings are for `run` and `test` of sbt: in production
+give the option `-javaagent` to the JVM yourself. They work in sbt 1.13 and 2.1.
