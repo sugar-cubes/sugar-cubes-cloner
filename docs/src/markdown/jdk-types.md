@@ -116,6 +116,12 @@ The full list, the objects which fail because they hold one of these, and what t
 when it is in native memory (OpenJ9); a provider which cannot copy it refuses, and so does the cloner. A subclass of
 the application which does not override `clone()`, e.g. a test double, is copied by its fields.
 
+A `MessageFormat` or a `DateFormat` with a part of the application, e.g. a `Format` of yours set by `setFormat()` or a
+calendar of yours, is copied by its fields, so the part is copied as any object and the settings of its class apply. A
+toolset without access to `java.text` leaves it to the `clone()` of the format, which calls `clone()` of the part. The
+parts of the other formats are copied by their own `clone()`: a calendar which the graph references besides the format
+becomes two objects.
+
 ## Rebuilt collections
 
 `ArrayList`, `LinkedList`, `ArrayDeque`, `Vector`, `Stack`, `HashSet`, `LinkedHashSet`, `HashMap`, `LinkedHashMap`,

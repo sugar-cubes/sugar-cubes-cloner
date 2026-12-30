@@ -201,7 +201,10 @@ final class TypeCopiers {
         if (kinds.isImmutable(type) || kinds.isRuntime(type)) {
             return ObjectCopier.NOOP;
         }
-        return kinds.isCloneable(type) ? ObjectCopier.CLONEABLE : null;
+        if (!kinds.isCloneable(type)) {
+            return null;
+        }
+        return FormatCopier.supports(type) ? new FormatCopier(() -> models.find(type, false)) : ObjectCopier.CLONEABLE;
     }
 
     /**
