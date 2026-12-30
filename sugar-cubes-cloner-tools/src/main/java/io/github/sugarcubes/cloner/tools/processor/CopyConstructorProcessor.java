@@ -35,8 +35,6 @@ import javax.tools.Diagnostic;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
 
-import com.sun.source.util.JavacTask;
-
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
 
@@ -122,8 +120,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             return;
         }
         boolean enhance = !"false".equals(environment.getOptions().get(ENHANCE));
-        Optional<JavacTask> task = enhance ? JavacTasks.of(environment) : Optional.empty();
-        if (task.isPresent()) {
+        boolean javac = enhance && isJavac(environment);
+        if (javac) {
             bytecode = clonerBytecode();
             if (bytecode.getClonerProblem().isPresent()) {
                 environment.getMessager().printMessage(Diagnostic.Kind.ERROR,
@@ -137,12 +135,25 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (!enhance) {
             return;
         }
-        if (task.isPresent()) {
-            task.get().addTaskListener(new ClassFileRewriter(hierarchy, bytecode, environment.getFiler(), this::warning));
+        if (javac) {
+            ClassFileRewriter.start(environment, hierarchy, bytecode, this::warning);
         }
         else {
             warning(null, String.format("cannot add copy constructors: the compiler is not javac or its environment "
                 + "%s is not supported; use the Maven or Gradle plugin", environment.getClass().getName()));
+        }
+    }
+
+    /**
+     * Tells whether the compiler is javac. This class does not refer to the API of javac: another compiler may run
+     * without it, e.g. Eclipse on a JRE or on JDK 8 without {@code tools.jar}.
+     */
+    private static boolean isJavac(ProcessingEnvironment environment) {
+        try {
+            return JavacTasks.of(environment).isPresent();
+        }
+        catch (LinkageError e) {
+            return false;
         }
     }
 

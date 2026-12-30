@@ -15,21 +15,26 @@
  */
 package io.github.sugarcubes.cloner.agent;
 
+import java.util.Arrays;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
-import io.github.sugarcubes.cloner.util.ClassUtils;
 
 /**
  * Chooses the bytecode engine which changes the classes of a class loader: the ClassFile API of the JVM (JDK 24+),
- * otherwise ASM, if the cloner sees it or the class loader does.
+ * otherwise ASM 9 or newer, if the cloner sees it or the class loader does.
  *
  * @author Maxim Butov
  */
 final class BytecodeEngines {
 
-    private static final String ASM_CLASS = "org.objectweb.asm.ClassWriter";
+    private static final String ASM_CLASS = "org.objectweb.asm.Opcodes";
+
+    /**
+     * The version of the API which the engine asks ASM for, a constant of {@link #ASM_CLASS} since ASM 9.
+     */
+    private static final String ASM_VERSION = "ASM9";
 
     /**
      * Engine of the JVM or of the ASM of the cloner, the same for all class loaders.
@@ -54,33 +59,36 @@ final class BytecodeEngines {
         if (jvm.isPresent()) {
             return jvm;
         }
-        if (ClassUtils.isClassAvailable(ASM_CLASS)) {
+        ClassLoader loader = BytecodeEngines.class.getClassLoader();
+        return findAsm(loader).map(asm -> {
             // a named module of the cloner reads ASM on the class path only so
-            JdkPlatform.current().lowLevelAccess().read(ClassUtils.classForName(ASM_CLASS));
-            return Optional.of(newBackend(BytecodeEngines.class.getClassLoader()));
+            JdkPlatform.current().lowLevelAccess().read(asm);
+            return newBackend(loader);
+        });
+    }
+
+    /**
+     * Finds the ASM which the class loader sees. An ASM older than 9, e.g. of another library, does not fit.
+     */
+    private static Optional<Class<?>> findAsm(ClassLoader loader) {
+        try {
+            Class<?> asm = Class.forName(ASM_CLASS, false, loader);
+            return Arrays.stream(asm.getFields()).anyMatch(field -> ASM_VERSION.equals(field.getName()))
+                ? Optional.of(asm) : Optional.empty();
         }
-        return Optional.empty();
+        catch (ClassNotFoundException | LinkageError e) {
+            return Optional.empty();
+        }
     }
 
     /**
      * Returns the engine for the classes of the class loader.
      *
      * @param loader class loader of the classes
-     * @return engine, or empty if the JVM has no ClassFile API and neither the cloner nor the loader sees ASM
+     * @return engine, or empty if the JVM has no ClassFile API and neither the cloner nor the loader sees ASM 9+
      */
     Optional<BytecodeBackend> forLoader(ClassLoader loader) {
-        if (common.isPresent()) {
-            return common;
-        }
-        Class<?> asm;
-        try {
-            asm = Class.forName(ASM_CLASS, false, loader);
-        }
-        catch (ClassNotFoundException | LinkageError e) {
-            // no ASM
-            return Optional.empty();
-        }
-        return Optional.of(bridged.get(asm));
+        return common.isPresent() ? common : findAsm(loader).map(bridged::get);
     }
 
     private static BytecodeBackend newBackend(ClassLoader loader) {

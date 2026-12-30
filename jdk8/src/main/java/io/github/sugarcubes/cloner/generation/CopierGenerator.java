@@ -119,7 +119,7 @@ public final class CopierGenerator {
         }
         Class<T> type = model.getType();
         Optional<MethodHandle> constructor =
-            CopierConstructors.get(type, plan.signature(), () -> define(type, plan, unsafe));
+            CopierConstructors.get(type, plan.signature(), unsafe, () -> define(type, plan, unsafe));
         if (!constructor.isPresent()) {
             return Optional.empty();
         }

@@ -37,7 +37,7 @@ faster or wider mechanisms; without them the cloner falls back to others and sti
     runtimeOnly("io.github.toolfactory:narcissus:${versions.narcissus}")
     ```
 
-ASM is used by the agent if it is on the classpath of the cloner or of the class loader of the enhanced classes. Since
+ASM 9.0 or newer is used by the agent if it is on the classpath of the cloner or of the class loader of the enhanced classes. Since
 JDK 24 Narcissus needs `--enable-native-access=ALL-UNNAMED`, otherwise the JVM warns that it loads a native library.
 
 ## Build tools

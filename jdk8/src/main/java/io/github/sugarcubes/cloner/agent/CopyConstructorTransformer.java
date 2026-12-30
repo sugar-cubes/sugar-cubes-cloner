@@ -122,7 +122,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         Optional<BytecodeBackend> backend = engines.forLoader(loader);
         if (!backend.isPresent()) {
             reportOnce(loader, "Copy constructors: no bytecode engine for the classes of %s: the JVM has no "
-                + "ClassFile API (JDK 24+), and neither the cloner nor the class loader sees ASM.", loader);
+                + "ClassFile API (JDK 24+), and neither the cloner nor the class loader sees ASM 9 or newer.", loader);
             return null;
         }
         ClassLoaderHierarchy hierarchy = new ClassLoaderHierarchy(loader, backend.get(), this::masksOf, loaded);

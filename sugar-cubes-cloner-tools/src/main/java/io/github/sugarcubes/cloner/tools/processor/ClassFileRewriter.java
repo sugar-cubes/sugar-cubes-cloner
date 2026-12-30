@@ -25,6 +25,7 @@ import java.util.Optional;
 import java.util.function.BiConsumer;
 
 import javax.annotation.processing.Filer;
+import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
 import javax.lang.model.element.TypeElement;
 import javax.tools.JavaFileObject;
@@ -68,12 +69,26 @@ final class ClassFileRewriter implements TaskListener {
      * @param filer filer of the processing environment, which finds the class files
      * @param warnings reports a warning at an element
      */
-    ClassFileRewriter(ElementsHierarchy hierarchy, BuildBytecode bytecode, Filer filer,
+    private ClassFileRewriter(ElementsHierarchy hierarchy, BuildBytecode bytecode, Filer filer,
         BiConsumer<Element, String> warnings) {
         this.hierarchy = hierarchy;
         this.bytecode = bytecode;
         this.filer = filer;
         this.warnings = warnings;
+    }
+
+    /**
+     * Adds the listener to the javac task of the environment.
+     *
+     * @param environment processing environment of javac
+     * @param hierarchy hierarchy of the compiled and the referenced types, which tells the target types
+     * @param bytecode engine of the compilation, closed when the compilation is finished
+     * @param warnings reports a warning at an element
+     */
+    static void start(ProcessingEnvironment environment, ElementsHierarchy hierarchy, BuildBytecode bytecode,
+        BiConsumer<Element, String> warnings) {
+        JavacTasks.of(environment).ifPresent(task ->
+            task.addTaskListener(new ClassFileRewriter(hierarchy, bytecode, environment.getFiler(), warnings)));
     }
 
     @Override

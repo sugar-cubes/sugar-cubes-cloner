@@ -30,7 +30,8 @@ constructor, whose checks run for the clone too. A listed class gets a copy cons
   version (see [the copy constructor](#the-copy-constructor));
 - the copy constructor fits the limit of 64 KB of the code of a method, which a class of thousands of fields exceeds.
 
-Other listed classes are reported.
+Other listed classes are reported. The annotation processor does not see local and anonymous classes: they get no copy
+constructor and no report from it, the plugins do add the constructors to them.
 
 Kotlin, Scala and Groovy classes get copy constructors from the Maven and Gradle plugins, see
 [Kotlin, Scala, Groovy](languages.md#build-tools). Classes which the

@@ -15,21 +15,28 @@
  */
 package io.github.sugarcubes.cloner.tools.processor;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import javax.annotation.processing.AbstractProcessor;
+import javax.annotation.processing.Filer;
+import javax.annotation.processing.Messager;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.annotation.processing.Processor;
 import javax.annotation.processing.RoundEnvironment;
@@ -101,6 +108,83 @@ class CopyConstructorProcessorTest {
         compile(out, new WrappingProcessor(new CopyConstructorProcessor(), proxy), TARGETS);
 
         SamplesAccess.assertEnhanced(out);
+    }
+
+    /**
+     * The compiler of Eclipse on JDK 8 without {@code tools.jar} or on a JRE has no API of javac.
+     */
+    @Test
+    void compilerWithoutJavacApi() throws Exception {
+        List<String> messages = new ArrayList<>();
+        Messager messager = (Messager) Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Messager.class},
+            (instance, method, arguments) -> messages.add(arguments[0] + ": " + arguments[1]));
+        for (Map<String, String> options : Arrays.asList(Collections.<String, String>emptyMap(),
+            Collections.singletonMap(CopyConstructorProcessor.TARGETS, "com.acme.*"))) {
+            ProcessingEnvironment environment = (ProcessingEnvironment) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {ProcessingEnvironment.class},
+                (instance, method, arguments) -> {
+                    switch (method.getName()) {
+                        case "getOptions":
+                            return options;
+                        case "getMessager":
+                            return messager;
+                        case "getFiler":
+                            return Proxy.newProxyInstance(getClass().getClassLoader(), new Class<?>[] {Filer.class},
+                                (filer, filerMethod, filerArguments) -> {
+                                    throw new IOException("no masks");
+                                });
+                        default:
+                            return null;
+                    }
+                });
+            Processor processor = (Processor) new NoJavacLoader().loadClass(CopyConstructorProcessor.class.getName())
+                .getConstructor().newInstance();
+            processor.init(environment);
+            Assertions.assertFalse(processor.process(Collections.emptySet(), (RoundEnvironment) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {RoundEnvironment.class},
+                (instance, method, arguments) -> "getRootElements".equals(method.getName())
+                    ? Collections.emptySet() : false)));
+        }
+
+        Assertions.assertEquals(1, messages.size(), messages.toString());
+        Assertions.assertTrue(messages.get(0).startsWith("WARNING: ")
+            && messages.get(0).contains("the compiler is not javac"), messages.toString());
+    }
+
+    /**
+     * Loads the build tools again, without the API of javac.
+     */
+    private static final class NoJavacLoader extends ClassLoader {
+
+        NoJavacLoader() {
+            super(CopyConstructorProcessorTest.class.getClassLoader());
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.startsWith("com.sun.source.")) {
+                throw new ClassNotFoundException(name);
+            }
+            if (!name.startsWith("io.github.sugarcubes.cloner.tools.")) {
+                return super.loadClass(name, resolve);
+            }
+            Class<?> loaded = findLoadedClass(name);
+            if (loaded != null) {
+                return loaded;
+            }
+            try (InputStream in = getResourceAsStream(name.replace('.', '/') + ".class")) {
+                ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+                byte[] buffer = new byte[8192];
+                for (int count; (count = in.read(buffer)) > 0; ) {
+                    bytes.write(buffer, 0, count);
+                }
+                return defineClass(name, bytes.toByteArray(), 0, bytes.size());
+            }
+            catch (IOException e) {
+                throw new ClassNotFoundException(name, e);
+            }
+        }
+
     }
 
     private static void assertSkippedReported(List<Diagnostic<? extends JavaFileObject>> diagnostics) {
