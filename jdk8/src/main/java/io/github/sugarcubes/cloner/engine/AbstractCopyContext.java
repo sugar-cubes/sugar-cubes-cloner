@@ -763,6 +763,28 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Runs the code of the user which asks for clones and needs them before it goes on: nested in the frame of the
+     * driver, if it runs, see {@link ValuesDriver#createWaited(CloneSlot)}.
+     *
+     * @param code second phase of a copier of the user, or a task registered by a copier
+     * @return result of the code
+     * @throws Exception if the code fails
+     */
+    Object runNested(Callable<?> code) throws Exception {
+        ValuesDriver driver = getDriver();
+        if (driver == null) {
+            return code.call();
+        }
+        driver.nestedCopiers++;
+        try {
+            return code.call();
+        }
+        finally {
+            driver.nestedCopiers--;
+        }
+    }
+
+    /**
      * Creates the clone by its copy constructor, which registers the clone and copies the fields: it is the second
      * phase of the clone, holes of reference cycles are filled later.
      */

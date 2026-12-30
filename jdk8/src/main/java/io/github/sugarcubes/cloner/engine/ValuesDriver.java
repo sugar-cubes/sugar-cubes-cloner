@@ -70,8 +70,9 @@ final class ValuesDriver {
     private final IdentityHashMap<Object, Frame> waiting = new IdentityHashMap<>();
 
     /**
-     * Number of the copiers which do not create their objects from values running nested in the current thread while
-     * the driver runs, see {@link #createWaited(CloneSlot)}.
+     * Number of the copiers which do not create their objects from values, of the second phases and the tasks of the
+     * copiers of the user, running nested in the current thread while the driver runs, see
+     * {@link #createWaited(CloneSlot)}.
      */
     int nestedCopiers;
 
@@ -441,8 +442,8 @@ final class ValuesDriver {
     /**
      * Creates now, nested, the object of the slot, or an object which a hole of it waits for, if the driver has it and it
      * has not started: a copier running nested in the current frame which does not create its object from values (a
-     * single-phase copier of the user, a {@code Copyable}) gets its values complete before it returns, while the driver
-     * would create the object after it. Such a copier is nested anyway.
+     * copier of the user, a {@code Copyable}) gets the clones it asks for before it goes on, while the driver would
+     * create the object after it. Such a copier is nested anyway.
      *
      * @param slot slot of an object which is not created, or of an incomplete object
      * @return {@code true} if an object was created

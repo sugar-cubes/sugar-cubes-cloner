@@ -17,7 +17,9 @@ package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.IntSupplier;
 
 import org.junit.jupiter.api.Assertions;
@@ -296,6 +298,108 @@ class DeepGraphTest {
         }
     }
 
+    /**
+     * An object of a copier of the user.
+     */
+    static final class UserPair {
+
+        Object first;
+
+        Object second;
+
+        static UserPair of(Object first, Object second) {
+            UserPair pair = new UserPair();
+            pair.first = first;
+            pair.second = second;
+            return pair;
+        }
+
+    }
+
+    /**
+     * The ways in which a copier of the user asks for the clones: the context gives them at once, beyond the depth too.
+     */
+    static Map<String, ObjectCopier<UserPair>> copiers() {
+        Map<String, ObjectCopier<UserPair>> copiers = new LinkedHashMap<>();
+        copiers.put("second phase, copy(value)", new TwoPhaseObjectCopier<>() {
+
+            @Override
+            public UserPair allocate(UserPair original) {
+                return new UserPair();
+            }
+
+            @Override
+            public void deepCopy(UserPair original, UserPair clone, CopyContext context) throws Exception {
+                clone.first = context.copy(original.first);
+                clone.second = context.copy(original.second);
+            }
+
+        });
+        copiers.put("second phase, copy(value, setter)", new TwoPhaseObjectCopier<>() {
+
+            @Override
+            public UserPair allocate(UserPair original) {
+                return new UserPair();
+            }
+
+            @Override
+            public void deepCopy(UserPair original, UserPair clone, CopyContext context) throws Exception {
+                context.copy(original.first, value -> clone.first = value);
+                context.copy(original.second, value -> clone.second = value);
+            }
+
+        });
+        copiers.put("task", (original, context) -> {
+            UserPair clone = context.register(new UserPair());
+            context.thenInvoke(() -> clone.first = context.copy(original.first));
+            context.thenInvoke(() -> clone.second = context.copy(original.second));
+            return clone;
+        });
+        copiers.put("single phase", (original, context) -> {
+            UserPair clone = context.register(new UserPair());
+            clone.first = context.copy(original.first);
+            clone.second = context.copy(original.second);
+            return clone;
+        });
+        copiers.put("complete values", (original, context) ->
+            context.register(UserPair.of(context.copyComplete(original.first), context.copyComplete(original.second))));
+        return copiers;
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void copierOfTheUserGetsARecordSharedWithTheGraphAtAnyDepth(CloningMode mode) {
+        copiers().forEach((name, copier) -> {
+            Cloner cloner = Cloners.builder().mode(mode).copier(UserPair.class, copier).build();
+            for (int depth : new int[] {0, 62, 63, 64, 65, 66, 200}) {
+                for (boolean before : new boolean[] {true, false}) {
+                    for (boolean list : new boolean[] {true, false}) {
+                        // the holder of both gives the record to the driver beyond the depth, before or after the
+                        // copier of the user asks for it
+                        Leaf shared = new Leaf(new String("leaf"));
+                        UserPair pair = UserPair.of("x", shared);
+                        Object first = before ? shared : pair;
+                        Object second = before ? pair : shared;
+                        Object chain = list ? new ArrayList<>(List.of(first, second)) : new Object[] {first, second};
+                        for (int k = 0; k < depth; k++) {
+                            chain = new Cons(chain, null);
+                        }
+
+                        Object clone = cloner.clone(chain);
+
+                        while (clone instanceof Cons cons) {
+                            clone = cons.head();
+                        }
+                        Object[] clones = clone instanceof List<?> elements ? elements.toArray() : (Object[]) clone;
+                        String shape = name + ", depth " + depth + ", " + before + ", " + list;
+                        assertThat(shape, ((UserPair) clones[before ? 1 : 0]).first, is("x"));
+                        assertThat(shape, ((UserPair) clones[before ? 1 : 0]).second, sameInstance(clones[before ? 0 : 1]));
+                        assertThat(shape, clones[before ? 0 : 1], is(shared));
+                    }
+                }
+            }
+        });
+    }
 
     record Customer(String name) {
     }

@@ -217,7 +217,7 @@ public final class RegistrationContext implements PendingFieldContext {
     @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
-        context.thenInvoke(task);
+        context.thenInvoke(remembers ? () -> context.runNested(task) : task);
     }
 
     @Override

@@ -71,8 +71,11 @@ final class UserCopiers {
         @Override
         public void deepCopy(T original, T clone, CopyContext context) throws Exception {
             AbstractCopyContext engine = (AbstractCopyContext) context;
-            copier.deepCopy(original, clone,
-                remembering(new RegistrationContext(engine, original, engine.slotOf(original))));
+            engine.runNested(() -> {
+                copier.deepCopy(original, clone,
+                    remembering(new RegistrationContext(engine, original, engine.slotOf(original))));
+                return null;
+            });
         }
 
     }
