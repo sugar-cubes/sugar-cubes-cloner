@@ -35,6 +35,7 @@ import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.ReflectionClonerBuilder;
+import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.Toolsets;
 import io.github.sugarcubes.cloner.bytecode.AsmBytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
@@ -287,6 +288,66 @@ class GeneratedCopierTest {
                 return defineClass(name.replace('/', '.'), bytes, 0, bytes.length);
             }
         }.define();
+    }
+
+    /**
+     * The constructors set the fields.
+     */
+    static class ParentWithDefaults {
+
+        List<String> items = new ArrayList<>(List.of("default"));
+
+        Object other = "default";
+
+    }
+
+    static class WithDefaults extends ParentWithDefaults {
+
+        StringBuilder text = new StringBuilder("default");
+
+        WithDefaults self = this;
+
+        final Object[] array = {"default"};
+
+        int number = 5;
+
+    }
+
+    /**
+     * A runtime image without the module jdk.unsupported has no other way to create instances.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void fieldsSetByTheConstructorOfTheCloneGetTheValuesOfTheOriginal(CloningMode mode) {
+        Toolset constructors = Toolsets.builder().allocators().build();
+        Assertions.assertInstanceOf(GeneratedFieldsCopier.class, ReflectionCopierProvider.builder(constructors)
+            .generatedCopiers(true).build().getCopier(new WithDefaults()));
+        for (boolean generated : new boolean[] {true, false}) {
+            Cloner cloner = Cloners.builder().mode(mode).toolset(constructors).generatedCopiers(generated).build();
+            WithDefaults original = new WithDefaults();
+            original.items = null;
+            original.other = null;
+            original.text = null;
+            original.self = null;
+            original.array[0] = null;
+            original.number = 0;
+
+            WithDefaults clone = cloner.clone(original);
+
+            Assertions.assertNotSame(original, clone);
+            Assertions.assertNull(clone.items);
+            Assertions.assertNull(clone.other);
+            Assertions.assertNull(clone.text);
+            Assertions.assertNull(clone.self);
+            Assertions.assertNull(clone.array[0]);
+            Assertions.assertEquals(0, clone.number);
+
+            WithDefaults withValues = cloner.clone(new WithDefaults());
+
+            Assertions.assertSame(withValues, withValues.self);
+            Assertions.assertEquals(List.of("default"), withValues.items);
+            Assertions.assertEquals("default", withValues.text.toString());
+        }
     }
 
 }

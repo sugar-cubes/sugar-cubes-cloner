@@ -28,6 +28,7 @@ import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
 import io.github.sugarcubes.cloner.generation.GeneratedFieldsCopier;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
+import io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory;
 import io.github.sugarcubes.cloner.util.Lazy;
 import io.github.sugarcubes.cloner.util.TypeCache;
 
@@ -59,6 +60,8 @@ final class FieldsCopiers {
      */
     private final Optional<CopierGenerator> generator;
 
+    private final InstanceAllocatorFactory allocators;
+
     private final TypeCache<TwoPhaseObjectCopier<?>> deepCopiers;
 
     private final TypeCache<TwoPhaseObjectCopier<?>> shallowCopiers;
@@ -80,6 +83,7 @@ final class FieldsCopiers {
         this.fieldValues = fieldValues;
         this.sharesValues = sharesValues;
         this.generator = generated ? CopierGenerator.instance() : Optional.empty();
+        this.allocators = generator.isPresent() ? new ClearingAllocatorFactory(toolset) : toolset.getAllocatorFactory();
         this.deepCopiers = caches.create(type -> create(type, false));
         this.shallowCopiers = caches.create(type -> create(type, true));
     }
@@ -141,7 +145,7 @@ final class FieldsCopiers {
     private TwoPhaseObjectCopier<?> create(Class<?> type, boolean shallow) {
         Class<?> superType = type.getSuperclass();
         TwoPhaseObjectCopier<?> parent = superType != null ? get(superType, shallow) : null;
-        FieldsModel<?> model = new FieldsModel<>(type, toolset.getReflection(), toolset.getAllocatorFactory(),
+        FieldsModel<?> model = new FieldsModel<>(type, toolset.getReflection(), allocators,
             toolset.getFieldAdapterFactory());
         CopyPolicy<Field> policy = shallow ? CopyPolicy.compound(Arrays.asList(fieldPolicy, CopyPolicy.original()))
             : fieldPolicy;

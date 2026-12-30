@@ -45,4 +45,15 @@ public interface InstanceAllocatorFactory {
         return false;
     }
 
+    /**
+     * Tells whether the allocator of the type calls a constructor of it, see {@link #invokesConstructor()}. A factory
+     * whose allocators differ in this overrides the method.
+     *
+     * @param type type
+     * @return {@code true} if the allocator of the type calls a constructor
+     */
+    default boolean invokesConstructor(Class<?> type) {
+        return invokesConstructor();
+    }
+
 }

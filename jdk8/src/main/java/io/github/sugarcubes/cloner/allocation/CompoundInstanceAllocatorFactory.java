@@ -56,6 +56,12 @@ public class CompoundInstanceAllocatorFactory implements InstanceAllocatorFactor
         return factories.stream().anyMatch(InstanceAllocatorFactory::invokesConstructor);
     }
 
+    @Override
+    public boolean invokesConstructor(Class<?> type) {
+        return factories.stream().filter(factory -> factory.newAllocator(type).isPresent()).findFirst()
+            .filter(factory -> factory.invokesConstructor(type)).isPresent();
+    }
+
     private Optional<?> findAllocator(Class<?> type) {
         return findTypedAllocator(type);
     }
