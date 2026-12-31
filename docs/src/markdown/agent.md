@@ -76,4 +76,5 @@ class loader takes its own classes first, as in Tomcat. Such a copy of the clone
 instrumentation from the agent of the system class loader, which may be of another version, 2.3.0 too. It cannot if the
 agent is a named module of the server (`--module-path`): leave the jar on the classpath or in `-javaagent` alone.
 The classes of such an application get no copy constructors from the agent, which calls its own copy of the cloner: add
-them by the [build tools](build-tools.md).
+them by the [build tools](build-tools.md). A class whose class loader does not see the cloner of the application, e.g.
+of a jar shared by the applications of the server, is copied by its fields also if it has a copy constructor.

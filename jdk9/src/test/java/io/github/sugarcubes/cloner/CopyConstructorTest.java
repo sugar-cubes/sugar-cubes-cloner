@@ -89,7 +89,7 @@ class CopyConstructorTest {
         Woven() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = "own")
         private Woven($CopyConstructor marker, Woven original, Object context) {
             super();
             CopyConstructors.register((CopyContext) context, this);
@@ -114,7 +114,7 @@ class CopyConstructorTest {
         Annotated() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = {"second", "first"})
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = {"second", "first"})
         protected Annotated($CopyConstructor marker, Annotated original, Object context) {
             super();
             CopyConstructors.register((CopyContext) context, this);
@@ -135,7 +135,7 @@ class CopyConstructorTest {
         Renamed() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = "own")
         private Renamed($CopyConstructor marker, Renamed original, Object context) {
             throw new IllegalStateException("not called");
         }
@@ -152,7 +152,7 @@ class CopyConstructorTest {
         Newer() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT + 1, fields = "inherited")
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT + 1, cloner = CopyConstructors.class, fields = "inherited")
         protected Newer($CopyConstructor marker, Newer original, Object context) {
             throw new NoSuchMethodError("a method of a newer cloner");
         }
@@ -166,7 +166,7 @@ class CopyConstructorTest {
         ExtendsNewer() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = "own")
         private ExtendsNewer($CopyConstructor marker, ExtendsNewer original, Object context) {
             super(marker, original, context);
             this.own = original.own;
@@ -236,7 +236,7 @@ class CopyConstructorTest {
         NewExtendsOld() {
         }
 
-        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = "own")
         private NewExtendsOld($CopyConstructor marker, NewExtendsOld original, Object context) {
             throw new NoSuchMethodError("the new copy constructor of the superclass");
         }

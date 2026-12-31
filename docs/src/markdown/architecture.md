@@ -208,9 +208,12 @@ The marker is an annotation type, which also annotates the constructor. The buil
 class (`MarkerClassFile` writes it), so the signature refers to no class of the cloner. The agent cannot add classes
 to a package and uses `CopyConstructor` of the package `generation`, which has the same elements.
 
-`CopyConstructorLookup` finds the constructors. The cloner trusts one only if it knows its contract and the
-constructor copies all fields of the class: the annotation tells the version of the contract and the names of the
-fields which the class had when the constructor was written. The marker tells who wrote the constructor and so which
+`CopyConstructorLookup` finds the constructors. The cloner trusts one only if it knows its contract, the constructor
+calls this very copy of the cloner and copies all fields of the class: the annotation tells the version of the
+contract, the class which the constructor calls and the names of the fields which the class had when the constructor
+was written. The JVM finds a class named by an annotation as it finds the classes named by the code, by the class
+loader of the annotated class, and a tool which renames the packages of a library renames both. The marker tells who
+wrote the constructor and so which
 constructor of the superclass it calls: the superclass must have that one. Otherwise the class is copied by its fields.
 
 ### Build tools

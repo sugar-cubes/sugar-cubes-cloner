@@ -29,7 +29,7 @@ import io.github.sugarcubes.cloner.bytecode.AccessFlags;
  * <pre>
  * &#64;Retention(RetentionPolicy.RUNTIME)
  * &#64;Target(ElementType.CONSTRUCTOR)
- * &#64;interface $CopyConstructor { int contract(); String[] fields(); }
+ * &#64;interface $CopyConstructor { int contract(); Class cloner(); String[] fields(); }
  * </pre>
  *
  * <p>The file depends only on the name of the marker: neither the bytecode engine nor the version of Java changes it, so
@@ -54,6 +54,15 @@ final class MarkerClassFile {
         | AccessFlags.SYNTHETIC;
 
     private static final int METHOD_ACCESS = AccessFlags.PUBLIC | AccessFlags.ABSTRACT;
+
+    /**
+     * Names and descriptors of the elements.
+     */
+    private static final String[][] ELEMENTS = {
+        {CopyConstructorNames.CONTRACT_ELEMENT, "()I"},
+        {CopyConstructorNames.CLONER_ELEMENT, "()Ljava/lang/Class;"},
+        {CopyConstructorNames.FIELDS_ELEMENT, "()[Ljava/lang/String;"},
+    };
 
     private final ByteArrayOutputStream pool = new ByteArrayOutputStream();
 
@@ -87,10 +96,11 @@ final class MarkerClassFile {
         body.writeShort(type(marker));
         body.writeShort(type(ClassHierarchy.OBJECT));
         writeShorts(body, 1, type("java/lang/annotation/Annotation"));
-        // no fields, two methods without attributes, one attribute of the class
-        writeShorts(body, 0, 2);
-        writeShorts(body, METHOD_ACCESS, utf8(CopyConstructorNames.CONTRACT_ELEMENT), utf8("()I"), 0);
-        writeShorts(body, METHOD_ACCESS, utf8(CopyConstructorNames.FIELDS_ELEMENT), utf8("()[Ljava/lang/String;"), 0);
+        // no fields, methods without attributes, one attribute of the class
+        writeShorts(body, 0, ELEMENTS.length);
+        for (String[] element : ELEMENTS) {
+            writeShorts(body, METHOD_ACCESS, utf8(element[0]), utf8(element[1]), 0);
+        }
         writeShorts(body, 1, utf8("RuntimeVisibleAnnotations"));
         byte[] annotations = annotations();
         body.writeInt(annotations.length);

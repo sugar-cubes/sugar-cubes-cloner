@@ -113,7 +113,8 @@ class CopyConstructorEnhancerTest {
         Assertions.assertArrayEquals(new ElementType[] {ElementType.CONSTRUCTOR},
             marker.getAnnotation(Target.class).value());
         Assertions.assertEquals(
-            Map.of(CopyConstructorNames.CONTRACT_ELEMENT, int.class, CopyConstructorNames.FIELDS_ELEMENT, String[].class),
+            Map.of(CopyConstructorNames.CONTRACT_ELEMENT, int.class, CopyConstructorNames.CLONER_ELEMENT, Class.class,
+                CopyConstructorNames.FIELDS_ELEMENT, String[].class),
             Arrays.stream(marker.getDeclaredMethods()).collect(Collectors.toMap(Method::getName, Method::getReturnType)));
     }
 
@@ -189,7 +190,8 @@ class CopyConstructorEnhancerTest {
         Assertions.assertEquals(MODEL.replace('/', '.') + "$CopyConstructor", marker.getName());
         assertMarker(marker);
         Assertions.assertTrue(marker.isSynthetic());
-        Assertions.assertEquals(String.format("contract=%d, fields={%s}", CopyConstructors.CONTRACT,
+        Assertions.assertEquals(String.format("contract=%d, cloner=%s.class, fields={%s}", CopyConstructors.CONTRACT,
+            CopyConstructors.class.getName(),
             Arrays.stream(account.getDeclaredFields()).filter(field -> !Modifier.isStatic(field.getModifiers()))
                 .map(field -> '"' + field.getName() + '"').collect(Collectors.joining(", "))),
             copyConstructor.getDeclaredAnnotations()[0].toString().replaceAll(".*\\((.*)\\)", "$1"));

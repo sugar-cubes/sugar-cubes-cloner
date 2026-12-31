@@ -65,6 +65,18 @@ public final class AnnotationSpec {
     }
 
     /**
+     * Adds an element of type {@code Class}.
+     *
+     * @param name name of the element
+     * @param type descriptor of the class
+     * @return this annotation
+     */
+    public AnnotationSpec withClass(String name, String type) {
+        elements.put(name, type);
+        return this;
+    }
+
+    /**
      * Returns the descriptor of the annotation type.
      *
      * @return descriptor
@@ -76,7 +88,8 @@ public final class AnnotationSpec {
     /**
      * Returns the elements by their names.
      *
-     * @return elements, a value is an {@link Integer} or a list of strings
+     * @return elements, a value is an {@link Integer}, a list of strings, or a string: the descriptor
+     *     of a class
      */
     public Map<String, Object> getElements() {
         return Collections.unmodifiableMap(elements);

@@ -29,6 +29,8 @@ import java.lang.annotation.Target;
 
     int contract();
 
+    Class<?> cloner();
+
     String[] fields();
 
 }

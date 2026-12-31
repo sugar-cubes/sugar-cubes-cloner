@@ -145,7 +145,7 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
                 array.visitEnd();
             }
             else {
-                visitor.visit(name, value);
+                visitor.visit(name, value instanceof String ? Type.getType((String) value) : value);
             }
         });
         visitor.visitEnd();

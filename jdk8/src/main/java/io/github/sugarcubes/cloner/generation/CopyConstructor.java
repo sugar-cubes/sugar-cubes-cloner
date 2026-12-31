@@ -41,6 +41,15 @@ import java.lang.annotation.Target;
     int contract();
 
     /**
+     * Returns the class of the cloner whose methods the constructor calls: {@link CopyConstructors}, as the class loader
+     * of the enhanced class finds it. It is the class of another cloner if that loader sees another copy of the cloner,
+     * or if the package of this copy was renamed (shaded).
+     *
+     * @return class of the cloner
+     */
+    Class<?> cloner();
+
+    /**
      * Returns the names of the instance fields declared by the class which the constructor copies.
      *
      * @return names of fields in any order

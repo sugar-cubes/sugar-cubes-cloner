@@ -169,12 +169,16 @@ The marker is an annotation which the tools add to every package with enhanced c
 constructor unlike those of any other one, and it tells the cloner whether it can use the constructor:
 
 ```java
-@$CopyConstructor(contract = 2, fields = {"id", "name", "lines"})
+@$CopyConstructor(contract = 2, cloner = CopyConstructors.class, fields = {"id", "name", "lines"})
 ```
 
 - `contract` is the version of the contract between the constructor and the cloner. It grows when the generated code
   calls a method which older cloners lack. A cloner since 2.4.0 which meets a greater number than it knows copies the
   class by its fields.
+- `cloner` is the class of the cloner whose methods the constructor calls, as the class loader of the class finds it.
+  The cloner copies the class by its fields if it is the class of another copy of the cloner, or if there is none: the
+  class comes from a class loader above the one of the application, e.g. the shared one of a servlet container, or
+  the cloner is a part of a library and its package was renamed (shaded).
 - `fields` are the names of the fields which the constructor copies. If the class declares others at run time, because
   another tool or agent has added a field or an obfuscator has renamed one, the cloner copies the class by its fields.
   Run such tools before the copy constructors are added.
@@ -188,9 +192,9 @@ to pack two files of one name into a jar. A marker may stay in the directory of 
 class of its package is deleted, until the next clean build; it does no harm.
 
 The signature of the constructor refers to no class of the cloner. A project which uses the enhanced classes of a
-library and does not clone them needs no cloner: `javac` gives no warning about them with `-Xlint:all`, and libraries
-can list the constructors of a class by reflection. The list has the copy constructor too, which matters to frameworks
-which expect a single constructor, see [Which classes](#which-classes).
+library and does not clone them needs no cloner, the annotation may name an absent class: `javac` gives no warning about
+them with `-Xlint:all`, and libraries can list the constructors of a class by reflection. The list has the copy
+constructor too, which matters to frameworks which expect a single constructor, see [Which classes](#which-classes).
 
 The agent cannot add a class to a package, its constructors have the marker of the cloner,
 `io.github.sugarcubes.cloner.generation.CopyConstructor`. The constructors of the tools before 2.4.0,

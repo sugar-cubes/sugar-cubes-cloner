@@ -31,7 +31,7 @@ public class LibraryExporter {
     }
 
     // the parameter marks the constructor
-    @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "name")
+    @$CopyConstructor(contract = CopyConstructors.CONTRACT, cloner = CopyConstructors.class, fields = "name")
     @SuppressWarnings("PMD.UnusedFormalParameter")
     protected LibraryExporter($CopyConstructor marker, LibraryExporter original, Object context) throws Exception {
         super();

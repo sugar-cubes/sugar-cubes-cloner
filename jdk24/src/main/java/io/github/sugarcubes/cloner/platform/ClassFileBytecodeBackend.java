@@ -115,9 +115,16 @@ final class ClassFileBytecodeBackend implements BytecodeBackend {
 
     private static Annotation annotation(AnnotationSpec annotation) {
         List<AnnotationElement> elements = new ArrayList<>();
-        annotation.getElements().forEach((name, value) -> elements.add(AnnotationElement.of(name,
-            value instanceof List<?> list ? AnnotationValue.of(list.toArray()) : AnnotationValue.of(value))));
+        annotation.getElements().forEach((name, value) -> elements.add(AnnotationElement.of(name, value(value))));
         return Annotation.of(ClassDesc.ofDescriptor(annotation.getDescriptor()), elements);
+    }
+
+    private static AnnotationValue value(Object value) {
+        if (value instanceof List<?> list) {
+            return AnnotationValue.of(list.toArray());
+        }
+        return value instanceof String descriptor ? AnnotationValue.ofClass(ClassDesc.ofDescriptor(descriptor))
+            : AnnotationValue.of(value);
     }
 
 }

@@ -65,6 +65,11 @@ final class CopyConstructorNames {
     static final String CONTRACT_ELEMENT = "contract";
 
     /**
+     * Element of the marker: the class of the cloner which the constructor calls.
+     */
+    static final String CLONER_ELEMENT = "cloner";
+
+    /**
      * Element of the marker: the names of the copied fields.
      */
     static final String FIELDS_ELEMENT = "fields";

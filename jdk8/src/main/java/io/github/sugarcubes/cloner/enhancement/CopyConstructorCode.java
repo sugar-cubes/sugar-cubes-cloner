@@ -107,6 +107,7 @@ final class CopyConstructorCode {
     private static AnnotationSpec annotation(String marker, List<ClassStructure.Member> fields) {
         return new AnnotationSpec(String.format("L%s;", marker))
             .with(CopyConstructorNames.CONTRACT_ELEMENT, CopyConstructorNames.CONTRACT)
+            .withClass(CopyConstructorNames.CLONER_ELEMENT, String.format("L%s;", COPY_CONSTRUCTORS))
             .with(CopyConstructorNames.FIELDS_ELEMENT,
                 fields.stream().map(ClassStructure.Member::getName).collect(Collectors.toList()));
     }

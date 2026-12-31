@@ -82,7 +82,8 @@ public final class CopyConstructorLookup {
      * @param type class
      * @return constructor or empty if the class has none, or if its constructors cannot be listed: a constructor has a
      *     parameter of a class which is absent at run time, an optional dependency; also if the constructor is of a newer
-     *     contract, copies other fields than the class declares, or has lost its annotation
+     *     contract, calls another copy of the cloner or one which is absent, copies other fields than the class
+     *     declares, or has lost its annotation
      */
     @SuppressWarnings("unchecked")
     public static <T> Optional<Constructor<T>> find(Class<T> type) {
@@ -154,8 +155,9 @@ public final class CopyConstructorLookup {
     }
 
     /**
-     * Tells whether the annotation of the constructor names a contract which this version knows and the fields which the
-     * class declares. A constructor without the annotation, e.g. removed by an obfuscator, is not used.
+     * Tells whether the annotation of the constructor names a contract which this version knows, this very cloner and the
+     * fields which the class declares. A constructor without the annotation, e.g. removed by an obfuscator, is not used,
+     * nor one without an element.
      */
     private static boolean isUsable(Constructor<?> constructor) {
         Annotation marker = constructor.getDeclaredAnnotation(
@@ -167,6 +169,8 @@ public final class CopyConstructorLookup {
         Object fields = element(marker, "fields");
         // the fields of a newer contract may mean something else
         return contract instanceof Integer && (Integer) contract <= CopyConstructors.CONTRACT
+            // resolved by the class loader of the class, as the calls in the code of the constructor
+            && element(marker, "cloner") == CopyConstructors.class
             && fields instanceof String[]
             && Arrays.equals(sorted(Arrays.stream((String[]) fields)),
                 sorted(Arrays.stream(constructor.getDeclaringClass().getDeclaredFields())
@@ -177,7 +181,8 @@ public final class CopyConstructorLookup {
      * Returns the element of the marker. Its type is not public and may be in a package which is closed to the cloner:
      * the handler of the annotation is asked, a call of the method would need the package opened.
      *
-     * @return value, {@code null} if the annotation has no such element or the JVM represents it without a handler
+     * @return value, {@code null} if the annotation has no such element, if its value is a class which is absent, or if
+     *     the JVM represents the annotation without a handler
      */
     // the handler declares Throwable
     @SuppressWarnings("checkstyle:IllegalCatch")

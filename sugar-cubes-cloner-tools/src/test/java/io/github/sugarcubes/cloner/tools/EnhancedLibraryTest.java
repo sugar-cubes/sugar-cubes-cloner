@@ -19,6 +19,8 @@ import java.io.File;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystem;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -62,6 +64,10 @@ class EnhancedLibraryTest {
         + "protected Base(CopyConstructors marker, Base original, CopyContext context) { "
         + "CopyConstructors.register(context, this); this.name = original.name; } "
         + "public String name() { return name; } }";
+
+    private static final String CLONER_PATH = "io/github/sugarcubes/cloner/";
+
+    private static final String SHADED_PATH = "shaded/cloner/";
 
     private static final List<String> MASKS = Collections.singletonList("lib.**");
 
@@ -118,13 +124,58 @@ class EnhancedLibraryTest {
     private String cloneChild(ClassLoader loader) throws Exception {
         Object original = loader.loadClass("lib.Child").getConstructor().newInstance();
 
-        Object clone = Cloners.clone(original);
-
-        Assertions.assertNotSame(original, clone);
-        Assertions.assertEquals("n", clone.getClass().getMethod("name").invoke(clone));
-        Assertions.assertArrayEquals(new int[] {1}, (int[]) clone.getClass().getField("own").get(clone));
+        assertClone(original, Cloners.clone(original));
         return ReflectionCopierProvider.builder(Toolsets.defaults()).build().getCopier(original).getClass()
             .getSimpleName();
+    }
+
+    private static void assertClone(Object original, Object clone) throws Exception {
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertSame(original.getClass(), clone.getClass());
+        Assertions.assertEquals("n", clone.getClass().getMethod("name").invoke(clone));
+        Assertions.assertArrayEquals(new int[] {1}, (int[]) clone.getClass().getField("own").get(clone));
+    }
+
+    /**
+     * Renames the package of the cloner in a jar or in a directory of classes, as the tools which shade libraries do.
+     */
+    private static Path shade(Path from, Path to) throws Exception {
+        try (FileSystem jar = Files.isDirectory(from) ? null : FileSystems.newFileSystem(from, (ClassLoader) null);
+            Stream<Path> walk = Files.walk(jar == null ? from : jar.getPath("/"))) {
+            Path root = jar == null ? from : jar.getPath("/");
+            for (Path file : walk.filter(Files::isRegularFile).collect(Collectors.toList())) {
+                String name = root.relativize(file).toString().replace(File.separatorChar, '/');
+                Path target = to.resolve(name.replace(CLONER_PATH, SHADED_PATH));
+                byte[] bytes = Files.readAllBytes(file);
+                if (name.endsWith(".class")) {
+                    bytes = ClonerLoader.relocate(ClonerLoader.relocate(bytes, CLONER_PATH, SHADED_PATH),
+                        CLONER_PATH.replace('/', '.'), SHADED_PATH.replace('/', '.'));
+                }
+                Files.createDirectories(target.getParent());
+                Files.write(target, bytes);
+            }
+        }
+        return to;
+    }
+
+    /**
+     * Clones an object of the class {@code lib.Child} by the shaded cloner.
+     *
+     * @return simple name of the class of its copier
+     */
+    private static String cloneChildByShaded(URL... classpath) throws Exception {
+        try (URLClassLoader loader = new URLClassLoader(classpath, ClassLoader.getSystemClassLoader().getParent())) {
+            Object original = loader.loadClass("lib.Child").getConstructor().newInstance();
+            String shaded = SHADED_PATH.replace('/', '.');
+            assertClone(original, loader.loadClass(shaded + "Cloners").getMethod("clone", Object.class)
+                .invoke(null, original));
+            Class<?> toolset = loader.loadClass(shaded + "Toolset");
+            Object builder = loader.loadClass(shaded + "engine.ReflectionCopierProvider").getMethod("builder", toolset)
+                .invoke(null, loader.loadClass(shaded + "Toolsets").getMethod("defaults").invoke(null));
+            Object provider = builder.getClass().getMethod("build").invoke(builder);
+            return provider.getClass().getMethod("getCopier", Object.class).invoke(provider, original).getClass()
+                .getSimpleName();
+        }
     }
 
     @Test
@@ -191,6 +242,90 @@ class EnhancedLibraryTest {
                 Assertions.assertNotEquals("ConstructorCopier", cloneChild(loader));
             }
         }
+    }
+
+    /**
+     * An application clones objects of a class loader above its own one, e.g. of a servlet container, which has another
+     * copy of the cloner or none: the copy constructors cannot call the cloner of the application.
+     */
+    @Test
+    void classLoaderOfTheLibraryDoesNotSeeTheClonerWhichCopies() throws Exception {
+        compile(classes, "", Collections.emptyList(), BASE, CHILD);
+        enhance(MASKS);
+
+        ClassLoader platform = ClassLoader.getSystemClassLoader().getParent();
+        try (URLClassLoader withoutCloner = loader(platform);
+            URLClassLoader withAnother = new URLClassLoader(new URL[] {classes.toUri().toURL(),
+                Samples.classpath().get(0).toURI().toURL()}, platform)) {
+            Assertions.assertNotEquals("ConstructorCopier", cloneChild(withoutCloner));
+            Assertions.assertNotEquals("ConstructorCopier", cloneChild(withAnother));
+        }
+    }
+
+    /**
+     * Only the superclass comes from a class loader which sees another copy of the cloner.
+     */
+    @Test
+    void classLoaderOfTheSuperclassSeesAnotherCloner() throws Exception {
+        compile(classes, "", Collections.emptyList(), BASE);
+        compile(user, classes.toString(), Collections.emptyList(), CHILD);
+        List<File> classpath = Arrays.asList(new File(cloner()), classes.toFile());
+        enhance(MASKS);
+        Assertions.assertEquals(1, ClassesDirectoryEnhancer.enhance(user, classpath, MASKS, warnings::add)
+            .count(Status.ENHANCED), warnings.toString());
+
+        try (URLClassLoader parent = new URLClassLoader(new URL[] {classes.toUri().toURL(),
+            Samples.classpath().get(0).toURI().toURL()}, ClassLoader.getSystemClassLoader().getParent());
+            URLClassLoader child = new ChildFirstLoader(user, parent, Cloners.class.getClassLoader())) {
+            Assertions.assertNotEquals("ConstructorCopier", cloneChild(child));
+        }
+    }
+
+    /**
+     * A library carries the cloner under another name: it clones objects of classes enhanced for the ordinary cloner,
+     * which the application has or has not, and those of its own classes, shaded together with the cloner.
+     */
+    @Test
+    void shadedCloner(@TempDir Path dir) throws Exception {
+        compile(classes, "", Collections.emptyList(), BASE, CHILD);
+        enhance(MASKS);
+        URL ordinary = Samples.classpath().get(0).toURI().toURL();
+        URL shaded = shade(Samples.classpath().get(0).toPath(), dir.resolve("cloner")).toUri().toURL();
+        URL application = classes.toUri().toURL();
+
+        Assertions.assertNotEquals("ConstructorCopier", cloneChildByShaded(application, shaded, ordinary));
+        Assertions.assertNotEquals("ConstructorCopier", cloneChildByShaded(application, shaded));
+        Assertions.assertEquals("ConstructorCopier",
+            cloneChildByShaded(shade(classes, dir.resolve("library")).toUri().toURL(), shaded));
+    }
+
+    /**
+     * Loads the classes of its directory itself, the others by the given class loaders: those of the cloner by the
+     * second one, as an application with its own copy of the cloner does.
+     */
+    private static final class ChildFirstLoader extends URLClassLoader {
+
+        private final ClassLoader cloners;
+
+        ChildFirstLoader(Path classes, ClassLoader parent, ClassLoader cloners) throws Exception {
+            super(new URL[] {classes.toUri().toURL()}, parent);
+            this.cloners = cloners;
+        }
+
+        @Override
+        protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
+            if (name.startsWith(CLONER_PATH.replace('/', '.'))) {
+                return cloners.loadClass(name);
+            }
+            synchronized (getClassLoadingLock(name)) {
+                Class<?> loaded = findLoadedClass(name);
+                if (loaded == null && findResource(name.replace('.', '/') + ".class") != null) {
+                    loaded = findClass(name);
+                }
+                return loaded != null ? loaded : super.loadClass(name, resolve);
+            }
+        }
+
     }
 
 }
