@@ -29,7 +29,12 @@ import io.github.sugarcubes.cloner.bytecode.AccessFlags;
  * <pre>
  * &#64;Retention(RetentionPolicy.RUNTIME)
  * &#64;Target(ElementType.CONSTRUCTOR)
- * &#64;interface $CopyConstructor { int contract(); Class cloner(); String[] fields(); }
+ * &#64;interface $CopyConstructor {
+ *     int contract();
+ *     Class cloner();
+ *     Class superMarker();
+ *     String[] fields();
+ * }
  * </pre>
  *
  * <p>The file depends only on the name of the marker: neither the bytecode engine nor the version of Java changes it, so
@@ -56,11 +61,17 @@ final class MarkerClassFile {
     private static final int METHOD_ACCESS = AccessFlags.PUBLIC | AccessFlags.ABSTRACT;
 
     /**
+     * Descriptor of an element whose value is a class.
+     */
+    private static final String CLASS_GETTER = "()Ljava/lang/Class;";
+
+    /**
      * Names and descriptors of the elements.
      */
     private static final String[][] ELEMENTS = {
         {CopyConstructorNames.CONTRACT_ELEMENT, "()I"},
-        {CopyConstructorNames.CLONER_ELEMENT, "()Ljava/lang/Class;"},
+        {CopyConstructorNames.CLONER_ELEMENT, CLASS_GETTER},
+        {CopyConstructorNames.SUPER_MARKER_ELEMENT, CLASS_GETTER},
         {CopyConstructorNames.FIELDS_ELEMENT, "()[Ljava/lang/String;"},
     };
 

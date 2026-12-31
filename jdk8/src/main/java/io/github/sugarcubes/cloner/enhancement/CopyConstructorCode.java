@@ -47,6 +47,8 @@ final class CopyConstructorCode {
 
     private static final String OBJECT_DESCRIPTOR = "Ljava/lang/Object;";
 
+    private static final String VOID_DESCRIPTOR = "V";
+
     /**
      * Local variables of the copy constructor.
      */
@@ -98,18 +100,24 @@ final class CopyConstructorCode {
                 copyField(code, owner, field.getName(), field.getDescriptor());
             }
             code.returnVoid();
-        }, CopyConstructorNames.isOld(marker) ? null : annotation(marker, fields));
+        }, CopyConstructorNames.isOld(marker) ? null : annotation(marker, superMarker, fields));
     }
 
     /**
      * Tells the cloner of the application, which may be another version, what the copy constructor does.
      */
-    private static AnnotationSpec annotation(String marker, List<ClassStructure.Member> fields) {
-        return new AnnotationSpec(String.format("L%s;", marker))
+    private static AnnotationSpec annotation(String marker, String superMarker, List<ClassStructure.Member> fields) {
+        return new AnnotationSpec(classDescriptor(marker))
             .with(CopyConstructorNames.CONTRACT_ELEMENT, CopyConstructorNames.CONTRACT)
-            .withClass(CopyConstructorNames.CLONER_ELEMENT, String.format("L%s;", COPY_CONSTRUCTORS))
+            .withClass(CopyConstructorNames.CLONER_ELEMENT, classDescriptor(COPY_CONSTRUCTORS))
+            .withClass(CopyConstructorNames.SUPER_MARKER_ELEMENT,
+                superMarker == null ? VOID_DESCRIPTOR : classDescriptor(superMarker))
             .with(CopyConstructorNames.FIELDS_ELEMENT,
                 fields.stream().map(ClassStructure.Member::getName).collect(Collectors.toList()));
+    }
+
+    private static String classDescriptor(String internalName) {
+        return String.format("L%s;", internalName);
     }
 
     /**

@@ -50,6 +50,15 @@ import java.lang.annotation.Target;
     Class<?> cloner();
 
     /**
+     * Returns the marker of the copy constructor of the superclass which the constructor calls, as the class loader of
+     * the enhanced class finds it: the superclass may have a constructor with another marker at run time, or its class
+     * loader may have another class of this name.
+     *
+     * @return marker, {@code void.class} if the superclass is {@code Object}
+     */
+    Class<?> superMarker();
+
+    /**
      * Returns the names of the instance fields declared by the class which the constructor copies.
      *
      * @return names of fields in any order

@@ -169,7 +169,11 @@ The marker is an annotation which the tools add to every package with enhanced c
 constructor unlike those of any other one, and it tells the cloner whether it can use the constructor:
 
 ```java
-@$CopyConstructor(contract = 2, cloner = CopyConstructors.class, fields = {"id", "name", "lines"})
+@$CopyConstructor(
+    contract = 2,
+    cloner = CopyConstructors.class,
+    superMarker = void.class,
+    fields = {"id", "name", "lines"})
 ```
 
 - `contract` is the version of the contract between the constructor and the cloner. It grows when the generated code
@@ -179,6 +183,11 @@ constructor unlike those of any other one, and it tells the cloner whether it ca
   The cloner copies the class by its fields if it is the class of another copy of the cloner, or if there is none: the
   class comes from a class loader above the one of the application, e.g. the shared one of a servlet container, or
   the cloner is a part of a library and its package was renamed (shaded).
+- `superMarker` is the marker of the copy constructor of the superclass, which the constructor calls, or `void` if the
+  superclass is `Object`. The superclass may have another one at run time: its library was built again without the
+  tools, by the tools before 2.4.0 or by the Gradle plugin instead of the Maven one, which names some markers in another
+  way (see below), or another class loader has loaded it with a marker of its own. Then the cloner copies the class by
+  its fields.
 - `fields` are the names of the fields which the constructor copies. If the class declares others at run time, because
   another tool or agent has added a field or an obfuscator has renamed one, the cloner copies the class by its fields.
   Run such tools before the copy constructors are added.

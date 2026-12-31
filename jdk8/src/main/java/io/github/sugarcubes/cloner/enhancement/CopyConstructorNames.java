@@ -70,6 +70,12 @@ final class CopyConstructorNames {
     static final String CLONER_ELEMENT = "cloner";
 
     /**
+     * Element of the marker: the marker of the constructor of the superclass which the constructor calls, {@code void}
+     * if the superclass is {@code Object}.
+     */
+    static final String SUPER_MARKER_ELEMENT = "superMarker";
+
+    /**
      * Element of the marker: the names of the copied fields.
      */
     static final String FIELDS_ELEMENT = "fields";
@@ -144,10 +150,9 @@ final class CopyConstructorNames {
     }
 
     /**
-     * Tells whether the copy constructor of a class may call the one of its superclass. The cloner tells by the marker
-     * which constructor of the superclass is called, so it can check that the superclass still has it: the old
-     * constructors call old ones, those of the build tools call those of the build tools, those of the agent call both
-     * of them.
+     * Tells whether the copy constructor of a class may call the one of its superclass: the old constructors and the
+     * present ones do not call each other, and the constructors of the build tools do not call those of the agent,
+     * which a superclass has only while it is loaded.
      *
      * @param marker marker of the class
      * @param superMarker marker of the superclass

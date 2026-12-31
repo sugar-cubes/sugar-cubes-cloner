@@ -40,38 +40,6 @@ public final class CopyConstructorLookup {
 
     private static final int PARAMETER_COUNT = 3;
 
-    /**
-     * Who has written a copy constructor, told by its parameters.
-     */
-    private enum Origin {
-
-        /**
-         * The build tools before 2.4.0.
-         */
-        OLD_TOOLS,
-
-        /**
-         * The build tools: the marker is in the package of the class.
-         */
-        TOOLS,
-
-        /**
-         * The agent: the marker is {@link CopyConstructor}.
-         */
-        AGENT;
-
-        /**
-         * Tells whether a constructor of this origin calls a constructor of the other one in the superclass. A class
-         * enhanced by the build tools calls the constructor which the superclass had in the build; a superclass built
-         * again without the tools and enhanced by the agent has another one, the call would fail with
-         * {@link NoSuchMethodError}. The agent reads the superclass when it loads the class.
-         */
-        boolean calls(Origin inherited) {
-            return this == inherited || (this == AGENT && inherited == TOOLS);
-        }
-
-    }
-
     private CopyConstructorLookup() {
     }
 
@@ -95,9 +63,8 @@ public final class CopyConstructorLookup {
             return Optional.empty();
         }
         for (Constructor<?> constructor : constructors) {
-            Origin origin = originOf(constructor);
-            if (origin != null) {
-                return origin == Origin.OLD_TOOLS || isUsable(constructor) ? Optional.of((Constructor<T>) constructor)
+            if (isCopyConstructor(constructor)) {
+                return isOld(constructor) || isUsable(constructor) ? Optional.of((Constructor<T>) constructor)
                     : Optional.empty();
             }
         }
@@ -106,8 +73,11 @@ public final class CopyConstructorLookup {
 
     /**
      * Finds the copy constructor which can run: declared by the class, and by its superclasses up to {@code Object} or
-     * {@code Record}, whose copy constructors it calls. A superclass compiled again without the build tools would fail
-     * the call with {@code NoSuchMethodError}.
+     * {@code Record}, whose copy constructors it calls. A constructor calls the one which the superclass had when it was
+     * written. The superclass may have none now or another one, e.g. if the library of the superclass was built again
+     * without the build tools or by other ones: the call would fail with {@link NoSuchMethodError}. With another
+     * class loader the superclass may have a marker of the same name, and the call would fail with
+     * {@link LinkageError}.
      *
      * @param <T> type
      * @param type class
@@ -119,39 +89,58 @@ public final class CopyConstructorLookup {
         if (!constructor.isPresent()) {
             return constructor;
         }
-        Origin origin = originOf(constructor.get());
+        Constructor<?> caller = constructor.get();
         for (Class<?> superclass = type.getSuperclass(); !isRoot(superclass); superclass = superclass.getSuperclass()) {
             Optional<? extends Constructor<?>> inherited = find(superclass);
-            if (!inherited.isPresent() || !origin.calls(originOf(inherited.get()))) {
+            if (!inherited.isPresent() || calledMarker(caller) != markerOf(inherited.get())) {
                 return Optional.empty();
             }
-            origin = originOf(inherited.get());
+            caller = inherited.get();
         }
         return constructor;
     }
 
     /**
-     * Returns the origin of the copy constructor, {@code null} for another constructor.
+     * Tells whether the constructor is a copy constructor by its parameters: of the build tools before 2.4.0, of the
+     * agent, or of the build tools, whose marker is in the package of the class.
      */
-    private static Origin originOf(Constructor<?> constructor) {
+    private static boolean isCopyConstructor(Constructor<?> constructor) {
         Class<?>[] parameters = constructor.getParameterTypes();
         Class<?> type = constructor.getDeclaringClass();
         if (parameters.length != PARAMETER_COUNT || parameters[1] != type) {
-            return null;
+            return false;
         }
         Class<?> marker = parameters[0];
         Class<?> context = parameters[2];
-        if (marker == CopyConstructors.class && context == CopyContext.class) {
-            return Origin.OLD_TOOLS;
-        }
-        if (context != Object.class || !marker.isAnnotation()) {
-            return null;
-        }
-        if (marker == CopyConstructor.class) {
-            return Origin.AGENT;
+        if (marker == CopyConstructors.class) {
+            return context == CopyContext.class;
         }
         String packagePrefix = type.getName().substring(0, type.getName().lastIndexOf('.') + 1);
-        return marker.getName().startsWith(packagePrefix + MARKER) ? Origin.TOOLS : null;
+        return context == Object.class && marker.isAnnotation()
+            && (marker == CopyConstructor.class || marker.getName().startsWith(packagePrefix + MARKER));
+    }
+
+    private static Class<?> markerOf(Constructor<?> copyConstructor) {
+        return copyConstructor.getParameterTypes()[0];
+    }
+
+    /**
+     * Tells whether the build tools before 2.4.0 have written the copy constructor.
+     */
+    private static boolean isOld(Constructor<?> copyConstructor) {
+        return markerOf(copyConstructor) == CopyConstructors.class;
+    }
+
+    private static Annotation annotationOf(Constructor<?> copyConstructor) {
+        return copyConstructor.getDeclaredAnnotation(markerOf(copyConstructor).asSubclass(Annotation.class));
+    }
+
+    /**
+     * Returns the marker of the constructor of the superclass which the copy constructor calls: the old ones call old
+     * ones, the others name it.
+     */
+    private static Object calledMarker(Constructor<?> copyConstructor) {
+        return isOld(copyConstructor) ? CopyConstructors.class : element(annotationOf(copyConstructor), "superMarker");
     }
 
     /**
@@ -160,8 +149,7 @@ public final class CopyConstructorLookup {
      * nor one without an element.
      */
     private static boolean isUsable(Constructor<?> constructor) {
-        Annotation marker = constructor.getDeclaredAnnotation(
-            constructor.getParameterTypes()[0].asSubclass(Annotation.class));
+        Annotation marker = annotationOf(constructor);
         if (marker == null) {
             return false;
         }

@@ -31,6 +31,8 @@ import java.lang.annotation.Target;
 
     Class<?> cloner();
 
+    Class<?> superMarker();
+
     String[] fields();
 
 }

@@ -29,8 +29,8 @@ import io.github.sugarcubes.cloner.util.HotPath;
  * constructor of the superclass, or the constructor without arguments of {@code Object} and then
  * {@link #register(CopyContext, Object)}; then copies the fields declared by {@code C}: primitive values as they are,
  * references by {@link #copy(CopyContext, Object, Object, Class, String, String)}. The annotation of the constructor
- * tells the version of this contract, this class and the fields copied. {@link CopyConstructorLookup} finds the
- * constructors.</p>
+ * tells the version of this contract, this class, the marker of the called constructor of the superclass and the fields
+ * copied. {@link CopyConstructorLookup} finds the constructors.</p>
  *
  * <p>The build tools before 2.4.0 wrote {@code C(CopyConstructors marker, C original, CopyContext context)} without an
  * annotation.</p>

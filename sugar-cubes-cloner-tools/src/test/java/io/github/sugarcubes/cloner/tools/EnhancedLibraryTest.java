@@ -112,6 +112,16 @@ class EnhancedLibraryTest {
         return ClassesDirectoryEnhancer.enhance(classes, Samples.classpath(), masks, warnings::add);
     }
 
+    /**
+     * Compiles and enhances the classes of the user of the library.
+     */
+    private void enhanceUser(String... sources) throws Exception {
+        compile(user, classes.toString(), Collections.emptyList(), sources);
+        List<File> classpath = Arrays.asList(new File(cloner()), classes.toFile());
+        Assertions.assertEquals(sources.length, ClassesDirectoryEnhancer.enhance(user, classpath, MASKS, warnings::add)
+            .count(Status.ENHANCED), warnings.toString());
+    }
+
     private URLClassLoader loader(ClassLoader parent) throws Exception {
         return new URLClassLoader(new URL[] {classes.toUri().toURL(), user.toUri().toURL()}, parent);
     }
@@ -245,6 +255,47 @@ class EnhancedLibraryTest {
     }
 
     /**
+     * The library of the superclass is built by other tools now, which name the marker after the language of the class;
+     * the subclass is not built again.
+     */
+    @Test
+    void superclassEnhancedWithAnotherMarker() throws Exception {
+        for (String suffix : Arrays.asList("", "Kotlin")) {
+            compile(classes, "", Collections.emptyList(), BASE);
+            enhance(MASKS);
+            enhanceUser(CHILD);
+            // only the constructor of the last build is there
+            compile(classes, "", Collections.emptyList(), BASE);
+            Assertions.assertEquals(1, ClassesDirectoryEnhancer.enhance(classes, Samples.classpath(), MASKS, suffix,
+                warnings::add).count(Status.ENHANCED), warnings.toString());
+
+            try (URLClassLoader loader = loader(EnhancedLibraryTest.class.getClassLoader())) {
+                Assertions.assertEquals(suffix.isEmpty(), "ConstructorCopier".equals(cloneChild(loader)), suffix);
+            }
+        }
+    }
+
+    /**
+     * The class loader of a subclass has its own marker for the package of the superclass, which another class loader
+     * has loaded: the JVM does not let the constructors call each other.
+     */
+    @Test
+    void classLoaderOfTheSubclassHasItsOwnMarker() throws Exception {
+        compile(classes, "", Collections.emptyList(), BASE);
+        enhance(MASKS);
+        enhanceUser(CHILD, "package lib.base; public class Other { }");
+        Assertions.assertTrue(Files.exists(user.resolve("lib/base/$CopyConstructor.class")));
+
+        ClassLoader cloners = EnhancedLibraryTest.class.getClassLoader();
+        try (URLClassLoader parent = new URLClassLoader(new URL[] {classes.toUri().toURL()}, cloners);
+            URLClassLoader parentFirst = new URLClassLoader(new URL[] {user.toUri().toURL()}, parent);
+            URLClassLoader childFirst = new ChildFirstLoader(user, parent, cloners)) {
+            Assertions.assertEquals("ConstructorCopier", cloneChild(parentFirst));
+            Assertions.assertNotEquals("ConstructorCopier", cloneChild(childFirst));
+        }
+    }
+
+    /**
      * An application clones objects of a class loader above its own one, e.g. of a servlet container, which has another
      * copy of the cloner or none: the copy constructors cannot call the cloner of the application.
      */
@@ -268,11 +319,8 @@ class EnhancedLibraryTest {
     @Test
     void classLoaderOfTheSuperclassSeesAnotherCloner() throws Exception {
         compile(classes, "", Collections.emptyList(), BASE);
-        compile(user, classes.toString(), Collections.emptyList(), CHILD);
-        List<File> classpath = Arrays.asList(new File(cloner()), classes.toFile());
         enhance(MASKS);
-        Assertions.assertEquals(1, ClassesDirectoryEnhancer.enhance(user, classpath, MASKS, warnings::add)
-            .count(Status.ENHANCED), warnings.toString());
+        enhanceUser(CHILD);
 
         try (URLClassLoader parent = new URLClassLoader(new URL[] {classes.toUri().toURL(),
             Samples.classpath().get(0).toURI().toURL()}, ClassLoader.getSystemClassLoader().getParent());
