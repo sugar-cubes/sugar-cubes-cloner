@@ -73,7 +73,8 @@ final class ElementsHierarchy extends ClassHierarchy {
     }
 
     /**
-     * Adds a type of the compilation and its nested types.
+     * Adds a type of the compilation and its nested types. An element of a later round replaces the earlier one, whose
+     * supertypes may be unresolved: javac 8 creates new elements for every round.
      *
      * @param type type
      */
@@ -199,18 +200,26 @@ final class ElementsHierarchy extends ClassHierarchy {
         return access;
     }
 
+    /**
+     * Returns the internal name of a supertype. A type which javac has not resolved, e.g. one which another processor
+     * is to generate, gets the name in the source: it is not found, so what depends on it is unknown.
+     */
+    private String supertypeName(TypeMirror type) {
+        Element element = ((DeclaredType) type).asElement();
+        return type.getKind() == TypeKind.DECLARED ? internalName((TypeElement) element)
+            : element.toString().replace('.', '/');
+    }
+
     private ClassInfo info(String name, TypeElement type) {
         int access = access(type);
         String superName = null;
         TypeMirror superclass = type.getSuperclass();
-        if (superclass.getKind() == TypeKind.DECLARED) {
-            superName = internalName((TypeElement) ((DeclaredType) superclass).asElement());
+        if (superclass.getKind() != TypeKind.NONE) {
+            superName = supertypeName(superclass);
         }
         List<String> interfaces = new ArrayList<>();
         for (TypeMirror mirror : type.getInterfaces()) {
-            if (mirror.getKind() == TypeKind.DECLARED) {
-                interfaces.add(internalName((TypeElement) ((DeclaredType) mirror).asElement()));
-            }
+            interfaces.add(supertypeName(mirror));
         }
         boolean declared = false;
         boolean used = false;
