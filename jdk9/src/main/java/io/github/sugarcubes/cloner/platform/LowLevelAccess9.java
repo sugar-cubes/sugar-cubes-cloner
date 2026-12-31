@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.platform;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.invoke.VarHandle;
 import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.Optional;
@@ -91,7 +92,11 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     @Override
     public Optional<FieldAdapter> valueFieldAdapter(Field field) {
         // asked by the adapters of Unsafe, which may read the lookup too
-        return TrustedLookup.find(true).map(lookup -> new ValueFieldAdapterImpl(field, lookup));
+        return TrustedLookup.find(true).map(lookup -> {
+            VarHandle handle = ClonerExceptionUtils.replaceException(() -> lookup.unreflectVarHandle(field));
+            return StrictFieldAdapterImpl.isStrict(handle) ? new StrictFieldAdapterImpl(field, handle, lookup)
+                : new ValueFieldAdapterImpl(handle);
+        });
     }
 
     @Override

@@ -238,9 +238,15 @@ class ValueClassesTest {
         /**
          * Runs the program.
          *
-         * @param args none
+         * @param args none, or the name of the class of the user, which has a constructor without parameters
+         * @throws ReflectiveOperationException if there is no such class
          */
-        public static void main(String[] args) {
+        public static void main(String[] args) throws ReflectiveOperationException {
+            if (args.length != 0) {
+                Object original = Class.forName(args[0]).getConstructor().newInstance();
+                Object money = original.getClass().getMethod("money").invoke(null);
+                cloners().map(Arguments::get).forEach(arguments -> checkUser(arguments, original, money));
+            }
             for (CloningMode mode : CloningMode.values()) {
                 for (boolean generated : new boolean[] {true, false}) {
                     Cloner cloner = cloner(mode, generated, Toolsets.defaults());
@@ -258,18 +264,63 @@ class ValueClassesTest {
 
     }
 
-    @Test
-    void fieldsOfValueClassesAreClonedWithoutOpenedPackages() throws Exception {
-        Process process = new ProcessBuilder(
-            new File(System.getProperty("java.home"), "bin/java").getPath(), "--enable-preview",
-            "-cp", System.getProperty("java.class.path"), Main.class.getName())
-            .redirectErrorStream(true)
-            .start();
+    private static String runMain(String classPath, String... arguments) throws Exception {
+        List<String> command = new ArrayList<>(List.of(new File(System.getProperty("java.home"), "bin/java").getPath(),
+            "--enable-preview", "-cp", System.getProperty("java.class.path") + classPath));
+        command.addAll(List.of(arguments));
+        Process process = new ProcessBuilder(command).redirectErrorStream(true).start();
         String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
 
         Assertions.assertTrue(process.waitFor(60, TimeUnit.SECONDS), output);
         Assertions.assertEquals(0, process.exitValue(), output);
+        return output;
+    }
+
+    @Test
+    void valueClassesAreClonedWithoutOpenedPackages(@TempDir Path directory) throws Exception {
+        compile(directory);
+
+        String output = runMain(File.pathSeparator + directory, Main.class.getName(), "Own");
+
         Assertions.assertTrue(output.contains("cloned by " + SunMiscUnsafeBridge.class), output);
+    }
+
+    /**
+     * The program of a child JVM which denies the memory access of {@code Unsafe}, so the default toolset has the
+     * reflection only.
+     */
+    public static final class Denied {
+
+        private Denied() {
+        }
+
+        /**
+         * Runs the program.
+         *
+         * @param args none
+         * @throws ReflectiveOperationException if the class of the user is absent
+         */
+        public static void main(String[] args) throws ReflectiveOperationException {
+            Object derived = Class.forName("Own").getMethod("derived").invoke(null);
+            try {
+                Cloners.clone(derived);
+            }
+            catch (UncopyableObjectException e) {
+                System.out.println("refused: " + e.getMessage());
+            }
+        }
+
+    }
+
+    @Test
+    void fieldsOfAbstractValueClassAreRefusedWithoutUnsafe(@TempDir Path directory) throws Exception {
+        compile(directory);
+
+        String output = runMain(File.pathSeparator + directory, "--sun-misc-unsafe-memory-access=deny",
+            Denied.class.getName());
+
+        Assertions.assertTrue(output.contains("refused: Cannot copy Own$Base in Own$Derived"), output);
+        Assertions.assertTrue(output.contains("--add-opens java.base/jdk.internal.misc=ALL-UNNAMED"), output);
     }
 
     /**
@@ -347,15 +398,34 @@ class ValueClassesTest {
             static value class Nothing { public String toString() { return "nothing"; } }
             static abstract value class Base { final Integer id; Base(int id) { this.id = id; } }
             static class Derived extends Base { Short own = 7; Derived() { super(3); } }
+            static abstract value class Many {
+                final int i; final long l; final double d; final boolean z; final char c; final byte b; final short s;
+                final float f; final Object self; final String none;
+                Many(int n, Object self) {
+                    i = n; l = n * 10_000_000_000L; d = n + 0.5; z = true; c = 'c'; b = (byte) n; s = (short) (n * 300);
+                    f = n + 0.25f; this.self = self; none = null;
+                }
+                String text() { return i + " " + l + " " + d + " " + z + " " + c + " " + b + " " + s + " " + f + none; }
+            }
+            static class Filled extends Many {
+                Integer own;
+                Filled(Object[] cycle) { super(7, cycle); own = 8; cycle[0] = this; }
+                public String toString() { return text() + " " + own + " " + (((Object[]) self)[0] == this); }
+            }
             final Point point = new Point((short) 1, (short) 2);
             Point none;
             final Money money = new Money(5);
             final Derived derived = new Derived();
             final Object nothing = new Nothing();
+            final Filled filled = new Filled(new Object[1]);
+            final Object[] cycle = {null};
+            final Filled filledLater = new Filled(cycle);
             public String toString() {
-                return point + " " + none + " " + money + " " + derived.id + " " + derived.own + " " + nothing;
+                return point + " " + none + " " + money + " " + derived.id + " " + derived.own + " " + nothing
+                    + " " + filled + " " + filledLater + " " + (cycle == filledLater.self);
             }
             public static Object money() { return new Money(6); }
+            public static Object derived() { return new Derived(); }
         }
         """;
 
@@ -368,6 +438,19 @@ class ValueClassesTest {
             .loadClass("Own");
     }
 
+    /**
+     * Clones the object with its value object shared.
+     */
+    private static void checkUser(Object[] arguments, Object original, Object money) {
+        Cloner cloner = Cloners.builder().mode((CloningMode) arguments[0]).generatedCopiers((boolean) arguments[1])
+            .toolset((Toolset) arguments[2]).typeAction(money.getClass(), CopyAction.ORIGINAL).build();
+
+        Object clone = cloner.clone(original);
+
+        Assertions.assertNotSame(original, clone);
+        Assertions.assertEquals(original.toString(), clone.toString());
+    }
+
     @Test
     void valueClassesOfTheUser(@TempDir Path directory) throws Exception {
         Class<?> type = compile(directory);
@@ -378,12 +461,7 @@ class ValueClassesTest {
             Cloner refuses = cloner((CloningMode) arguments[0], (boolean) arguments[1], (Toolset) arguments[2]);
             Assertions.assertThrows(UncopyableObjectException.class, () -> refuses.clone(money));
             Assertions.assertThrows(UncopyableObjectException.class, () -> refuses.clone(original));
-
-            Cloner shares = Cloners.builder().mode((CloningMode) arguments[0]).generatedCopiers((boolean) arguments[1])
-                .toolset((Toolset) arguments[2]).typeAction(money.getClass(), CopyAction.ORIGINAL).build();
-            Object clone = shares.clone(original);
-            Assertions.assertNotSame(original, clone);
-            Assertions.assertEquals(original.toString(), clone.toString());
+            checkUser(arguments, original, money);
         });
     }
 

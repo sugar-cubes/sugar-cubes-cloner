@@ -39,7 +39,7 @@ final class VarHandleFieldAdapters {
      * adapter which only reads it, for the constants of classes, other static fields get none.
      */
     static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
-        ? staticReader(field) : Optional.of(new VarHandleFieldAdapterImpl(varHandle(field)));
+        ? staticReader(field) : Optional.of(instanceAdapter(field));
 
     private static final MethodHandles.Lookup LOOKUP = JdkPlatform.current().lowLevelAccess().trustedLookup();
 
@@ -49,6 +49,12 @@ final class VarHandleFieldAdapters {
         }
         VarHandle handle = varHandle(field);
         return Optional.of(new StaticReferenceReader(() -> handle.get()));
+    }
+
+    private static FieldAdapter instanceAdapter(Field field) {
+        VarHandle handle = varHandle(field);
+        return StrictFieldAdapterImpl.isStrict(handle) ? new StrictFieldAdapterImpl(field, handle, LOOKUP)
+            : new VarHandleFieldAdapterImpl(handle);
     }
 
     private static VarHandle varHandle(Field field) {

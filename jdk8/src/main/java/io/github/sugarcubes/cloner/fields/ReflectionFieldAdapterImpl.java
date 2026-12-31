@@ -20,12 +20,14 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
 
 import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.UncopyableObjectException;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClassUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
+import io.github.sugarcubes.cloner.util.ValueClasses;
 
 /**
  * Field adapter which uses {@link Field} methods. The field must be accessible.
@@ -241,6 +243,11 @@ public class ReflectionFieldAdapterImpl implements FieldAdapter {
     private Exception denied(IllegalAccessException e) {
         if (!Modifier.isFinal(field.getModifiers())) {
             return e;
+        }
+        if (ValueClasses.isValue(field.getDeclaringClass())) {
+            return new UncopyableObjectException(field.getDeclaringClass(), "the reflection does not write a field "
+                + "declared by a value class (JEP 401): use the default toolset, and if the JVM denies the memory access "
+                + "of Unsafe, start it with --add-opens java.base/jdk.internal.misc=ALL-UNNAMED", e);
         }
         boolean jdk = ClassUtils.isJdkClass(field.getDeclaringClass());
         return new ClonerException(String.format("The JVM denies writing the final field %s.%s by reflection. %s, or "

@@ -43,6 +43,12 @@ What is cloned and what is not:
   `OptionalInt`, `OptionalLong`, `OptionalDouble`, a value class of the application which is not a record. Only the
   constructor writes the fields of a value object, and the cloner does not know which one to call. So an object with a
   field of the type `Optional` is refused too.
+- An object of an ordinary class which extends an abstract value class is cloned. The JVM lets nobody but the
+  constructor write the fields of the abstract class, so the cloner writes them by the internal `Unsafe`, which it
+  reaches by `sun.misc.Unsafe`, the agent or an opened package. Where the JVM denies the memory access of `Unsafe`,
+  such an object is refused with an `UncopyableObjectException`, unless the JVM runs with the
+  [agent](agent.md) or `--add-opens java.base/jdk.internal.misc=ALL-UNNAMED`; toolsets which write fields by reflection
+  refuse it always.
 
 Share such a type if its values may be shared, clear it, or give it a [copier](configuration.md#custom-copiers):
 

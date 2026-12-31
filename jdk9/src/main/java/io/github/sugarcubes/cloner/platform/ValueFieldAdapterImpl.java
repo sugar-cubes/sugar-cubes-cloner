@@ -16,13 +16,10 @@
 package io.github.sugarcubes.cloner.platform;
 
 import java.lang.invoke.MethodHandle;
-import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.lang.invoke.VarHandle;
-import java.lang.reflect.Field;
 
 import io.github.sugarcubes.cloner.fields.FinalFieldWriter;
-import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
  * Adapter of an instance field whose type is a value class, used instead of {@code Unsafe}: a var handle knows how the
@@ -37,14 +34,9 @@ final class ValueFieldAdapterImpl extends VarHandleFieldAdapterImpl implements F
     /**
      * Constructor.
      *
-     * @param field instance field
-     * @param trusted trusted lookup
+     * @param handle var handle of the instance field, of the trusted lookup
      */
-    ValueFieldAdapterImpl(Field field, MethodHandles.Lookup trusted) {
-        this(ClonerExceptionUtils.replaceException(() -> trusted.unreflectVarHandle(field)));
-    }
-
-    private ValueFieldAdapterImpl(VarHandle handle) {
+    ValueFieldAdapterImpl(VarHandle handle) {
         super(handle);
         this.handle = handle;
     }

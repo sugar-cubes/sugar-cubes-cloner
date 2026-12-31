@@ -41,7 +41,8 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter, FinalFieldWriter {
      * Returns factory of adapters which use the Unsafe bridge.
      *
      * @param unsafe Unsafe bridge
-     * @param valueFields adapters of the fields of value classes, for a bridge which cannot access them
+     * @param valueFields adapters of the fields whose type or declaring class is a value class, for a bridge which
+     *     cannot access them
      * @return field adapter factory
      */
     public static FieldAdapterFactory factory(UnsafeBridge unsafe, FieldAdapterFactory valueFields) {
@@ -50,7 +51,8 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter, FinalFieldWriter {
                 if (Modifier.isStatic(field.getModifiers())) {
                     return Optional.of(new UnsafeStaticFieldAdapterImpl(unsafe, field));
                 }
-                return ValueClasses.isValue(field.getType()) ? valueField(unsafe, field, valueFields)
+                return ValueClasses.isValue(field.getType()) || ValueClasses.isValue(field.getDeclaringClass())
+                    ? valueField(unsafe, field, valueFields)
                     : Optional.of(new UnsafeFieldAdapterImpl(unsafe, field));
             }
             catch (UnsupportedOperationException e) {
@@ -62,7 +64,8 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter, FinalFieldWriter {
 
     /**
      * The JVM may keep the value itself in the field, and reading it as a reference crashes the JVM or gives
-     * {@code null}. Only the internal {@code Unsafe} can tell; without it the field is accessed by a var handle.
+     * {@code null}. Only the internal {@code Unsafe} can tell; without it the field is accessed by a var handle. The
+     * same for a field declared by a value class: {@code sun.misc.Unsafe} does not give its offset.
      */
     private static Optional<FieldAdapter> valueField(UnsafeBridge unsafe, Field field,
         FieldAdapterFactory valueFields) {

@@ -73,8 +73,9 @@ public interface LowLevelAccess {
     Optional<FieldAdapterFactory> varHandleFieldAdapters();
 
     /**
-     * Returns the adapter of an instance field whose type is a value class: {@code Unsafe} at the offset of the field
-     * would take the value which the JVM keeps in it for a reference.
+     * Returns the adapter of an instance field whose type or declaring class is a value class: {@code Unsafe} at the
+     * offset of the field would take the value which the JVM keeps in it for a reference, and {@code sun.misc.Unsafe}
+     * does not give the offset of a field declared by a value class.
      *
      * @param field instance field
      * @return adapter using {@code VarHandle} of the trusted lookup, or empty if the lookup is not available
