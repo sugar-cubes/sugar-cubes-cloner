@@ -110,3 +110,9 @@ loader without parent. Its classes are cloned as usual.
 
 [Narcissus](https://github.com/toolfactory/narcissus) loads a native library. Start the JVM with
 `--enable-native-access=ALL-UNNAMED`, or remove Narcissus from the classpath if you do not need it.
+
+## `SIGSEGV ... KlassFactory::check_shared_class_file_load_hook ...`
+
+The JVM of JDK 17 to 23 crashes at the start: it has got an archive of application classes (`-XX:SharedArchiveFile`)
+and a Java agent, not necessarily the one of the cloner. Start it without the archive or without the agent, or add
+`-Xshare:off`, see [Agent](agent.md#class-data-sharing-archives).

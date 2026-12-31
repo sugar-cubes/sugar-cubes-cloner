@@ -48,6 +48,22 @@ see [Troubleshooting](troubleshooting.md). On JDK 9+ the agent logs by `System.L
 unless the application has another logger finder, and the standard error stream in a runtime without the module
 `java.logging`, which the cloner does not require.
 
+## Class data sharing archives
+
+On JDK 17 to 23 the JVM crashes with `SIGSEGV` when it is started with an archive of application classes
+(`-XX:SharedArchiveFile`, AppCDS) which holds classes of the cloner and with any Java agent, this one or another. It is
+an error of the JVM, the cloner cannot avoid it. JDK 25 has no such error: with an archive written without the agent it
+logs errors and goes on.
+
+Before JDK 25 start the JVM with either the archive or an agent. When the archive is set by a script or an image
+which you do not control, turn the archives off by `-Xshare:off`:
+
+```
+java -Xshare:off -javaagent:/path/to/sugar-cubes-cloner.jar -jar app.jar
+```
+
+The default archive of the JDK, which the JVM uses without options, works with agents.
+
 ## Module opening
 
 The agent gives the cloner `java.lang.instrument.Instrumentation`, which opens the packages of the JDK whose private
