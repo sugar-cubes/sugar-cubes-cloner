@@ -143,6 +143,9 @@ Rules:
 - A custom copier replaces the copier of a type. An object which implements `Copyable` copies itself.
 - The annotations `@TypePolicy`, `@FieldPolicy` and `@TypeCopier` on a class or a field set the same in the code of
   the class.
+- The constants of enums are shared as primitive values are. A setting of an enum or of its constant which says
+  something else fails, policies, predicates and annotations of types have no effect on enums. The settings of fields
+  apply to the fields which hold constants.
 - A type in the shallow mode is copied with its fields referencing the original values.
 - A type gets one setting: an action, a copier or the shallow mode. A second setting for the same type fails in the
   builder, whatever the order of the calls. The same holds for the settings of one object.
@@ -156,6 +159,8 @@ Acceptance criteria:
   type or the object (`SettingsPrecedenceTest`).
 - The action `DEFAULT` of one type, field or object wins in each mode over what it is an exception from
   (`SettingsPrecedenceTest`, `RecordComponentsTest`).
+- The constants of enums are the same in a field, an array, a collection and a record of the clone in each mode,
+  whatever the settings of types and objects (`EnumSettingsTest`).
 
 ### Modes (F-modes) { #F-modes }
 

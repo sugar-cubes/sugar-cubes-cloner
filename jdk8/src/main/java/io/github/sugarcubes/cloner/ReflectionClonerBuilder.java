@@ -31,6 +31,7 @@ import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.engine.ClonerAssembly;
 import io.github.sugarcubes.cloner.engine.CopyPolicies;
+import io.github.sugarcubes.cloner.engine.EnumSettings;
 import io.github.sugarcubes.cloner.engine.FieldValues;
 import io.github.sugarcubes.cloner.engine.ReflectionCopierProvider;
 import io.github.sugarcubes.cloner.util.Checks;
@@ -53,6 +54,11 @@ import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
  *     .copier(Money.class, (Money original, CopyContext context) -> context.register(new Money(original.amount())))
  *     .build();
  * }</pre>
+ *
+ * <p>The constants of enums are always shared, as primitive values are. A setting of one enum or of its constant which
+ * says something else fails with {@link IllegalArgumentException}; the policies and the predicates of types and objects
+ * and the annotations of types have no effect on enums. The settings of fields apply to the fields which hold constants
+ * of enums as to any other.</p>
  *
  * @author Maxim Butov
  */
@@ -229,7 +235,7 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Sets object policy. Using object policy significantly slows down cloning process, thus,
-     * type and field policies should be used if possible.
+     * type and field policies should be used if possible. The policy is not asked about the constants of enums.
      *
      * @param objectPolicy object policy
      * @return same builder instance
@@ -246,19 +252,23 @@ public final class ReflectionClonerBuilder {
      * @param original original object
      * @param action action
      * @return same builder instance
-     * @throws IllegalArgumentException if an action or a clone is set for the object already
+     * @throws IllegalArgumentException if an action or a clone is set for the object already, or if the object is a
+     *     constant of an enum and the action is {@link CopyAction#CLEAR}
      */
     public ReflectionClonerBuilder objectAction(Object original, CopyAction action) {
         Checks.argNotNull(original, "original");
         Checks.argNotNull(action, "action");
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
         Checks.illegalArg(clones.containsKey(original), "Clone for %s already set.", original);
+        if (original instanceof Enum) {
+            EnumSettings.check(original.getClass(), action);
+        }
         objectActions.put(original, action);
         return this;
     }
 
     /**
-     * Sets type copy policy.
+     * Sets type copy policy. The policy is not asked about enums.
      *
      * @param typePolicy type copy policy
      * @return same builder instance
@@ -275,11 +285,13 @@ public final class ReflectionClonerBuilder {
      * @param type object type
      * @param action action
      * @return same builder instance
-     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already, or if
+     *     the type is an enum and the action is {@link CopyAction#CLEAR}
      */
     public ReflectionClonerBuilder typeAction(Class<?> type, CopyAction action) {
         Checks.argNotNull(type, "type");
         Checks.argNotNull(action, "action");
+        EnumSettings.check(type, action);
         set(type, "an action");
         typeActions.put(type, action);
         return this;
@@ -287,7 +299,8 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Registers action for the class of the name, in any class loader, not for its subclasses. The class need not be
-     * present, e.g. a class of an optional dependency: then the action never applies.
+     * present, e.g. a class of an optional dependency: then the action never applies. {@link CopyAction#CLEAR} for the
+     * name of an enum fails when the cloner meets the enum.
      *
      * @param type binary name of the class, as {@link Class#getName()} returns it
      * @param action action
@@ -305,7 +318,7 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Registers action for type predicate. The action {@link CopyAction#DEFAULT} has no effect: the other settings of the
-     * type decide.
+     * type decide. The predicate is not asked about enums.
      *
      * @param typePredicate type predicate
      * @param action action
@@ -449,11 +462,13 @@ public final class ReflectionClonerBuilder {
      * @param type object type
      * @param copier copier
      * @return same builder instance
-     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already, or if
+     *     the type is an enum
      */
     public ReflectionClonerBuilder copier(Class<?> type, ObjectCopier<?> copier) {
         Checks.argNotNull(type, "type");
         Checks.argNotNull(copier, "copier");
+        EnumSettings.check(type, "a copier");
         set(type, "a copier");
         copiers.put(type, copier);
         return this;
@@ -461,18 +476,23 @@ public final class ReflectionClonerBuilder {
 
     /**
      * Registers clone for the object. It has priority over the settings of the type of the object: the clone is used
-     * also for an object of a type which is shared or cleared, such as a string.
+     * also for an object of a type which is shared or cleared, such as a string. The clone must not occur in the copied
+     * graph itself: a map with both as keys, or a set, would get two equal keys or lose one.
      *
      * @param original original object
      * @param clone clone
      * @return same builder instance
-     * @throws IllegalArgumentException if a clone or an action is set for the object already
+     * @throws IllegalArgumentException if a clone or an action is set for the object already, or if the object is a
+     *     constant of an enum and the clone is another object
      */
     public ReflectionClonerBuilder clone(Object original, Object clone) {
         Checks.argNotNull(original, "original");
         Checks.argNotNull(clone, "clone");
         Checks.illegalArg(clones.get(original) != null, "Clone for %s already set.", original);
         Checks.illegalArg(objectActions.containsKey(original), "Action for %s already set.", original);
+        if (original instanceof Enum && clone != original) {
+            EnumSettings.check(original.getClass(), "a clone of a constant");
+        }
         clones.put(original, clone);
         return this;
     }
@@ -589,10 +609,12 @@ public final class ReflectionClonerBuilder {
      *
      * @param type type
      * @return same builder instance
-     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already
+     * @throws IllegalArgumentException if an action, a copier or the shallow mode is set for the type already, or if
+     *     the type is an enum
      */
     public ReflectionClonerBuilder shallow(Class<?> type) {
         Checks.argNotNull(type, "type");
+        EnumSettings.check(type, "the shallow mode");
         set(type, "the shallow mode");
         shallows.add(type);
         return this;
@@ -654,8 +676,9 @@ public final class ReflectionClonerBuilder {
 
     private ReflectionCopierProvider.Builder providerBuilder(Toolset toolset) {
         return ReflectionCopierProvider.builder(toolset)
-            .policies(CopyPolicies.objectPolicy(objectPolicy, objectActions),
-                CopyPolicies.typePolicy(typePolicy, typeActions, typeNameActions, typePredicateActions),
+            .policies(EnumSettings.ofObjects(CopyPolicies.objectPolicy(objectPolicy, objectActions)),
+                EnumSettings.ofTypes(typeNameActions,
+                    CopyPolicies.typePolicy(typePolicy, typeActions, typeNameActions, typePredicateActions)),
                 CopyPolicies.fieldPolicy(fieldPolicy, fieldActions, fieldPredicateActions))
             .fieldValues(FieldValues.of(fieldValues, fieldPredicateValues))
             .copiers(copiers)

@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 
@@ -80,6 +82,26 @@ final class PolicyChain<I> implements CopyPolicy<I> {
         }
         CopyAction action = policy.getAction(input);
         return action == CopyAction.DEFAULT ? null : action;
+    }
+
+    /**
+     * Returns the policy which asks the setting before the policy.
+     *
+     * @param <I> input object type
+     * @param setting setting, returns {@code null} if it does not decide
+     * @param policy policy
+     * @return policy
+     */
+    static <I> CopyPolicy<I> prepend(Function<I, CopyAction> setting, CopyPolicy<I> policy) {
+        List<Function<I, CopyAction>> settings = new ArrayList<>();
+        settings.add(setting);
+        if (policy instanceof PolicyChain) {
+            settings.addAll(Arrays.asList(((PolicyChain<I>) policy).settings));
+        }
+        else {
+            settings.add(input -> decision(policy, input));
+        }
+        return new PolicyChain<>(settings);
     }
 
     /**

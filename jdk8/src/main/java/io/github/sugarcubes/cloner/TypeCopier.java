@@ -22,7 +22,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Annotation for applying {@link ObjectCopier} to type.
+ * Annotation for applying {@link ObjectCopier} to type. It has no effect on enums, whose constants are always shared.
  *
  * @author Maxim Butov
  */

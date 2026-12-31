@@ -123,7 +123,7 @@ final class TypeCopiers {
      * @return {@code true} if the copier of the type is {@link ObjectCopier#NOOP}
      */
     boolean sharesInstances(Class<?> type) {
-        if (Enum.class.isAssignableFrom(type)) {
+        if (EnumSettings.isEnum(type)) {
             return true;
         }
         if (type.isArray()) {
@@ -157,8 +157,7 @@ final class TypeCopiers {
     }
 
     /**
-     * Tells whether values of the declared type are of this very class: a final class. An enum whose constants have no
-     * bodies is final too; the constants themselves are not known until the enum is initialized.
+     * Tells whether values of the declared type are of this very class: a final class.
      *
      * @param type declared type
      * @return {@code true} if all values of the type are of this class
@@ -231,7 +230,11 @@ final class TypeCopiers {
      */
     private ObjectCopier<?> arrayCopier(Class<?> type) {
         Class<?> componentType = type.getComponentType();
-        if (componentType.isPrimitive() || componentType.isEnum()) {
+        if (componentType.isPrimitive()) {
+            return ObjectCopier.CLONEABLE;
+        }
+        if (EnumSettings.isEnum(componentType) && typePolicy.getAction(componentType) != CopyAction.CLEAR) {
+            // the policy shares enums and refuses another action by the name of the enum
             return ObjectCopier.CLONEABLE;
         }
         if (Modifier.isFinal(componentType.getModifiers())

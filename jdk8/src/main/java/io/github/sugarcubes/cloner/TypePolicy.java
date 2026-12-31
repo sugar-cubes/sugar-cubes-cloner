@@ -22,7 +22,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Annotation for applying {@link CopyAction} to types.
+ * Annotation for applying {@link CopyAction} to types. It has no effect on enums, whose constants are always shared.
  *
  * @author Maxim Butov
  */

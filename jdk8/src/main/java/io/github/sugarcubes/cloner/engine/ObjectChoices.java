@@ -86,13 +86,13 @@ final class ObjectChoices {
     }
 
     /**
-     * Tells whether the copier of an object of the type is chosen per object.
+     * Tells whether the copier of an object of the type is chosen per object: never for the constants of enums.
      *
      * @param type type
      * @return {@code true} if the type has no copier of all its objects
      */
     boolean appliesTo(Class<?> type) {
-        return objectPolicy || predefinedTypes.contains(type);
+        return (objectPolicy && !EnumSettings.isEnum(type)) || predefinedTypes.contains(type);
     }
 
     /**

@@ -112,9 +112,35 @@ which its type shares or clears, a `String` or an instance of a type with `CopyA
 and in collections. An object gets one setting: an action, a predefined clone or `singleton()`. A second one fails
 with `IllegalArgumentException`.
 
+Give a predefined clone only for an object whose clone does not occur in the graph itself. If a map has both the
+original and its predefined clone as keys, the copy has two equal keys, of which a lookup finds one, or one entry less;
+a set gets equal elements or loses one. The cloner does not check it. To change the value of one field use
+`fieldValue()`.
+
 Object actions and object policies are asked for every copied object, which slows cloning down; prefer type and field
 actions. `singleton()` and `clone()` cost nothing per object, unless the type of the object is shared or cleared
 otherwise: then the objects of that class are looked up one by one.
+
+## Enums
+
+The constants of an enum are values, as `int` is: a clone always references the same constants, in fields, arrays,
+collections and records. How an enum is copied cannot be set:
+
+- `clone(Color.RED, Color.BLUE)`, `copier(Color.class, ...)`, `shallow(Color.class)` and the action `CLEAR` for
+  `Color.class` or `Color.RED` fail in the builder with `IllegalArgumentException`. `CLEAR` for the name of an enum
+  fails when the cloner meets the enum;
+- the actions `ORIGINAL` and `DEFAULT` and `singleton(Color.RED)` are accepted: they share the constants too;
+- the policies and the predicates of types and objects are not asked about enums, and the annotations `@TypePolicy` and
+  `@TypeCopier` have no effect on them.
+
+A field which holds a constant is set as any other field:
+
+```java
+Cloner cloner = Cloners.builder()
+    .fieldValue(Order.class, "status", () -> Status.NEW)
+    .fieldAction(Order.class, "previousStatus", CopyAction.CLEAR)
+    .build();
+```
 
 ## Constants of classes
 

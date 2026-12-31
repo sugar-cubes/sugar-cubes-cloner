@@ -282,14 +282,18 @@ public final class ReflectionCopierProvider implements CopierProvider {
 
     /**
      * Tells whether every value of a field of the declared type is copied as is, so the field may be copied as
-     * {@link CopyAction#ORIGINAL}: no object policy decides per object, the type is exact (all values are of this very
-     * class) and its copier is {@link ObjectCopier#NOOP}. Decided without creating copiers: it is called while a
-     * copier is being created.
+     * {@link CopyAction#ORIGINAL}: the type is an enum, or no object policy decides per object, the type is exact (all
+     * values are of this very class) and its copier is {@link ObjectCopier#NOOP}. Decided without creating copiers: it
+     * is called while a copier is being created.
      *
      * @param type declared type of a field
      * @return {@code true} if the values are always shared
      */
     private boolean sharesValues(Class<?> type) {
+        if (EnumSettings.isEnum(type)) {
+            // the policy shares enums and refuses another action by the name of the enum
+            return typePolicy.getAction(type) != CopyAction.CLEAR;
+        }
         if (objectChoices.appliesTo(type) || type.isPrimitive() || !TypeCopiers.isExact(type)) {
             return false;
         }
