@@ -96,5 +96,8 @@ class by default; `Cloners.builder().copyConstructors(false)` disables them.
 - Prefer type and field actions to object actions and object policies, which are asked for every object.
 - Share what does not need copying: `CopyAction.ORIGINAL` for types of immutable values the cloner does not know,
   `singleton()` for well-known instances.
+- Records in reference cycles with their parents, e.g. edges of a graph which are records and reference its nodes, may
+  take several times longer than the same data in ordinary classes: the constructor of a record needs its components
+  complete, and the cloner looks for an order in which they are.
 - Use the sequential mode for graphs of small objects: the parallel mode is experimental and faster on large graphs
   only, see [Modes](modes.md#parallel-mode).

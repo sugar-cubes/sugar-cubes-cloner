@@ -128,12 +128,12 @@ public interface CopyContext {
 
     /**
      * Returns the copy of the object with its own state already copied (for a two-phase copier the second phase is
-     * done), and so the objects it references: those created for it and the incomplete ones met while it is copied.
-     * An object copied before, whose own references still wait to be copied, may reach the caller with them
-     * incomplete. Needed by copiers which create the clone from copied values, e.g. canonical constructors of records,
-     * which may read the values through. If the object is part of a reference cycle with an object being created by
-     * the current thread, its clone cannot be completed before that object's clone exists: then the clone is returned
-     * incomplete, see {@link #isComplete(Object)}.
+     * done), and so the objects it references, also when the object was copied before and its own references still
+     * waited to be copied. Needed by copiers which create the clone from copied values, e.g. canonical constructors of
+     * records, which may read the values through. If the object is part of a reference cycle with an object being
+     * created by the current thread, its clone cannot be completed before that object's clone exists: then the clone is
+     * returned incomplete, see {@link #isComplete(Object)}. What a single-phase copier has left to
+     * {@link #thenInvoke(Callable)} is not waited for either.
      *
      * @param <T> object type
      * @param original original

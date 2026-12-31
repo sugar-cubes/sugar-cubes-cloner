@@ -33,8 +33,10 @@ What still takes a level of the stack per object: `Copyable` objects and single-
 other, because they are code which calls the context itself, and every level of a graph in the recursive mode. Such a
 copier gets the values of `copyComplete()` complete also beyond the depth of 64: the records which they wait for are
 created nested, before the copier goes on, so a chain of such copiers, objects copied by their fields and records takes
-a level of the stack per copier. With
-the default stack of a thread several hundred such levels fit. A deeper graph fails with a `ClonerException` whose
+a level of the stack per copier. Below such a copier nested deeper than 64 levels every record whose components are
+collections takes levels of the stack too: a chain of 3000 records, each in the list of the next one, with a few
+`Copyable` objects between them overflows the default stack, the same chain without them does not. With the default
+stack of a thread several hundred such levels fit. A deeper graph fails with a `ClonerException` whose
 cause is the `StackOverflowError`; the cloner works afterwards. Clone such a graph in a thread with a larger stack:
 
 ```java

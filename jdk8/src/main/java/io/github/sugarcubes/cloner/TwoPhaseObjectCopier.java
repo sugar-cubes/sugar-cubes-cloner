@@ -22,6 +22,15 @@ package io.github.sugarcubes.cloner;
  */
 public abstract class TwoPhaseObjectCopier<T> implements ObjectCopier<T> {
 
+    /**
+     * Copies the object in both phases. The cloner does not call this method: it calls {@link #allocate(Object)} and
+     * {@link #deepCopy(Object, Object, CopyContext)} itself, so an override has no effect on cloning. Do not override it.
+     *
+     * @param original original object
+     * @param context copying context
+     * @return clone
+     * @throws Exception if something went wrong
+     */
     @Override
     public T copy(T original, CopyContext context) throws Exception {
         T clone = allocate(original);

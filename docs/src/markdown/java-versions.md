@@ -62,7 +62,7 @@ The options which deny a mechanism now are the defaults of future JDKs. The clon
 | `--sun-misc-unsafe-memory-access=deny`    | 24+  | the default toolset accesses fields by reflection, and with the agent by `VarHandle` too, and opens packages by the agent or Narcissus; `Toolsets.unsafe()` cannot be built |
 | `--illegal-final-field-mutation=deny`     | 26+  | the default toolset writes final fields by `Unsafe`, or with the agent by `VarHandle`; a toolset with reflection alone fails on a final field and tells the remedies |
 | `--enable-final-field-mutation=...`       | 26+  | reflection writes final fields again, those of the JDK only in packages opened by `--add-opens` |
-| `--illegal-native-access=deny`            | 24+  | Narcissus cannot be loaded; the default toolset opens packages by the agent only |
+| `--illegal-native-access=deny`            | 24+  | Narcissus cannot be loaded; the default toolset opens packages by `Unsafe`, and with `--sun-misc-unsafe-memory-access=deny` too by the agent only |
 | `-Djdk.reflect.allowNonSerializableConstruction=true` | 28 | `ReflectionFactory` creates all classes again, until a later JDK ignores the property |
 
 ## Future JDKs

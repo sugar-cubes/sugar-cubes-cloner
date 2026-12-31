@@ -171,7 +171,7 @@ Rules:
 - The sequential mode copies in one thread without recursion over the objects copied by their fields, rebuilt
   containers, records, immutable collections and capturing lambdas, nested in each other to any depth. It is the
   default. `Copyable` objects and single-phase copiers of the application are called nested, one level of the stack
-  each.
+  each, and below one nested deeper than 64 levels so are records with collections in their components.
 - The recursive mode copies in one thread by recursion and names the whole path to an object in its errors.
 - The parallel mode, experimental, copies by the thread which calls `clone()` and the threads of an executor.
   `clone()` returns when all of them are done.
