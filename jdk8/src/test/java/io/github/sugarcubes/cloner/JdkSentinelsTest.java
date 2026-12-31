@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner;
 
+import java.beans.Expression;
 import java.net.Proxy;
 import java.time.chrono.JapaneseDate;
 import java.time.chrono.JapaneseEra;
@@ -39,6 +40,9 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentSkipListMap;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -245,6 +249,77 @@ class JdkSentinelsTest {
         Assertions.assertEquals("day", clone.get(week.dayOfWeek()));
         Assertions.assertEquals("week", clone.get(WeekFields.of(Locale.US).weekOfYear()));
         Assertions.assertSame(week, clone(mode, new Object[] {week})[0]);
+    }
+
+    /**
+     * The iterator of JDK 8 marks the state before the first element by a sentinel of another class.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratedStreamStarts(CloningMode mode) {
+        Stream<Integer> clone = clone(mode, Stream.iterate(1, x -> x + 1));
+
+        Assertions.assertEquals(Arrays.asList(1, 2, 3), clone.limit(3).collect(Collectors.toList()));
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratorOfIteratedStreamStarts(CloningMode mode) {
+        Iterator<Integer> clone = clone(mode, Stream.iterate(1, x -> x + 1).iterator());
+
+        Assertions.assertEquals(Integer.valueOf(1), clone.next());
+        Assertions.assertEquals(Integer.valueOf(2), clone.next());
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratorOfIteratedStreamGoesOn(CloningMode mode) {
+        Iterator<Integer> original = Stream.iterate(1, x -> x + 1).iterator();
+        original.next();
+        original.next();
+
+        Iterator<Integer> clone = clone(mode, original);
+
+        Assertions.assertEquals(Integer.valueOf(3), clone.next());
+        Assertions.assertEquals(Integer.valueOf(4), clone.next());
+        Assertions.assertEquals(Integer.valueOf(3), original.next());
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void iteratedIntStreamStarts(CloningMode mode) {
+        IntStream clone = clone(mode, IntStream.iterate(1, x -> x + 1));
+
+        Assertions.assertArrayEquals(new int[] {1, 2, 3}, clone.limit(3).toArray());
+    }
+
+    /**
+     * The sentinel of a value which is not known yet is in a static field which is not final.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void expressionIsEvaluated(CloningMode mode) throws Exception {
+        Expression original = new Expression("text", "length", new Object[0]);
+
+        Expression clone = clone(mode, original);
+        Expression held = (Expression) clone(mode, new Holder(original)).value;
+
+        Assertions.assertTrue(clone.toString().startsWith("<unbound>"), clone.toString());
+        Assertions.assertEquals(4, clone.getValue());
+        Assertions.assertEquals(4, held.getValue());
+        Assertions.assertTrue(original.toString().startsWith("<unbound>"), original.toString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void evaluatedExpressionKeepsItsValue(CloningMode mode) throws Exception {
+        Expression original = new Expression("text", "toCharArray", new Object[0]);
+        char[] value = (char[]) original.getValue();
+
+        char[] clone = (char[]) clone(mode, original).getValue();
+
+        Assertions.assertArrayEquals(value, clone);
+        Assertions.assertNotSame(value, clone);
     }
 
 }

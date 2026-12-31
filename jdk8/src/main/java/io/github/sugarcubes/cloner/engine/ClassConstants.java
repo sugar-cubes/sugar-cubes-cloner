@@ -31,6 +31,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.stream.Stream;
 
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.platform.LowLevelAccess;
@@ -78,6 +79,8 @@ final class ClassConstants {
     private static final String IMMUTABLE_COLLECTIONS = "java.util.ImmutableCollections$";
 
     private static final String UNMODIFIABLE_VIEWS = "java.util.Collections$Unmodifiable";
+
+    private static final String STREAMS = "java.util.stream.Streams";
 
     private static final LowLevelAccess LOW_LEVEL_ACCESS = JdkPlatform.current().lowLevelAccess();
 
@@ -200,7 +203,8 @@ final class ClassConstants {
     /**
      * Returns the class of the JDK whose constant the objects of the given class keep: a set keeps its marker of a
      * present element as the values of its map, which may be reached before the set, e.g. through an iterator of the
-     * set.
+     * set. The iterator of {@code Stream.iterate()} of JDK 8, a class nested in {@code Stream}, keeps the marker of the
+     * state before the first element, a constant of a class which is not public; later JDKs have none.
      *
      * @param type class
      * @return class whose constants are met in the objects of the class, or {@code null}
@@ -208,6 +212,9 @@ final class ClassConstants {
     private static Class<?> keepsConstantsOf(Class<?> type) {
         if (type == HashMap.class) {
             return HashSet.class;
+        }
+        if (type == Stream.class) {
+            return ClassUtils.isClassAvailable(STREAMS) ? ClassUtils.classForName(STREAMS) : null;
         }
         return type == TreeMap.class ? TreeSet.class : null;
     }

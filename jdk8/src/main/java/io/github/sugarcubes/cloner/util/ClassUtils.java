@@ -66,15 +66,24 @@ public final class ClassUtils {
     /**
      * Checks whether the field is a {@code static final} reference field and not synthetic: a field whose value may
      * be a constant of its class. Not {@code serialPersistentFields}: the description of the serial form, which the
-     * objects never reference.
+     * objects never reference. The marker of a {@code java.beans.Expression} which is not evaluated yet is such a field
+     * too, though the JDK has not declared it final.
      *
      * @param field field
-     * @return {@code true} if the field is a static final reference field
+     * @return {@code true} if the value of the field may be a constant of its class
      */
     public static boolean isStaticReference(Field field) {
         int modifiers = field.getModifiers();
-        return Modifier.isStatic(modifiers) && Modifier.isFinal(modifiers) && !field.isSynthetic()
-            && !field.getType().isPrimitive() && !SERIAL_PERSISTENT_FIELDS.equals(field.getName());
+        return Modifier.isStatic(modifiers) && (Modifier.isFinal(modifiers) || isUnboundValue(field))
+            && !field.isSynthetic() && !field.getType().isPrimitive()
+            && !SERIAL_PERSISTENT_FIELDS.equals(field.getName());
+    }
+
+    /**
+     * Checks the field by names: the module {@code java.desktop} may be absent.
+     */
+    private static boolean isUnboundValue(Field field) {
+        return "unbound".equals(field.getName()) && "java.beans.Expression".equals(field.getDeclaringClass().getName());
     }
 
     /**
