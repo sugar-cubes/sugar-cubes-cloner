@@ -15,14 +15,11 @@
  */
 package io.github.sugarcubes.cloner.enhancement;
 
-import java.lang.reflect.Constructor;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -60,7 +57,7 @@ public final class CopyConstructorEnhancer {
 
         /**
          * The class does not match the masks, is not a class (interface, enum, annotation, descriptor) or is never
-         * copied by the cloner (e.g. a Kotlin singleton).
+         * copied by the cloner (e.g. a Kotlin singleton, an enum constant with a body).
          */
         IGNORED,
 
@@ -302,31 +299,6 @@ public final class CopyConstructorEnhancer {
             }
         }
         return false;
-    }
-
-    /**
-     * Finds the copy constructor of a loaded class, e.g. added by the agent when it was loaded.
-     *
-     * @param type loaded class
-     * @return internal name of the marker of the copy constructor, empty if the class has none
-     */
-    public static Optional<String> markerOf(Class<?> type) {
-        String name = internalName(type);
-        for (Constructor<?> constructor : type.getDeclaredConstructors()) {
-            // the classes of the parameters by name: this package does not depend on the engine
-            String descriptor = Arrays.stream(constructor.getParameterTypes())
-                .map(parameter -> String.format("L%s;", internalName(parameter)))
-                .collect(Collectors.joining("", "(", ")V"));
-            String marker = CopyConstructorNames.markerOf(name, descriptor);
-            if (marker != null) {
-                return Optional.of(marker);
-            }
-        }
-        return Optional.empty();
-    }
-
-    private static String internalName(Class<?> type) {
-        return type.getName().replace('.', '/');
     }
 
     /**

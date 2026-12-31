@@ -44,6 +44,14 @@ class RulesConsistencyTest {
     }
 
     @Test
+    void enumConstantsWithBodiesAreSharedAndSkipped() {
+        Class<?> type = Operation.PLUS.getClass()
+        assertEquals(Operation, type.superclass)
+        assertSame(Operation.PLUS, Cloners.clone(Operation.PLUS))
+        assertTrue(neverCopied(type).map { it.contains('enum constant') }.orElse(false))
+    }
+
+    @Test
     void ordinaryClassesAreCopied() {
         Counter counter = new Counter()
         for (Object value : [new Box(value: 1), new Customer(name: 'Ann'), new Order(id: 'o'), new Point(1, 2),

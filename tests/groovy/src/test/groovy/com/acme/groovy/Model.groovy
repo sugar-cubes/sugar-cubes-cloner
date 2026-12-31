@@ -77,6 +77,20 @@ class Holder {
 
 }
 
+enum Operation {
+
+    PLUS {
+
+        int apply(int a, int b) {
+            a + b
+        }
+
+    }
+
+    abstract int apply(int a, int b)
+
+}
+
 trait Named {
 
     String nickname

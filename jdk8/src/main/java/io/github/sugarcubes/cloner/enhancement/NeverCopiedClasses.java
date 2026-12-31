@@ -20,13 +20,15 @@ import java.util.Optional;
 /**
  * Classes whose instances the cloner never copies, so they need no copy constructors: singletons of Kotlin
  * ({@code object}, {@code data object}, {@code companion object}, lambda classes capturing nothing) and Scala
- * ({@code object}, {@code case object}, cases of Scala 3 enums), meta classes of Groovy, which the cloner shares;
- * Kotlin file facades and synthetic classes, which have no instances; jobs of Kotlin coroutines and futures of Scala,
- * which the cloner does not copy.
+ * ({@code object}, {@code case object}, cases of Scala 3 enums), meta classes of Groovy, enum constants, which the
+ * cloner shares; Kotlin file facades and synthetic classes, which have no instances; jobs of Kotlin coroutines and
+ * futures of Scala, which the cloner does not copy.
  *
  * @author Maxim Butov
  */
 final class NeverCopiedClasses {
+
+    private static final String ENUM = "java/lang/Enum";
 
     private static final String KOTLIN_JOB = "kotlinx/coroutines/Job";
 
@@ -58,6 +60,9 @@ final class NeverCopiedClasses {
         if (info == null) {
             return Optional.empty();
         }
+        if (extendsEnum(info)) {
+            return Optional.of("an enum constant, shared by the cloner");
+        }
         LanguageInfo language = info.getLanguage();
         Optional<String> shared = shared(name, language);
         if (shared.isPresent()) {
@@ -73,6 +78,21 @@ final class NeverCopiedClasses {
             return Optional.of("a Scala future, not copied by the cloner");
         }
         return Optional.empty();
+    }
+
+    /**
+     * Tells whether instances of the class are enum constants. The class of a constant with a body extends the enum;
+     * javac marks it as an enum too, the Kotlin compiler does not.
+     */
+    private boolean extendsEnum(ClassInfo info) {
+        ClassInfo type = info;
+        while (type != null && type.getSuperName() != null) {
+            if (ENUM.equals(type.getSuperName())) {
+                return true;
+            }
+            type = hierarchy.find(type.getSuperName());
+        }
+        return false;
     }
 
     /**

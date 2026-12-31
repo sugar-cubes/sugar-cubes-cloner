@@ -41,6 +41,7 @@ import io.github.sugarcubes.cloner.tools.BuildBytecode;
 import io.github.sugarcubes.cloner.tools.SamplesAccess;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.tools.enhancement.LoadedCopyConstructors;
 
 class ClonerBuildPluginTest {
 
@@ -208,6 +209,11 @@ class ClonerBuildPluginTest {
                 Stream.of(suffixes).map(suffix -> "demo/$CopyConstructor" + suffix + ".class").collect(Collectors.toList()),
                 jar.stream().map(ZipEntry::getName).filter(name -> name.contains("/$CopyConstructor")).sorted()
                     .collect(Collectors.toList()));
+        }
+        // the agent looks for a copy constructor with each of these markers
+        for (String suffix : suffixes) {
+            Assertions.assertTrue(LoadedCopyConstructors.possibleDescriptors("demo/Order")
+                .containsKey("demo/$CopyConstructor" + suffix), suffix);
         }
     }
 

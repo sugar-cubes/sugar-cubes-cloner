@@ -7,6 +7,7 @@ import io.github.sugarcubes.cloner.tools.enhancement.ClassHierarchy
 import io.github.sugarcubes.cloner.tools.enhancement.ClassInfo
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -87,6 +88,20 @@ class RulesConsistencyTest {
         // a constant is shared inside of a graph, the object given to clone() is copied
         assertEquals(true, Cloners.clone(arrayOf<Any>(Config("own"), Config.DEFAULT))[1] === Config.DEFAULT)
         assertEquals(false, Cloners.clone(Config.DEFAULT) === Config.DEFAULT)
+    }
+
+    /**
+     * The class of a constant with a body extends the enum and is not marked as an enum itself.
+     */
+    @Test
+    fun enumConstantsWithBodiesAreSharedAndSkipped() {
+        for (operation in Operation.values()) {
+            val type = operation.javaClass
+            assertEquals(Operation::class.java, type.superclass)
+            assertSame(operation, Cloners.clone(operation))
+            assertTrue(neverCopied(type).map { it.contains("enum constant") }.orElse(false), type.name)
+            assertEquals(false, hierarchy.targetProblem(type.name.replace('.', '/')).isPresent, type.name)
+        }
     }
 
     @Test

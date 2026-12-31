@@ -20,6 +20,15 @@ enum Shape {
 
 }
 
+/** An enum of Java, whose constants with a body are of classes extending it. */
+enum Level(val weight: Int) extends java.lang.Enum[Level] {
+
+  case Low extends Level(1)
+
+  case High extends Level(2)
+
+}
+
 final class Drawing(val planet: Planet, val shapes: List[Shape])
 
 class Scala3EnumsTest {
@@ -43,6 +52,14 @@ class Scala3EnumsTest {
     assertEquals(List("point", "circle 3"), shapes)
     assertSame(Planet.Venus, clone.planet)
     assertNotSame(original.shapes(1), clone.shapes(1))
+  }
+
+  @Test
+  def constantsOfJavaEnumsAreSharedAndSkipped(): Unit = {
+    for (level <- Level.values) {
+      assertSame(level, Cloners.clone(level))
+      assertTrue(ToolsRules.neverCopied(level.getClass).isPresent)
+    }
   }
 
   @Test

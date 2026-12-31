@@ -125,9 +125,9 @@ public abstract class ClassHierarchy {
     /**
      * Tells why the cloner never copies instances of the class, so it needs no copy constructor: singletons of Kotlin
      * ({@code object}, {@code data object}, {@code companion object}, lambda classes capturing nothing) and Scala
-     * ({@code object}, {@code case object}, cases of Scala 3 enums), meta classes of Groovy, which the cloner shares;
-     * Kotlin file facades and synthetic classes, which have no instances; jobs of Kotlin coroutines and futures of
-     * Scala, which the cloner does not copy.
+     * ({@code object}, {@code case object}, cases of Scala 3 enums), meta classes of Groovy, enum constants, which the
+     * cloner shares; Kotlin file facades and synthetic classes, which have no instances; jobs of Kotlin coroutines and
+     * futures of Scala, which the cloner does not copy.
      *
      * @param name internal name
      * @return the reason or empty if instances of the class may be copied

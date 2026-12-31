@@ -16,5 +16,20 @@
 package io.github.sugarcubes.cloner.tools.samples;
 
 public enum Status {
-    NEW, DONE
+
+    NEW,
+
+    DONE {
+
+        @Override
+        public boolean isFinal() {
+            return true;
+        }
+
+    };
+
+    public boolean isFinal() {
+        return false;
+    }
+
 }

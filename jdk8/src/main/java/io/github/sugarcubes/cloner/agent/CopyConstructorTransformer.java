@@ -15,10 +15,8 @@
  */
 package io.github.sugarcubes.cloner.agent;
 
-import java.io.UncheckedIOException;
 import java.lang.instrument.ClassFileTransformer;
 import java.lang.instrument.Instrumentation;
-import java.lang.reflect.Field;
 import java.security.ProtectionDomain;
 import java.util.Arrays;
 import java.util.Collections;
@@ -91,12 +89,14 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         ProtectionDomain protectionDomain, byte[] classfileBuffer) {
         Set<String> loaded = loadedBefore;
         if (loader == null || className == null || loaded == null
-            || Arrays.stream(OWN_PACKAGES).anyMatch(className::startsWith)
-            || (classBeingRedefined != null && !CopyConstructorEnhancer.markerOf(classBeingRedefined).isPresent())) {
-            // a class redefined, e.g. by HotSwap of a debugger, keeps the copy constructor which it has got here
+            || Arrays.stream(OWN_PACKAGES).anyMatch(className::startsWith)) {
             return null;
         }
         try {
+            if (classBeingRedefined != null && !LoadedMembers.markerOf(classBeingRedefined).isPresent()) {
+                // a class redefined, e.g. by HotSwap of a debugger, keeps the copy constructor which it has got here
+                return null;
+            }
             return masksOf(loader).matches(className.replace('/', '.')) ? enhance(loader, className, classfileBuffer,
                 loaded, classBeingRedefined) : null;
         }
@@ -151,12 +151,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
      * is redefined cannot get new fields, only the ones which the loaded class declares.
      */
     private static Predicate<String> addedFields(Class<?> redefined) {
-        if (redefined == null) {
-            return name -> true;
-        }
-        Set<String> declared = Arrays.stream(redefined.getDeclaredFields()).map(Field::getName)
-            .collect(Collectors.toSet());
-        return declared::contains;
+        return name -> redefined == null || LoadedMembers.hasField(redefined, name);
     }
 
     /**
@@ -167,10 +162,10 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
     private static Map<String, String> loadedMarkers(String className, Class<?> redefined) {
         Map<String, String> markers = new HashMap<>();
         if (redefined != null) {
-            CopyConstructorEnhancer.markerOf(redefined).ifPresent(marker -> markers.put(className, marker));
+            LoadedMembers.markerOf(redefined).ifPresent(marker -> markers.put(className, marker));
             for (Class<?> type = redefined.getSuperclass(); type != null; type = type.getSuperclass()) {
                 String name = type.getName().replace('.', '/');
-                CopyConstructorEnhancer.markerOf(type).ifPresent(marker -> markers.put(name, marker));
+                LoadedMembers.markerOf(type).ifPresent(marker -> markers.put(name, marker));
             }
         }
         return markers;
@@ -179,26 +174,29 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
     /**
      * Returns the masks of the class loader. They are read outside of the lock of the map: a class loader finds
      * resources by its own code, which may load classes and wait for a thread which loads them, and that thread comes
-     * here too. Threads may read the same masks twice, the first ones stay.
+     * here too. Threads may read the same masks twice, the first ones stay. A class loader which fails to find them has
+     * none from then on, and is reported once.
      */
     private ClassMasks masksOf(ClassLoader loader) {
         ClassMasks known = masks.get(loader);
         if (known != null) {
             return known;
         }
-        ClassMasks read = readMasks(loader);
-        ClassMasks first = masks.putIfAbsent(loader, read);
-        return first != null ? first : read;
-    }
-
-    private static ClassMasks readMasks(ClassLoader loader) {
+        ClassMasks read;
+        Throwable failure = null;
         try {
-            return ClassMasks.read(loader);
+            read = ClassMasks.read(loader);
         }
-        catch (UncheckedIOException | IllegalArgumentException e) {
-            AgentLog.warning(String.format("Copy constructors: cannot read the masks of %s.", loader), e);
-            return ClassMasks.NONE;
+        catch (RuntimeException | LinkageError e) {
+            // the class loader may throw anything
+            read = ClassMasks.NONE;
+            failure = e;
         }
+        ClassMasks first = masks.putIfAbsent(loader, read);
+        if (first == null && failure != null) {
+            AgentLog.warning(String.format("Copy constructors: cannot read the masks of %s.", loader), failure);
+        }
+        return first != null ? first : read;
     }
 
     /**

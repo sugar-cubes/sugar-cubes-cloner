@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.enhancement;
 
+import java.util.stream.Stream;
+
 /**
  * Names of the copy constructors in bytecode, the same as in {@code CopyConstructors} and {@code CopyConstructorLookup}
  * of the package {@code io.github.sugarcubes.cloner.generation}, which a test compares: this package does not depend on
@@ -52,6 +54,12 @@ final class CopyConstructorNames {
     static final String MARKER = "$CopyConstructor";
 
     /**
+     * Ends of the simple names of the markers which the build tools write: none for Java, a language of the Gradle
+     * plugin, which compiles every language to its own directory.
+     */
+    private static final String[] MARKER_SUFFIXES = {"", "Kotlin", "Scala", "Groovy"};
+
+    /**
      * Element of the marker: the version of the contract.
      */
     static final String CONTRACT_ELEMENT = "contract";
@@ -78,6 +86,17 @@ final class CopyConstructorNames {
      */
     static String marker(String internalName, String suffix) {
         return internalName.substring(0, internalName.lastIndexOf('/') + 1) + MARKER + suffix;
+    }
+
+    /**
+     * Returns the markers which the copy constructor of the class may have.
+     *
+     * @param internalName internal name of the class
+     * @return internal names of the markers
+     */
+    static Stream<String> possibleMarkers(String internalName) {
+        return Stream.concat(Stream.of(CLONER_MARKER, COPY_CONSTRUCTORS),
+            Stream.of(MARKER_SUFFIXES).map(suffix -> marker(internalName, suffix)));
     }
 
     /**

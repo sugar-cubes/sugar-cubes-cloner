@@ -23,6 +23,20 @@ data class Square(val side: Double) : Shape
 
 enum class Status { NEW, DONE }
 
+enum class Operation {
+
+    PLUS {
+        override fun apply(a: Int, b: Int) = a + b
+    },
+
+    MINUS {
+        override fun apply(a: Int, b: Int) = a - b
+    };
+
+    abstract fun apply(a: Int, b: Int): Int
+
+}
+
 @JvmInline
 value class Money(val cents: Long)
 

@@ -15,18 +15,13 @@
  */
 package io.github.sugarcubes.cloner.agenttest;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.ObjectStreamClass;
 import java.lang.instrument.ClassFileTransformer;
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.Enumeration;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
@@ -190,44 +185,14 @@ class CopyConstructorAgentTest {
         }
     }
 
-    /**
-     * Reads the class file of the class as it is on the classpath: without the copy constructor, which the agent adds
-     * when the class is loaded.
-     */
-    private static byte[] classFile(Class<?> type) throws Exception {
-        try (InputStream in = type.getResourceAsStream(type.getSimpleName() + ".class")) {
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            byte[] buffer = new byte[4096];
-            for (int n; (n = in.read(buffer)) > 0; ) {
-                out.write(buffer, 0, n);
-            }
-            return out.toByteArray();
-        }
-    }
-
-    /**
-     * Creates a transformer of the agent, as HotSwap of a debugger calls it with the new class file of a loaded
-     * class.
-     */
-    private static ClassFileTransformer newTransformer() throws Exception {
-        Class<?> transformerClass = Class.forName("io.github.sugarcubes.cloner.agent.CopyConstructorTransformer");
-        Constructor<?> constructor = transformerClass.getDeclaredConstructor();
-        constructor.setAccessible(true);
-        ClassFileTransformer transformer = (ClassFileTransformer) constructor.newInstance();
-        Field loadedBefore = transformerClass.getDeclaredField("loadedBefore");
-        loadedBefore.setAccessible(true);
-        loadedBefore.set(transformer, Collections.emptySet());
-        return transformer;
-    }
-
     @Test
     void redefinedClassGetsItsCopyConstructorAgain() throws Exception {
-        ClassFileTransformer transformer = newTransformer();
+        ClassFileTransformer transformer = AgentTransformer.create();
         ClassLoader loader = Line.class.getClassLoader();
 
-        byte[] line = transformer.transform(loader, "com/acme/model/Line", Line.class, null, classFile(Line.class));
+        byte[] line = transformer.transform(loader, "com/acme/model/Line", Line.class, null, AgentTransformer.classFile(Line.class));
         byte[] unlisted = transformer.transform(loader, "com/acme/other/Unlisted", Unlisted.class, null,
-            classFile(Unlisted.class));
+            AgentTransformer.classFile(Unlisted.class));
 
         // the redefinition may not remove the members which the loaded class has got
         Assertions.assertNotNull(line);
@@ -238,7 +203,7 @@ class CopyConstructorAgentTest {
 
     @Test
     void redefinedClassOfOlderToolsGetsNoNewFields() throws Exception {
-        ClassFileTransformer transformer = newTransformer();
+        ClassFileTransformer transformer = AgentTransformer.create();
         ClassLoader loader = Line.class.getClassLoader();
         // the loaded class has a copy constructor and none of the static fields which come with it now
         Assertions.assertTrue(CopyConstructorChecks.hasCopyConstructor(Legacy.class) || Arrays.stream(
@@ -247,7 +212,7 @@ class CopyConstructorAgentTest {
 
         // the class file of a class without the constructor stands for the class compiled again
         String redefined = new String(transformer.transform(loader, "com/acme/model/Line", Legacy.class, null,
-            classFile(Line.class)), StandardCharsets.ISO_8859_1);
+            AgentTransformer.classFile(Line.class)), StandardCharsets.ISO_8859_1);
 
         // a redefinition may not add fields
         Assertions.assertTrue(redefined
@@ -261,8 +226,8 @@ class CopyConstructorAgentTest {
      */
     @Test
     void redefinedClassOfTheBuildToolsKeepsItsMarker() throws Exception {
-        String redefined = new String(newTransformer().transform(Line.class.getClassLoader(), "com/acme/model/Line",
-            Library.class, null, classFile(Line.class)), StandardCharsets.ISO_8859_1);
+        String redefined = new String(AgentTransformer.create().transform(Line.class.getClassLoader(), "com/acme/model/Line",
+            Library.class, null, AgentTransformer.classFile(Line.class)), StandardCharsets.ISO_8859_1);
 
         Assertions.assertTrue(redefined
             .contains("(Lcom/acme/other/$CopyConstructor;Lcom/acme/model/Line;Ljava/lang/Object;)"));
