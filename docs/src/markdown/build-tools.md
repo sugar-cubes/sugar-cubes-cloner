@@ -69,6 +69,9 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
   from the class output, where Maven copies resources before compilation. Superclasses are found on the classpath
   and on the module path. Put the jar on the processor path (`-processorpath`, `annotationProcessor`), not on
   `--processor-module-path`: it is not a module.
+  Put it before other processors. Javac does not ask the processors after one which claims all annotations of the
+  sources: the processor works after Lombok, but another one may keep it from being started at all, so classes get no
+  copy constructors, without a message. The plugins do not depend on the order.
 * Maven plugin: goals `enhance` (`process-classes`) and `enhance-test` (`process-test-classes`), works with any
   compiler; `-Dsugarcubes.cloner.skip=true` (or `<skip>true</skip>`) skips them. Maven 3.0 and newer, tested with
   Maven ${versions.maven.oldest}, ${versions.maven.latest} and ${versions.maven.next}.

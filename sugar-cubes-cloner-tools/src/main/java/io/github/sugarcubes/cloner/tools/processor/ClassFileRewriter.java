@@ -54,6 +54,8 @@ final class ClassFileRewriter implements TaskListener {
 
     private final ElementsHierarchy hierarchy;
 
+    private final CompiledTypes types;
+
     private final BuildBytecode bytecode;
 
     private static final String FILE = "file";
@@ -66,13 +68,15 @@ final class ClassFileRewriter implements TaskListener {
      * Creates the listener.
      *
      * @param hierarchy hierarchy of the compiled and the referenced types, which tells the target types
+     * @param types types of the compiled sources
      * @param bytecode engine of the compilation, closed when the compilation is finished
      * @param filer filer of the processing environment, which finds the class files
      * @param warnings reports a warning at an element
      */
-    private ClassFileRewriter(ElementsHierarchy hierarchy, BuildBytecode bytecode, Filer filer,
+    private ClassFileRewriter(ElementsHierarchy hierarchy, CompiledTypes types, BuildBytecode bytecode, Filer filer,
         BiConsumer<Element, String> warnings) {
         this.hierarchy = hierarchy;
+        this.types = types;
         this.bytecode = bytecode;
         this.filer = filer;
         this.warnings = warnings;
@@ -83,13 +87,14 @@ final class ClassFileRewriter implements TaskListener {
      *
      * @param environment processing environment of javac
      * @param hierarchy hierarchy of the compiled and the referenced types, which tells the target types
+     * @param types types of the compiled sources
      * @param bytecode engine of the compilation, closed when the compilation is finished
      * @param warnings reports a warning at an element
      */
-    static void start(ProcessingEnvironment environment, ElementsHierarchy hierarchy, BuildBytecode bytecode,
-        BiConsumer<Element, String> warnings) {
-        JavacTasks.of(environment).ifPresent(task ->
-            task.addTaskListener(new ClassFileRewriter(hierarchy, bytecode, environment.getFiler(), warnings)));
+    static void start(ProcessingEnvironment environment, ElementsHierarchy hierarchy, CompiledTypes types,
+        BuildBytecode bytecode, BiConsumer<Element, String> warnings) {
+        JavacTasks.of(environment).ifPresent(task -> task.addTaskListener(
+            new ClassFileRewriter(hierarchy, types, bytecode, environment.getFiler(), warnings)));
     }
 
     @Override
@@ -99,6 +104,7 @@ final class ClassFileRewriter implements TaskListener {
     @Override
     public void finished(TaskEvent event) {
         if (event.getKind() == TaskEvent.Kind.GENERATE && event.getTypeElement() != null) {
+            types.addTo(hierarchy);
             rewrite(event.getTypeElement(), event.getSourceFile());
         }
         // the kind of JDK 9+; on JDK 8 the engine is ASM, nothing to close

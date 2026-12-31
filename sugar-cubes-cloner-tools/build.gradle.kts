@@ -45,7 +45,12 @@ tasks.withType<Pmd>().configureEach {
     exclude(clonerPackages.map { "io/github/sugarcubes/cloner/tools/$it/**" })
 }
 
+// Lombok, compiles the sources of a test together with the processor; not on the classpath of the tests, where javac of
+// the other tests would find it
+val lombok = configurations.create("lombok")
+
 dependencies {
+    "lombok"(libs.lombok)
     implementation(libs.asm)
     compileOnly(libs.maven.plugin.api)
     // javac API (com.sun.source) of JDK 8
@@ -105,6 +110,8 @@ fun Test.toolsTest() {
     }.files
     inputs.files(clonerJar).withPropertyName("clonerJar").withNormalizer(ClasspathNormalizer::class)
     jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dcloner.jar=${clonerJar.singleFile}") })
+    inputs.files(lombok).withPropertyName("lombok").withNormalizer(ClasspathNormalizer::class)
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dlombok.jar=${lombok.singleFile}") })
     // the Tooling API loads classes of the oldest Gradle into the JVM of the tests, they need java.lang open
     jvmArgs("--add-opens=java.base/java.lang=ALL-UNNAMED")
     systemProperty("org.gradle.testkit.dir", testCaches.dir("testkit").asFile.absolutePath)
@@ -144,6 +151,7 @@ val jvmEngineTest = tasks.register<Test>("jvmEngineTest") {
         includeTestsMatching("*.ClassesDirectoryEnhancerTest")
         includeTestsMatching("*.CopyConstructorProcessorTest")
         includeTestsMatching("*.EnhanceMojoTest")
+        includeTestsMatching("*.OtherProcessorsTest")
         // the plugin in the current Gradle, which runs on the JDK of the tests
         includeTestsMatching("*.ClonerBuildPluginTest.pluginEnhancesClasses")
     }

@@ -44,6 +44,8 @@ hamcrest = "3.0"
 # rules of the architecture as tests, see jdk24/src/test/java/io/github/sugarcubes/cloner/ArchitectureTest.java
 archunit = "1.5.1"
 easy-random = "5.0.0"
+# an annotation processor which claims its annotations, together with the one of the build tools
+lombok = "1.18.46"
 # a logger of a library, which the cloner shares
 slf4j = "2.0.20"
 
@@ -96,6 +98,7 @@ hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
 archunit = { module = "com.tngtech.archunit:archunit", version.ref = "archunit" }
 easy-random = { module = "org.jeasy:easy-random", version.ref = "easy-random" }
 easy-random-core = { module = "org.jeasy:easy-random-core", version.ref = "easy-random" }
+lombok = { module = "org.projectlombok:lombok", version.ref = "lombok" }
 slf4j-api = { module = "org.slf4j:slf4j-api", version.ref = "slf4j" }
 
 hibernate-core = { module = "org.hibernate.orm:hibernate-core", version.ref = "hibernate" }

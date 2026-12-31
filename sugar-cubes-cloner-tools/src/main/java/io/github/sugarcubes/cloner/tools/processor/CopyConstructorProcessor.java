@@ -80,6 +80,11 @@ public class CopyConstructorProcessor extends AbstractProcessor {
     private ElementsHierarchy hierarchy;
 
     /**
+     * Types of the compiled sources, empty if the compiler is not javac.
+     */
+    private Optional<CompiledTypes> compiledTypes = Optional.empty();
+
+    /**
      * Engine of the compilation, closed when it is finished.
      */
     private BuildBytecode bytecode = BuildBytecode.asm();
@@ -120,8 +125,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             return;
         }
         boolean enhance = !"false".equals(environment.getOptions().get(ENHANCE));
-        boolean javac = enhance && isJavac(environment);
-        if (javac) {
+        compiledTypes = compiledTypes(environment);
+        if (enhance && compiledTypes.isPresent()) {
             bytecode = clonerBytecode();
             if (bytecode.getClonerProblem().isPresent()) {
                 environment.getMessager().printMessage(Diagnostic.Kind.ERROR,
@@ -135,8 +140,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
         if (!enhance) {
             return;
         }
-        if (javac) {
-            ClassFileRewriter.start(environment, hierarchy, bytecode, this::warning);
+        if (compiledTypes.isPresent()) {
+            ClassFileRewriter.start(environment, hierarchy, compiledTypes.get(), bytecode, this::warning);
         }
         else {
             warning(null, String.format("cannot add copy constructors: the compiler is not javac or its environment "
@@ -145,15 +150,15 @@ public class CopyConstructorProcessor extends AbstractProcessor {
     }
 
     /**
-     * Tells whether the compiler is javac. This class does not refer to the API of javac: another compiler may run
-     * without it, e.g. Eclipse on a JRE or on JDK 8 without {@code tools.jar}.
+     * Starts to collect the types of the compiled sources, if the compiler is javac. This class does not refer to the
+     * API of javac: another compiler may run without it, e.g. Eclipse on a JRE or on JDK 8 without {@code tools.jar}.
      */
-    private static boolean isJavac(ProcessingEnvironment environment) {
+    private static Optional<CompiledTypes> compiledTypes(ProcessingEnvironment environment) {
         try {
-            return JavacTasks.of(environment).isPresent();
+            return CompiledTypes.start(environment);
         }
         catch (LinkageError e) {
-            return false;
+            return Optional.empty();
         }
     }
 
@@ -232,6 +237,8 @@ public class CopyConstructorProcessor extends AbstractProcessor {
             }
         }
         if (round.processingOver()) {
+            // javac may have hidden types from this processor
+            compiledTypes.ifPresent(types -> types.addTo(hierarchy));
             // reported now, at the sources: when javac writes class files, the sources are not available any more
             for (String name : hierarchy.localNames()) {
                 Optional<String> problem = hierarchy.targetProblem(name);
