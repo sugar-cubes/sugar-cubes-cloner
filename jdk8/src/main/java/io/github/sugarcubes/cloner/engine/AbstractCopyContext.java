@@ -90,6 +90,12 @@ public abstract class AbstractCopyContext implements CopyContext {
     private volatile Failure failure;
 
     /**
+     * The first failure which has left a registered clone incomplete, {@code null} if none, see
+     * {@link #leftIncomplete(Object, Throwable)}. Volatile as {@link #failure}.
+     */
+    private volatile Failure incomplete;
+
+    /**
      * Slots of the objects postponed at least once, see {@link #postpone(CloneSlot, CloneSlot)}, {@code null} if none.
      */
     private List<CloneSlot> postponed;
@@ -717,6 +723,19 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * After the copy nothing which the clone may reference is left incomplete.
+     *
+     * @throws Throwable the failure caught by a copier, as if it had not been caught
+     */
+    private void checkCopied() throws Throwable {
+        Failure first = incomplete;
+        if (first != null) {
+            throw first.cause;
+        }
+        checkPostponed();
+    }
+
+    /**
      * After the copy all postponed objects are created, or they wait for each other: a reference cycle whose every
      * object needs another one ready.
      */
@@ -888,7 +907,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             throw postponed(original, slot, e);
         }
         catch (Throwable e) {
-            failure(original, e);
+            failedToCreate(original, slot, e);
             throw e;
         }
         finally {
@@ -901,8 +920,18 @@ public abstract class AbstractCopyContext implements CopyContext {
             return postpone(slot, e.slot);
         }
         catch (Throwable failure) {
-            failure(original, failure);
+            failedToCreate(original, slot, failure);
             throw failure;
+        }
+    }
+
+    /**
+     * The creation of the object has failed. If its copier has registered the clone, other objects may reference it.
+     */
+    private void failedToCreate(Object original, CloneSlot slot, Throwable e) {
+        failure(original, e);
+        if (slot.isCreated() && !slot.isCompleted()) {
+            leftIncomplete(original, e);
         }
     }
 
@@ -930,7 +959,8 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Runs the code of the user which asks for clones and needs them before it goes on: nested in the frame of the
      * driver, if it runs, see {@link ValuesDriver#createWaited(CloneSlot)}.
      *
-     * @param code second phase of a copier of the user, or a task registered by a copier
+     * @param code second phase of a copier of the user, or a task registered by a copier, see
+     *     {@link #runTask(Object, Callable)}
      * @return result of the code
      * @throws Exception if the code fails
      */
@@ -952,6 +982,24 @@ public abstract class AbstractCopyContext implements CopyContext {
             if (driver != null) {
                 driver.nestedCopiers--;
             }
+        }
+    }
+
+    /**
+     * Runs the task registered by a copier of the user. If it fails, the clone which it fills stays incomplete.
+     *
+     * @param original original object of the copier
+     * @param task task
+     * @return result of the task
+     * @throws Exception if the task fails
+     */
+    Object runTask(Object original, Callable<?> task) throws Exception {
+        try {
+            return runNested(task);
+        }
+        catch (Throwable e) {
+            leftIncomplete(original, e);
+            throw e;
         }
     }
 
@@ -1114,7 +1162,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * Passes the clone to the subscribers; subscribers which have not got it because of an exception fail.
      */
     @HotPath
-    private static void notifySubscriptions(CloneSlot slot, Object clone, List<CloneSlot.Subscription> subscriptions)
+    private void notifySubscriptions(CloneSlot slot, Object clone, List<CloneSlot.Subscription> subscriptions)
         throws Exception {
         if (subscriptions.isEmpty()) {
             return;
@@ -1127,14 +1175,22 @@ public abstract class AbstractCopyContext implements CopyContext {
                 notified++;
             }
         }
-        finally {
+        catch (Throwable e) {
+            failure(slot.original, e);
             failSubscriptions(subscriptions.subList(notified, subscriptions.size()));
+            throw e;
         }
     }
 
+    /**
+     * The owners never get the clone, because of the last failure: they stay incomplete.
+     */
     @HotPath
-    private static void failSubscriptions(List<CloneSlot.Subscription> subscriptions) {
-        subscriptions.forEach(subscription -> subscription.owner.fail());
+    private void failSubscriptions(List<CloneSlot.Subscription> subscriptions) {
+        for (CloneSlot.Subscription subscription : subscriptions) {
+            subscription.owner.fail();
+            leftIncomplete(subscription.owner.original, failure.cause);
+        }
     }
 
     /**
@@ -1162,10 +1218,12 @@ public abstract class AbstractCopyContext implements CopyContext {
         catch (UncopyableObjectException e) {
             e.addHolder(original.getClass());
             failure(original, e);
+            leftIncomplete(original, e);
             throw e;
         }
         catch (Throwable e) {
             failure(original, e);
+            leftIncomplete(original, e);
             throw e;
         }
         finally {
@@ -1190,6 +1248,20 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Learns of a failure which leaves the registered clone of the object incomplete. Other objects may reference the
+     * clone already, so the copy fails at its end even if a copier of the user catches the failure, see
+     * {@link #checkCopied()}.
+     *
+     * @param original original object
+     * @param e failure
+     */
+    private void leftIncomplete(Object original, Throwable e) {
+        if (incomplete == null) {
+            incomplete = new Failure(original, e);
+        }
+    }
+
+    /**
      * Returns the exception thrown by the cloner for the failure of a copy, with the type of the object which could not
      * be copied.
      *
@@ -1200,8 +1272,12 @@ public abstract class AbstractCopyContext implements CopyContext {
         if (e instanceof ClonerException) {
             return (ClonerException) e;
         }
-        Failure known = failure;
-        return known != null && known.cause == e ? known.exception() : new ClonerException(e);
+        for (Failure known : new Failure[] {failure, incomplete}) {
+            if (known != null && known.cause == e) {
+                return known.exception();
+            }
+        }
+        return new ClonerException(e);
     }
 
     /**
@@ -1328,7 +1404,7 @@ public abstract class AbstractCopyContext implements CopyContext {
                 task.call();
             }
             complete();
-            checkPostponed();
+            checkCopied();
         }
     }
 
@@ -1363,9 +1439,14 @@ public abstract class AbstractCopyContext implements CopyContext {
             T clone = copy(object);
             root = null;
             complete();
-            checkPostponed();
+            checkCopied();
             runAfterCopy();
             return clone;
+        }
+        catch (DependencyFailedException e) {
+            // a copier has caught the failure of the object which is needed here
+            Failure first = incomplete;
+            throw first != null ? first.cause : e;
         }
         catch (PostponedException e) {
             throw cycle(e.slot.original);

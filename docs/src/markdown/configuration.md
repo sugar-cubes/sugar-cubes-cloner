@@ -282,6 +282,11 @@ Cloner cloner = Cloners.builder()
 
 A copier must call `context.register(clone)` exactly once. `context.copy(value)` clones referenced objects.
 
+Let the exceptions of the context pass. A copier may catch one only if the failure leaves no clone incomplete, e.g. a
+`Thread` is refused. If the clone of an object is registered and could not be filled, another object may reference it,
+so `clone()` throws the failure at its end though the copier has caught it. For a value which cannot be copied set an
+action, or clone the value by another `Cloner` and catch the failure of that one.
+
 For objects which may be part of reference cycles extend `TwoPhaseObjectCopier`: `allocate()` creates an empty clone,
 `deepCopy()` fills it later, when referenced objects may be still in progress. In `deepCopy()` prefer
 `context.copy(value, clone -> ...)`: it calls the setter at once or when the clone of the value exists, while

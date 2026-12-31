@@ -214,28 +214,25 @@ public class ParallelCopyContext extends AbstractCopyContext {
         ThreadState state = threadStates.get();
         DeepCompletion deep = state.deep;
         int mark = deep.enter();
-        boolean postponed = false;
+        boolean done = false;
         boolean outerUncertain = deep.uncertain;
         int notDeepBefore = deep.notDeep;
         deep.uncertain = false;
         try {
             T clone = copy(original);
-            if (clone == null || clone == original) {
-                return clone;
+            if (clone != null && clone != original) {
+                CloneSlot slot = slotOf(original);
+                deep.add(slot);
+                completeCollected(deep, mark);
+                completeReferenced(slot, deep, mark, notDeepBefore);
             }
-            CloneSlot slot = slotOf(original);
-            deep.add(slot);
-            completeCollected(deep, mark);
-            completeReferenced(slot, deep, mark, notDeepBefore);
+            done = true;
             return clone;
         }
-        catch (PostponedException e) {
-            // the object which needs the value is created later, what is created already goes on
-            postponed = true;
-            throw e;
-        }
         finally {
-            if (postponed) {
+            if (!done) {
+                // the object which needs the value is created later, or a copier of the user catches the failure:
+                // what is created already goes on
                 leaveCollected(state, mark);
             }
             deep.exit(mark);

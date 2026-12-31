@@ -85,8 +85,8 @@ final class DeepCompletion {
     }
 
     /**
-     * Ends a copy of complete values. The slots left after the outermost one, after a failure, are dropped; what a nested
-     * one leaves is for the enclosing one.
+     * Ends a copy of complete values. The slots left after the outermost one are dropped; what a nested one leaves
+     * is for the enclosing one.
      *
      * @param mark mark returned by {@link #enter()}
      */

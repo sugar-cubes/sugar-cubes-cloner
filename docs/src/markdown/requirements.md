@@ -199,7 +199,8 @@ Rules:
   `ClonerException`.
 - A graph nested deeper than the stack of the thread allows fails with a `ClonerException` whose cause is the
   `StackOverflowError`.
-- A failed `clone()` returns no partial clone.
+- A failed `clone()` returns no partial clone. If a custom copier catches a failure which leaves a registered clone
+  incomplete, `clone()` throws it at its end.
 - A cloner is usable after a failed `clone()`.
 - An interrupt of the thread which waits in the parallel mode makes `clone()` throw `ClonerException` and keeps the
   interrupt flag.

@@ -20,6 +20,12 @@ import java.util.concurrent.Callable;
 /**
  * Context of the single cloning process.
  *
+ * <p>A copier may catch an exception of the context and go on only if the failure leaves no clone incomplete: the object
+ * itself is refused (a thread, an open file), or its copier fails before it registers the clone. If the clone of the
+ * object, or of one which it references, is registered already but not filled, other objects may reference it: then
+ * {@code clone()} throws the failure at its end, though the copier has caught it. To go on without what cannot be
+ * copied, set a {@link CopyAction} for it, or clone it by another {@link Cloner}, whose failure leaves nothing here.</p>
+ *
  * @author Maxim Butov
  */
 public interface CopyContext {
