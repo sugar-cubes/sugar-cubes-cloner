@@ -19,8 +19,7 @@ import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
 
 /**
- * A class as the build tools 2.3.0 enhanced it: with a copy constructor, without the static field which newer tools
- * add with it.
+ * A class as the build tools 2.3.0 enhanced it: with a copy constructor without the annotation which newer tools add.
  */
 public class Legacy {
 

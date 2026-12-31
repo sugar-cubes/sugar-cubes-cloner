@@ -149,8 +149,6 @@ ${versions.gradle.kotlin1} and ${gradle.version}.
 - Kotlin is compiled before Java, so a Kotlin class whose superclass is a Java class of the same source set gets no copy
   constructor and is cloned by generated copiers. Java is compiled before Scala and Groovy, so their classes may extend
   Java classes of the same source set.
-- The Groovy compiler reads the copy constructor of a Java superclass, whose parameters are classes of the cloner: the
-  cloner must be on the compile classpath (`implementation`, not `runtimeOnly`).
 
 ### sbt
 

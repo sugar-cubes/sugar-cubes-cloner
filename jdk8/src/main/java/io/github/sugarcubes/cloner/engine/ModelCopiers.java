@@ -17,20 +17,20 @@ package io.github.sugarcubes.cloner.engine;
 
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
-import java.lang.invoke.MethodType;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.Optional;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyAction;
-import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.UncopyableObjectException;
+import io.github.sugarcubes.cloner.generation.CopyConstructorLookup;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.platform.LowLevelAccess;
@@ -205,7 +205,7 @@ final class ModelCopiers {
         if (!copyConstructors || isRecord(type)) {
             return Optional.empty();
         }
-        Optional<? extends Constructor<?>> constructor = CopyConstructors.findCallable(type);
+        Optional<? extends Constructor<?>> constructor = CopyConstructorLookup.findCallable(type);
         if (!constructor.isPresent() || !copiesAllFieldsByDefault(type)) {
             return Optional.empty();
         }
@@ -223,7 +223,7 @@ final class ModelCopiers {
     private static ObjectCopier<?> constructorCopier(Constructor<?> accessible) {
         MethodHandle handle = ClonerExceptionUtils.replaceException(() -> MethodHandles.lookup()
             .unreflectConstructor(accessible)
-            .asType(MethodType.methodType(Object.class, CopyConstructors.class, Object.class, CopyContext.class)));
+            .asType(ConstructorCopier.TYPE));
         return new ConstructorCopier<>(handle);
     }
 
@@ -237,35 +237,12 @@ final class ModelCopiers {
     }
 
     /**
-     * Tells whether the field policy copies the instance fields declared by the class by default, and its copy
-     * constructor, if any, copies all of them.
+     * Tells whether the field policy copies the instance fields declared by the class by default.
      */
     private boolean copiesDeclaredFieldsByDefault(Class<?> declaring) {
-        int instanceFields = 0;
-        Field copiedCount = null;
-        for (Field field : declaring.getDeclaredFields()) {
-            if (Modifier.isStatic(field.getModifiers())) {
-                copiedCount = CopyConstructors.FIELD_COUNT.equals(field.getName()) ? field : copiedCount;
-            }
-            else if (fieldPolicy.getAction(field) != CopyAction.DEFAULT || fieldValues.valueOf(field) != null) {
-                return false;
-            }
-            else {
-                instanceFields++;
-            }
-        }
-        return copiedCount == null || isCount(copiedCount, instanceFields);
-    }
-
-    /**
-     * Tells whether the copy constructor copies as many fields as the class declares, see
-     * {@link CopyConstructors#FIELD_COUNT}: a field added after the build tools, e.g. by another agent, would not be
-     * copied. A count which the toolset cannot read is trusted.
-     */
-    private boolean isCount(Field copiedCount, int instanceFields) {
-        return toolset.getReflection().tryMakeAccessible(copiedCount)
-            .map(field -> ClonerExceptionUtils.replaceException(() -> field.getInt(null)) == instanceFields)
-            .orElse(true);
+        return Arrays.stream(declaring.getDeclaredFields())
+            .allMatch(field -> Modifier.isStatic(field.getModifiers())
+                || (fieldPolicy.getAction(field) == CopyAction.DEFAULT && fieldValues.valueOf(field) == null));
     }
 
 }

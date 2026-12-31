@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.enhancement;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -82,7 +83,7 @@ public final class ClassInfo {
 
     private final List<String> interfaces;
 
-    private final boolean copyConstructor;
+    private final String copyConstructorMarker;
 
     private final SerialVersion serialVersion;
 
@@ -95,12 +96,13 @@ public final class ClassInfo {
      * @param access access flags of the class
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
-     * @param copyConstructor whether the class has a copy constructor
+     * @param copyConstructorMarker internal name of the marker of the copy constructor, {@code null} if the class has
+     *     none
      * @param serialVersion how the class gives its serial version
      */
-    public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
-        SerialVersion serialVersion) {
-        this(name, access, superName, interfaces, copyConstructor, serialVersion, LanguageInfo.NONE);
+    public ClassInfo(String name, int access, String superName, List<String> interfaces,
+        String copyConstructorMarker, SerialVersion serialVersion) {
+        this(name, access, superName, interfaces, copyConstructorMarker, serialVersion, LanguageInfo.NONE);
     }
 
     /**
@@ -110,19 +112,20 @@ public final class ClassInfo {
      * @param access access flags of the class
      * @param superName internal name of the superclass, {@code null} for {@code Object}
      * @param interfaces internal names of the interfaces
-     * @param copyConstructor whether the class has a copy constructor
+     * @param copyConstructorMarker internal name of the marker of the copy constructor, {@code null} if the class has
+     *     none
      * @param serialVersion how the class gives its serial version
      * @param language what the class file tells about Kotlin and Scala
      */
     @SuppressWarnings("checkstyle:ParameterNumber")
-    public ClassInfo(String name, int access, String superName, List<String> interfaces, boolean copyConstructor,
-        SerialVersion serialVersion, LanguageInfo language) {
+    public ClassInfo(String name, int access, String superName, List<String> interfaces,
+        String copyConstructorMarker, SerialVersion serialVersion, LanguageInfo language) {
         this.language = language;
         this.name = name;
         this.access = access;
         this.superName = superName;
         this.interfaces = Collections.unmodifiableList(interfaces);
-        this.copyConstructor = copyConstructor;
+        this.copyConstructorMarker = copyConstructorMarker;
         this.serialVersion = serialVersion;
     }
 
@@ -145,9 +148,11 @@ public final class ClassInfo {
      */
     public static ClassInfo of(ClassStructure structure) {
         String name = structure.getName();
-        String descriptor = CopyConstructorNames.descriptor(name);
-        boolean copyConstructor = structure.getMethods().stream()
-            .anyMatch(method -> "<init>".equals(method.getName()) && descriptor.equals(method.getDescriptor()));
+        String marker = structure.getMethods().stream()
+            .filter(method -> "<init>".equals(method.getName()))
+            .map(method -> CopyConstructorNames.markerOf(name, method.getDescriptor()))
+            .filter(Objects::nonNull)
+            .findFirst().orElse(null);
         boolean declared = false;
         boolean used = false;
         for (ClassStructure.Member field : structure.getFields()) {
@@ -157,7 +162,7 @@ public final class ClassInfo {
             }
         }
         return new ClassInfo(name, structure.getAccess(), structure.getSuperName(), structure.getInterfaces(),
-            copyConstructor, SerialVersion.of(declared, used), LanguageInfo.of(structure));
+            marker, SerialVersion.of(declared, used), LanguageInfo.of(structure));
     }
 
     /**
@@ -202,7 +207,16 @@ public final class ClassInfo {
      * @return {@code true} if it has
      */
     public boolean hasCopyConstructor() {
-        return copyConstructor;
+        return copyConstructorMarker != null;
+    }
+
+    /**
+     * Returns the marker of the copy constructor, the type of its first parameter.
+     *
+     * @return internal name of the marker, {@code null} if the class has no copy constructor
+     */
+    String getCopyConstructorMarker() {
+        return copyConstructorMarker;
     }
 
     /**

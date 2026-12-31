@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -71,10 +72,9 @@ public class ClonerBuildPlugin implements Plugin<Project> {
                 .findFirst()
                 .ifPresent(sourceSet -> configureJava(project, task, sourceSet)));
             // the plugins of other languages may be applied later
-            project.getTasks().configureEach(task -> sourceSets.stream()
-                .filter(sourceSet -> isCompiledBy(task, sourceSet))
-                .findFirst()
-                .ifPresent(sourceSet -> configureOther(project, task, sourceSet)));
+            project.getTasks().configureEach(task -> sourceSets.forEach(sourceSet -> LANGUAGES.stream()
+                .filter(language -> task.getName().equals(sourceSet.getCompileTaskName(language)))
+                .forEach(language -> configureOther(project, task, sourceSet, language))));
         });
     }
 
@@ -85,13 +85,6 @@ public class ClonerBuildPlugin implements Plugin<Project> {
     private static SourceSetContainer sourceSetsOf(Project project) {
         SourceSetContainer sourceSets = project.getExtensions().findByType(SourceSetContainer.class);
         return sourceSets != null ? sourceSets : (SourceSetContainer) project.property("sourceSets");
-    }
-
-    /**
-     * Tells whether the task compiles the source set in another language than Java.
-     */
-    private static boolean isCompiledBy(Task task, SourceSet sourceSet) {
-        return LANGUAGES.stream().anyMatch(language -> task.getName().equals(sourceSet.getCompileTaskName(language)));
     }
 
     /**
@@ -111,18 +104,21 @@ public class ClonerBuildPlugin implements Plugin<Project> {
         FileCollection masks = inputMasks(project, task, sourceSet);
         task.getOptions().getCompilerArgumentProviders().add(new TargetsArgument(masks));
         // the classpath of the task when it runs: the Kotlin plugin replaces it, adding the Kotlin classes
-        task.doLast(new EnhanceAction(masks, null));
+        task.doLast(new EnhanceAction(masks, null, ""));
     }
 
     /**
      * A compile task of another language: its classes are enhanced after it. Scala and Groovy are compiled after Java
      * and see the Java classes on the classpath of the task; Kotlin is compiled before Java, the Java classes are not
-     * visible to it, so subclasses of them in Kotlin get no copy constructors.
+     * visible to it, so subclasses of them in Kotlin get no copy constructors. The classes of every language are in
+     * a directory of their own, and the jar gets all of them: the markers of the copy constructors in one package are
+     * named after the language.
      */
-    private static void configureOther(Project project, Task task, SourceSet sourceSet) {
+    private static void configureOther(Project project, Task task, SourceSet sourceSet, String language) {
         FileCollection masks = inputMasks(project, task, sourceSet);
         // the Kotlin compile task is not an AbstractCompile
-        task.doLast(new EnhanceAction(masks, task instanceof AbstractCompile ? null : sourceSet.getCompileClasspath()));
+        task.doLast(new EnhanceAction(masks, task instanceof AbstractCompile ? null : sourceSet.getCompileClasspath(),
+            language.substring(0, 1).toUpperCase(Locale.ROOT) + language.substring(1)));
     }
 
     /**
@@ -159,9 +155,12 @@ public class ClonerBuildPlugin implements Plugin<Project> {
          */
         private final FileCollection classpath;
 
-        EnhanceAction(FileCollection masks, FileCollection classpath) {
+        private final String markerSuffix;
+
+        EnhanceAction(FileCollection masks, FileCollection classpath, String markerSuffix) {
             this.masks = masks;
             this.classpath = classpath;
+            this.markerSuffix = markerSuffix;
         }
 
         @Override
@@ -188,10 +187,10 @@ public class ClonerBuildPlugin implements Plugin<Project> {
             enhance(task, destination.get(), files, lines);
         }
 
-        private static void enhance(Task task, File classes, FileCollection files, List<String> masks) {
+        private void enhance(Task task, File classes, FileCollection files, List<String> masks) {
             try {
                 ClassesDirectoryEnhancer.Report report = ClassesDirectoryEnhancer.enhance(classes.toPath(),
-                    files.getFiles(), masks, task.getLogger()::warn);
+                    files.getFiles(), masks, markerSuffix, task.getLogger()::warn);
                 task.getLogger().info("Copy constructors: {}", report);
             }
             catch (IOException e) {

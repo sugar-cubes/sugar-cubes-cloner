@@ -22,6 +22,7 @@ import java.lang.reflect.Field;
 import java.security.ProtectionDomain;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -91,13 +92,13 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         Set<String> loaded = loadedBefore;
         if (loader == null || className == null || loaded == null
             || Arrays.stream(OWN_PACKAGES).anyMatch(className::startsWith)
-            || (classBeingRedefined != null && !CopyConstructorEnhancer.hasCopyConstructor(classBeingRedefined))) {
+            || (classBeingRedefined != null && !CopyConstructorEnhancer.markerOf(classBeingRedefined).isPresent())) {
             // a class redefined, e.g. by HotSwap of a debugger, keeps the copy constructor which it has got here
             return null;
         }
         try {
             return masksOf(loader).matches(className.replace('/', '.')) ? enhance(loader, className, classfileBuffer,
-                loaded, addedFields(classBeingRedefined)) : null;
+                loaded, classBeingRedefined) : null;
         }
         catch (RuntimeException | LinkageError e) {
             // the boundary of the JVM, which would drop the exception silently
@@ -113,7 +114,7 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
      */
     @SuppressWarnings("PMD.ReturnEmptyCollectionRatherThanNull")
     private byte[] enhance(ClassLoader loader, String className, byte[] bytes, Set<String> loaded,
-        Predicate<String> addedFields) {
+        Class<?> redefined) {
         if (!seesCloner(loader)) {
             reportOnce(loader, "Copy constructors: the class loader %s does not see the cloner, its classes get no "
                 + "copy constructors.", loader);
@@ -125,9 +126,10 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
                 + "ClassFile API (JDK 24+), and neither the cloner nor the class loader sees ASM 9 or newer.", loader);
             return null;
         }
-        ClassLoaderHierarchy hierarchy = new ClassLoaderHierarchy(loader, backend.get(), this::masksOf, loaded);
+        ClassLoaderHierarchy hierarchy = new ClassLoaderHierarchy(loader, backend.get(), this::masksOf, loaded,
+            loadedMarkers(className, redefined));
         CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(bytes, hierarchy, backend.get(),
-            addedFields);
+            addedFields(redefined));
         switch (result.getStatus()) {
             case ENHANCED:
                 return result.getBytes();
@@ -145,9 +147,8 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
     }
 
     /**
-     * Tells which static fields a class gets with its copy constructor: all for a class being loaded; a class which
-     * is redefined cannot get new fields, only the ones which the loaded class declares: a class enhanced by older
-     * build tools has no field with the number of the copied fields.
+     * Tells which static fields a class may get with its copy constructor: any for a class being loaded; a class which
+     * is redefined cannot get new fields, only the ones which the loaded class declares.
      */
     private static Predicate<String> addedFields(Class<?> redefined) {
         if (redefined == null) {
@@ -156,6 +157,23 @@ final class CopyConstructorTransformer implements ClassFileTransformer {
         Set<String> declared = Arrays.stream(redefined.getDeclaredFields()).map(Field::getName)
             .collect(Collectors.toSet());
         return declared::contains;
+    }
+
+    /**
+     * Returns the markers of the copy constructors which a class being redefined and its superclasses have got when they
+     * were loaded, from the build tools or from the agent: the class keeps its constructor, which calls the one of the
+     * superclass.
+     */
+    private static Map<String, String> loadedMarkers(String className, Class<?> redefined) {
+        Map<String, String> markers = new HashMap<>();
+        if (redefined != null) {
+            CopyConstructorEnhancer.markerOf(redefined).ifPresent(marker -> markers.put(className, marker));
+            for (Class<?> type = redefined.getSuperclass(); type != null; type = type.getSuperclass()) {
+                String name = type.getName().replace('.', '/');
+                CopyConstructorEnhancer.markerOf(type).ifPresent(marker -> markers.put(name, marker));
+            }
+        }
+        return markers;
     }
 
     /**

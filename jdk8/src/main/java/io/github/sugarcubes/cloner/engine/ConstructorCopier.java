@@ -16,6 +16,7 @@
 package io.github.sugarcubes.cloner.engine;
 
 import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodType;
 
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
@@ -34,14 +35,19 @@ import io.github.sugarcubes.cloner.util.HotPath;
 final class ConstructorCopier<T> implements ObjectCopier<T> {
 
     /**
-     * Copy constructor of type {@code (CopyConstructors, Object, CopyContext)Object}.
+     * Type of the copy constructor: the markers of different classes are of different types.
+     */
+    static final MethodType TYPE = MethodType.methodType(Object.class, Object.class, Object.class, CopyContext.class);
+
+    /**
+     * Copy constructor of the type {@link #TYPE}.
      */
     private final MethodHandle constructor;
 
     /**
      * Creates the copier.
      *
-     * @param constructor copy constructor of type {@code (CopyConstructors, Object, CopyContext)Object}
+     * @param constructor copy constructor of the type {@link #TYPE}
      */
     ConstructorCopier(MethodHandle constructor) {
         this.constructor = constructor;
@@ -65,7 +71,7 @@ final class ConstructorCopier<T> implements ObjectCopier<T> {
     @SuppressWarnings("unchecked")
     T construct(T original, CopyContext context) throws Exception {
         try {
-            return (T) (Object) constructor.invokeExact((CopyConstructors) null, (Object) original, context);
+            return (T) (Object) constructor.invokeExact((Object) null, (Object) original, context);
         }
         catch (Exception | Error e) {
             throw e;

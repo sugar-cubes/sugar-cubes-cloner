@@ -22,11 +22,11 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.ClassStructure;
-import io.github.sugarcubes.cloner.bytecode.CodeEmitter;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
 import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 
@@ -87,19 +87,34 @@ public final class CopyConstructorEnhancer {
 
         private final String problem;
 
+        private final String marker;
+
         Result(Status status, byte[] bytes, String problem) {
+            this(status, bytes, problem, null);
+        }
+
+        private Result(Status status, byte[] bytes, String problem, String marker) {
             this.status = status;
             this.bytes = bytes;
             this.problem = problem;
+            this.marker = marker;
+        }
+
+        /**
+         * The class has the copy constructor already.
+         */
+        static Result alreadyEnhanced(byte[] bytes, String marker) {
+            return new Result(Status.ALREADY_ENHANCED, bytes, null, marker);
         }
 
         /**
          * Adds the members to the class file.
          */
-        static Result added(byte[] bytes, BytecodeBackend backend, List<FieldSpec> fields, MethodSpec constructor) {
+        static Result added(byte[] bytes, BytecodeBackend backend, List<FieldSpec> fields, MethodSpec constructor,
+            String marker) {
             try {
                 byte[] enhanced = backend.addMembers(bytes, fields, Collections.singletonList(constructor));
-                return new Result(Status.ENHANCED, enhanced, null);
+                return new Result(Status.ENHANCED, enhanced, null, marker);
             }
             catch (RuntimeException e) {
                 // e.g. no room in the constant pool, every engine throws its own exception
@@ -142,33 +157,19 @@ public final class CopyConstructorEnhancer {
             return problem;
         }
 
+        /**
+         * Returns the class which must be in the package of the enhanced class: the marker of its copy constructor, see
+         * {@link CopyConstructorEnhancer#markerClassFile(String)}.
+         *
+         * @return internal name of the marker, empty if the class has no copy constructor or the marker is a class of
+         *     the cloner
+         */
+        public Optional<String> getMarker() {
+            return Optional.ofNullable(marker).filter(name -> !CopyConstructorNames.isOld(name)
+                && !CopyConstructorNames.CLONER_MARKER.equals(name));
+        }
+
     }
-
-    private static final String COPY_CONSTRUCTORS = CopyConstructorNames.COPY_CONSTRUCTORS;
-
-    private static final String INIT = "<init>";
-
-    private static final String REGISTER = "register";
-
-    private static final String REGISTER_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;)V";
-
-    private static final String COPY = "copy";
-
-    private static final String COPY_DESCRIPTOR = "(Lio/github/sugarcubes/cloner/CopyContext;Ljava/lang/Object;"
-        + "Ljava/lang/Object;Ljava/lang/Class;Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;";
-
-    private static final String OBJECT_DESCRIPTOR = "Ljava/lang/Object;";
-
-    /**
-     * Local variables of the copy constructor.
-     */
-    private static final int THIS = 0;
-
-    private static final int MARKER = 1;
-
-    private static final int ORIGINAL = 2;
-
-    private static final int CONTEXT = 3;
 
     /**
      * Class files older than Java 5 cannot load class constants.
@@ -192,8 +193,7 @@ public final class CopyConstructorEnhancer {
 
     /**
      * Adds the copy constructor to the class file if the class matches the masks and can get it. A loaded class which
-     * is redefined may not get new fields: it gets the static fields which it declares already, a class enhanced by
-     * older build tools has fewer of them.
+     * is redefined may not get new fields: it gets {@code serialVersionUID} only if it declares it already.
      *
      * @param bytes class file
      * @param hierarchy classes which are enhanced and their superclasses
@@ -229,7 +229,7 @@ public final class CopyConstructorEnhancer {
             return new Result(Status.IGNORED, bytes, null);
         }
         if (info.hasCopyConstructor()) {
-            return new Result(Status.ALREADY_ENHANCED, bytes, null);
+            return Result.alreadyEnhanced(bytes, info.getCopyConstructorMarker());
         }
         Optional<String> problem = hierarchy.problem(name);
         if (problem.isPresent()) {
@@ -238,7 +238,9 @@ public final class CopyConstructorEnhancer {
         if (structure.getMajorVersion() < MIN_VERSION) {
             return new Result(Status.SKIPPED, bytes, "class file older than Java 5");
         }
-        MethodSpec constructor = constructor(structure);
+        String marker = hierarchy.newMarker(name);
+        MethodSpec constructor = CopyConstructorCode.of(structure, marker,
+            SuperConstructors.marker(hierarchy, structure.getSuperName()));
         if (!constructor.fitsClassFile()) {
             return new Result(Status.SKIPPED, bytes, String.format("too many fields: the copy constructor would exceed "
                 + "%d bytes of code", MethodSpec.MAX_CODE_LENGTH));
@@ -249,12 +251,26 @@ public final class CopyConstructorEnhancer {
             fields.add(new FieldSpec(AccessFlags.STATIC | AccessFlags.FINAL, ClassInfo.SERIAL_VERSION_UID, "J",
                 SerialVersionUid.compute(structure)));
         }
-        if (addsField.test(CopyConstructorNames.FIELD_COUNT)) {
-            // private static, so not a part of the computed serial version
-            fields.add(new FieldSpec(AccessFlags.PRIVATE | AccessFlags.STATIC | AccessFlags.FINAL
-                | AccessFlags.SYNTHETIC, CopyConstructorNames.FIELD_COUNT, "I", instanceFields(structure).size()));
-        }
-        return Result.added(bytes, backend, fields, constructor);
+        return Result.added(bytes, backend, fields, constructor, marker);
+    }
+
+    /**
+     * Returns the class file of the marker of copy constructors, always the same for one name.
+     *
+     * @param marker internal name of the marker, see {@link Result#getMarker()}
+     * @return class file
+     */
+    public static byte[] markerClassFile(String marker) {
+        return MarkerClassFile.of(marker);
+    }
+
+    /**
+     * Returns the marker of the cloner, for a class loaded with the cloner whose package cannot get a marker.
+     *
+     * @return internal name
+     */
+    public static String clonerMarker() {
+        return CopyConstructorNames.CLONER_MARKER;
     }
 
     /**
@@ -264,20 +280,19 @@ public final class CopyConstructorEnhancer {
      * @return internal name
      */
     public static String calledClass() {
-        return COPY_CONSTRUCTORS;
+        return CopyConstructorNames.COPY_CONSTRUCTORS;
     }
 
     /**
      * Tells whether the class is the one of {@link #calledClass()} of a cloner which the copy constructors written by
-     * this enhancer can call: an older cloner lacks methods, and a class enhanced for a newer one fails to link when
-     * it is cloned.
+     * this enhancer can call: an older cloner lacks methods, and it does not find the constructors.
      *
      * @param copyConstructors structure of the class of a cloner
      * @return {@code true} if it has the methods which the copy constructors call
      */
     public static boolean isCalledClass(ClassStructure copyConstructors) {
-        return hasMethod(copyConstructors, REGISTER, REGISTER_DESCRIPTOR)
-            && hasMethod(copyConstructors, COPY, COPY_DESCRIPTOR);
+        return hasMethod(copyConstructors, CopyConstructorCode.REGISTER, CopyConstructorCode.REGISTER_DESCRIPTOR)
+            && hasMethod(copyConstructors, CopyConstructorCode.COPY, CopyConstructorCode.COPY_DESCRIPTOR);
     }
 
     private static boolean hasMethod(ClassStructure structure, String name, String descriptor) {
@@ -290,23 +305,28 @@ public final class CopyConstructorEnhancer {
     }
 
     /**
-     * Tells whether a loaded class has the copy constructor, e.g. added by the agent when it was loaded.
+     * Finds the copy constructor of a loaded class, e.g. added by the agent when it was loaded.
      *
      * @param type loaded class
-     * @return {@code true} if it has
+     * @return internal name of the marker of the copy constructor, empty if the class has none
      */
-    public static boolean hasCopyConstructor(Class<?> type) {
-        // the classes of the parameters by name: this package does not depend on the engine
-        String[] expected = {CopyConstructorNames.COPY_CONSTRUCTORS.replace('/', '.'), type.getName(),
-            CopyConstructorNames.COPY_CONTEXT.replace('/', '.')};
+    public static Optional<String> markerOf(Class<?> type) {
+        String name = internalName(type);
         for (Constructor<?> constructor : type.getDeclaredConstructors()) {
-            String[] parameters = Arrays.stream(constructor.getParameterTypes()).map(Class::getName)
-                .toArray(String[]::new);
-            if (Arrays.equals(expected, parameters)) {
-                return true;
+            // the classes of the parameters by name: this package does not depend on the engine
+            String descriptor = Arrays.stream(constructor.getParameterTypes())
+                .map(parameter -> String.format("L%s;", internalName(parameter)))
+                .collect(Collectors.joining("", "(", ")V"));
+            String marker = CopyConstructorNames.markerOf(name, descriptor);
+            if (marker != null) {
+                return Optional.of(marker);
             }
         }
-        return false;
+        return Optional.empty();
+    }
+
+    private static String internalName(Class<?> type) {
+        return type.getName().replace('.', '/');
     }
 
     /**
@@ -316,79 +336,6 @@ public final class CopyConstructorEnhancer {
     private static boolean isIgnored(ClassInfo info, ClassHierarchy hierarchy) {
         String name = info.getName();
         return !hierarchy.isTarget(name) || !ClassHierarchy.isClass(info) || hierarchy.neverCopied(name).isPresent();
-    }
-
-    /**
-     * The instance fields declared by the class, which the copy constructor copies.
-     */
-    private static List<ClassStructure.Member> instanceFields(ClassStructure structure) {
-        List<ClassStructure.Member> fields = new ArrayList<>();
-        for (ClassStructure.Member field : structure.getFields()) {
-            if (!field.is(AccessFlags.STATIC)) {
-                fields.add(field);
-            }
-        }
-        return fields;
-    }
-
-    /**
-     * The copy constructor: calls the copy constructor of the superclass, or the constructor of {@code Object} and
-     * registers the clone, then copies the instance fields declared by the class.
-     */
-    private static MethodSpec constructor(ClassStructure structure) {
-        String owner = structure.getName();
-        String superName = structure.getSuperName();
-        boolean top = ClassHierarchy.OBJECT.equals(superName);
-        List<ClassStructure.Member> fields = instanceFields(structure);
-        int access = (structure.is(AccessFlags.FINAL) ? AccessFlags.PRIVATE : AccessFlags.PROTECTED)
-            | AccessFlags.SYNTHETIC;
-        return new MethodSpec(access, INIT, CopyConstructorNames.descriptor(owner), code -> {
-            code.loadReference(THIS);
-            if (top) {
-                code.invokeSpecial(superName, INIT, "()V");
-                code.loadReference(CONTEXT);
-                code.loadReference(THIS);
-                code.invokeStatic(COPY_CONSTRUCTORS, REGISTER, REGISTER_DESCRIPTOR);
-            }
-            else {
-                code.loadReference(MARKER);
-                code.loadReference(ORIGINAL);
-                code.loadReference(CONTEXT);
-                code.invokeSpecial(superName, INIT, CopyConstructorNames.descriptor(superName));
-            }
-            for (ClassStructure.Member field : fields) {
-                copyField(code, owner, field.getName(), field.getDescriptor());
-            }
-            code.returnVoid();
-        });
-    }
-
-    /**
-     * {@code this.f = original.f} for primitives,
-     * {@code this.f = (T) CopyConstructors.copy(context, original.f, this, Owner.class, "f", "LT;")} for references.
-     */
-    private static void copyField(CodeEmitter code, String owner, String name, String descriptor) {
-        code.loadReference(THIS);
-        char sort = descriptor.charAt(0);
-        if (sort != 'L' && sort != '[') {
-            code.loadReference(ORIGINAL);
-            code.getField(owner, name, descriptor);
-            code.putField(owner, name, descriptor);
-            return;
-        }
-        code.loadReference(CONTEXT);
-        code.loadReference(ORIGINAL);
-        code.getField(owner, name, descriptor);
-        code.loadReference(THIS);
-        code.loadClass(owner);
-        code.loadString(name);
-        code.loadString(descriptor);
-        code.invokeStatic(COPY_CONSTRUCTORS, COPY, COPY_DESCRIPTOR);
-        if (!OBJECT_DESCRIPTOR.equals(descriptor)) {
-            // an internal name for classes, the descriptor for arrays
-            code.checkCast(sort == 'L' ? descriptor.substring(1, descriptor.length() - 1) : descriptor);
-        }
-        code.putField(owner, name, descriptor);
     }
 
 }

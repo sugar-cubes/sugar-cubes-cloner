@@ -122,6 +122,9 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
                 for (MethodSpec method : methods) {
                     MethodVisitor visitor = super.visitMethod(method.getAccess(), method.getName(),
                         method.getDescriptor(), null, null);
+                    if (method.getAnnotation() != null) {
+                        annotate(visitor, method.getAnnotation());
+                    }
                     visitor.visitCode();
                     method.emit(new Emitter(visitor));
                     visitor.visitMaxs(0, 0);
@@ -131,6 +134,21 @@ public final class AsmBytecodeBackend implements BytecodeBackend {
             }
         }, 0);
         return writer.toByteArray();
+    }
+
+    private static void annotate(MethodVisitor method, AnnotationSpec annotation) {
+        AnnotationVisitor visitor = method.visitAnnotation(annotation.getDescriptor(), true);
+        annotation.getElements().forEach((name, value) -> {
+            if (value instanceof List) {
+                AnnotationVisitor array = visitor.visitArray(name);
+                ((List<?>) value).forEach(element -> array.visit(null, element));
+                array.visitEnd();
+            }
+            else {
+                visitor.visit(name, value);
+            }
+        });
+        visitor.visitEnd();
     }
 
     /**

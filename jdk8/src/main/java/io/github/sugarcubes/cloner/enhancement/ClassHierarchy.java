@@ -16,10 +16,8 @@
 package io.github.sugarcubes.cloner.enhancement;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import io.github.sugarcubes.cloner.bytecode.AccessFlags;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
@@ -104,6 +102,17 @@ public abstract class ClassHierarchy {
     protected abstract boolean isLocal(String name);
 
     /**
+     * Returns the marker of the copy constructor which the class gets in this enhancement: a class added to its package,
+     * see {@link CopyConstructorEnhancer.Result#getMarker()}.
+     *
+     * @param name internal name of the class
+     * @return internal name of the marker
+     */
+    protected String newMarker(String name) {
+        return CopyConstructorNames.marker(name, "");
+    }
+
+    /**
      * Tells whether the class matches the masks.
      *
      * @param name internal name
@@ -135,7 +144,7 @@ public abstract class ClassHierarchy {
      * @return {@code false} if it does not or a supertype is not found
      */
     boolean implementsInterface(String name, String interfaceName) {
-        return Boolean.TRUE.equals(implementsInterface(name, interfaceName, new HashSet<>()));
+        return Boolean.TRUE.equals(new Supertypes(this).implementsInterface(name, interfaceName));
     }
 
     /**
@@ -188,14 +197,9 @@ public abstract class ClassHierarchy {
         if (!isClass(info)) {
             return Optional.of("not a class");
         }
-        String superName = info.getSuperName();
-        if (superName != null && !OBJECT.equals(superName) && !hasCopyConstructor(superName)) {
-            if (find(superName) == null) {
-                return Optional.of(String.format("superclass %s is not found or its class file cannot be read",
-                    superName.replace('/', '.')));
-            }
-            return Optional.of(String.format("superclass %s has no copy constructor; list it in %s or exclude this "
-                + "class", superName.replace('/', '.'), ClassMasks.RESOURCE));
+        Optional<String> superProblem = SuperConstructors.problem(this, info);
+        if (superProblem.isPresent()) {
+            return superProblem;
         }
         if (info.getSerialVersion() == SerialVersion.IGNORED_FIELD && copyConstructorChangesSerialVersion(info)) {
             return Optional.of(String.format("serialization ignores the field %s, which is not static final long; "
@@ -222,7 +226,7 @@ public abstract class ClassHierarchy {
      * already without matching the masks, e.g. a class of a library loaded with the agent.
      *
      * @param name internal name
-     * @return {@code true} if instances of subclasses can call it
+     * @return {@code true} if it has or gets it
      */
     public boolean hasCopyConstructor(String name) {
         ClassInfo info = find(name);
@@ -239,36 +243,7 @@ public abstract class ClassHierarchy {
      * @return {@code true} or {@code false}, {@code null} if a supertype is not found
      */
     public Boolean isSerializable(String name) {
-        return implementsInterface(name, SERIALIZABLE, new HashSet<>());
-    }
-
-    private Boolean implementsInterface(String name, String interfaceName, Set<String> visited) {
-        if (interfaceName.equals(name)) {
-            return true;
-        }
-        if (!visited.add(name)) {
-            return false;
-        }
-        ClassInfo info = find(name);
-        if (info == null) {
-            return null;
-        }
-        boolean unknown = false;
-        for (String type : info.getInterfaces()) {
-            Boolean implemented = implementsInterface(type, interfaceName, visited);
-            if (Boolean.TRUE.equals(implemented)) {
-                return true;
-            }
-            unknown |= implemented == null;
-        }
-        if (info.getSuperName() != null) {
-            Boolean implemented = implementsInterface(info.getSuperName(), interfaceName, visited);
-            if (Boolean.TRUE.equals(implemented)) {
-                return true;
-            }
-            unknown |= implemented == null;
-        }
-        return unknown ? null : false;
+        return new Supertypes(this).implementsInterface(name, SERIALIZABLE);
     }
 
 }

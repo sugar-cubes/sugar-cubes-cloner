@@ -127,6 +127,11 @@ final class Samples {
             Assertions.assertFalse(ClassInfo.read(classFile(root, name), BuildBytecode.ASM).hasCopyConstructor(), name);
         }
         Assertions.assertFalse(ClassInfo.read(classFile(root, "NotListed"), BuildBytecode.ASM).hasCopyConstructor());
+        try (Stream<Path> files = Files.list(root.resolve(PATH))) {
+            // named after the language of a compile task which is not of Java
+            Assertions.assertEquals(1, files.filter(file -> file.getFileName().toString().startsWith("$CopyConstructor"))
+                .count());
+        }
     }
 
     /**

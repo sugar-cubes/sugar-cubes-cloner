@@ -129,7 +129,7 @@ final class ElementsHierarchy extends ClassHierarchy {
     private ClassInfo read(String name) {
         TypeElement type = local.get(name);
         if (type != null) {
-            return info(name, type, false);
+            return info(name, type);
         }
         ClassInfo compiled = readClassFile(name);
         if (compiled != null) {
@@ -137,7 +137,7 @@ final class ElementsHierarchy extends ClassHierarchy {
         }
         // e.g. JDK classes, not on the classpath
         type = elements.getTypeElement(name.replace('/', '.').replace('$', '.'));
-        return type != null ? info(name, type, false) : null;
+        return type != null ? info(name, type) : null;
     }
 
     private ClassInfo readClassFile(String name) {
@@ -199,7 +199,7 @@ final class ElementsHierarchy extends ClassHierarchy {
         return access;
     }
 
-    private ClassInfo info(String name, TypeElement type, boolean copyConstructor) {
+    private ClassInfo info(String name, TypeElement type) {
         int access = access(type);
         String superName = null;
         TypeMirror superclass = type.getSuperclass();
@@ -221,7 +221,7 @@ final class ElementsHierarchy extends ClassHierarchy {
                     && field.asType().getKind() == TypeKind.LONG;
             }
         }
-        return new ClassInfo(name, access, superName, interfaces, copyConstructor,
+        return new ClassInfo(name, access, superName, interfaces, null,
             ClassInfo.SerialVersion.of(declared, used));
     }
 

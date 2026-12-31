@@ -18,25 +18,19 @@ package io.github.sugarcubes.cloner.platform;
 import java.lang.classfile.Annotation;
 import java.lang.classfile.AnnotationElement;
 import java.lang.classfile.AnnotationValue;
-import java.lang.classfile.Attributes;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassHierarchyResolver;
-import java.lang.classfile.ClassModel;
 import java.lang.classfile.ClassTransform;
-import java.lang.classfile.FieldModel;
-import java.lang.classfile.MethodModel;
 import java.lang.classfile.attribute.ConstantValueAttribute;
-import java.lang.classfile.attribute.InnerClassInfo;
 import java.lang.classfile.attribute.RuntimeVisibleAnnotationsAttribute;
-import java.lang.classfile.constantpool.ClassEntry;
 import java.lang.constant.ClassDesc;
 import java.lang.constant.ConstantDesc;
 import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
-import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
+import io.github.sugarcubes.cloner.bytecode.AnnotationSpec;
 import io.github.sugarcubes.cloner.bytecode.BytecodeBackend;
 import io.github.sugarcubes.cloner.bytecode.ClassStructure;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
@@ -92,49 +86,7 @@ final class ClassFileBytecodeBackend implements BytecodeBackend {
 
     @Override
     public ClassStructure read(byte[] bytes) {
-        ClassModel model = CLASS_FILE.parse(bytes);
-        List<ClassStructure.Member> fields = model.fields().stream().map(ClassFileBytecodeBackend::member).toList();
-        List<ClassStructure.Member> methods = model.methods().stream().map(ClassFileBytecodeBackend::member).toList();
-        List<ClassStructure.InnerClass> innerClasses = model.findAttribute(Attributes.innerClasses())
-            .map(attribute -> attribute.classes().stream().map(ClassFileBytecodeBackend::innerClass).toList())
-            .orElse(List.of());
-        Map<String, Map<String, Object>> annotations = new HashMap<>();
-        for (Annotation annotation : model.findAttribute(Attributes.runtimeVisibleAnnotations())
-            .map(RuntimeVisibleAnnotationsAttribute::annotations).orElse(List.of())) {
-            annotations.put(annotation.className().stringValue(), elements(annotation));
-        }
-        return new ClassStructure(model.majorVersion(), model.flags().flagsMask(), model.thisClass().asInternalName(),
-            model.superclass().map(ClassEntry::asInternalName).orElse(null),
-            model.interfaces().stream().map(ClassEntry::asInternalName).toList(), fields, methods, innerClasses,
-            annotations);
-    }
-
-    private static ClassStructure.Member member(FieldModel field) {
-        return new ClassStructure.Member(field.flags().flagsMask(), field.fieldName().stringValue(),
-            field.fieldType().stringValue());
-    }
-
-    private static ClassStructure.Member member(MethodModel method) {
-        return new ClassStructure.Member(method.flags().flagsMask(), method.methodName().stringValue(),
-            method.methodType().stringValue());
-    }
-
-    private static ClassStructure.InnerClass innerClass(InnerClassInfo inner) {
-        return new ClassStructure.InnerClass(inner.innerClass().asInternalName(),
-            inner.outerClass().map(ClassEntry::asInternalName).orElse(null), inner.flagsMask());
-    }
-
-    /**
-     * Returns the elements of constant values: primitives and strings.
-     */
-    private static Map<String, Object> elements(Annotation annotation) {
-        Map<String, Object> elements = new HashMap<>();
-        for (AnnotationElement element : annotation.elements()) {
-            if (element.value() instanceof AnnotationValue.OfConstant constant) {
-                elements.put(element.name().stringValue(), constant.resolvedValue());
-            }
-        }
-        return elements;
+        return ClassFileStructure.of(CLASS_FILE.parse(bytes));
     }
 
     @Override
@@ -150,10 +102,22 @@ final class ClassFileBytecodeBackend implements BytecodeBackend {
                 });
             }
             for (MethodSpec method : methods) {
-                builder.withMethodBody(method.getName(), MethodTypeDesc.ofDescriptor(method.getDescriptor()),
-                    method.getAccess(), code -> method.emit(new ClassFileEmitter(code)));
+                builder.withMethod(method.getName(), MethodTypeDesc.ofDescriptor(method.getDescriptor()),
+                    method.getAccess(), methodBuilder -> {
+                        if (method.getAnnotation() != null) {
+                            methodBuilder.with(RuntimeVisibleAnnotationsAttribute.of(annotation(method.getAnnotation())));
+                        }
+                        methodBuilder.withCode(code -> method.emit(new ClassFileEmitter(code)));
+                    });
             }
         }));
+    }
+
+    private static Annotation annotation(AnnotationSpec annotation) {
+        List<AnnotationElement> elements = new ArrayList<>();
+        annotation.getElements().forEach((name, value) -> elements.add(AnnotationElement.of(name,
+            value instanceof List<?> list ? AnnotationValue.of(list.toArray()) : AnnotationValue.of(value))));
+        return Annotation.of(ClassDesc.ofDescriptor(annotation.getDescriptor()), elements);
     }
 
 }

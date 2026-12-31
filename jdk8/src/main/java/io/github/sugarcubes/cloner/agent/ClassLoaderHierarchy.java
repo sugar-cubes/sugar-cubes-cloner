@@ -30,6 +30,7 @@ import io.github.sugarcubes.cloner.enhancement.ClassFiles;
 import io.github.sugarcubes.cloner.enhancement.ClassHierarchy;
 import io.github.sugarcubes.cloner.enhancement.ClassInfo;
 import io.github.sugarcubes.cloner.enhancement.ClassMasks;
+import io.github.sugarcubes.cloner.enhancement.CopyConstructorEnhancer;
 
 /**
  * Classes as the agent sees them when a class loader loads a class: their class files are the resources of the loader,
@@ -51,6 +52,8 @@ final class ClassLoaderHierarchy extends ClassHierarchy {
 
     private final Set<String> loadedBefore;
 
+    private final Map<String, String> loadedMarkers;
+
     private final Map<String, ClassInfo> cache = new HashMap<>();
 
     /**
@@ -60,14 +63,17 @@ final class ClassLoaderHierarchy extends ClassHierarchy {
      * @param backend engine which reads class files
      * @param masks masks of a class loader
      * @param loadedBefore internal names of the classes loaded before the agent started
+     * @param loadedMarkers markers of the copy constructors of a class which is redefined and of its superclasses, by
+     *     internal names: the redefinition may not change the constructors
      */
     ClassLoaderHierarchy(ClassLoader loader, BytecodeBackend backend, Function<ClassLoader, ClassMasks> masks,
-        Set<String> loadedBefore) {
+        Set<String> loadedBefore, Map<String, String> loadedMarkers) {
         super(masks.apply(loader));
         this.loader = loader;
         this.backend = backend;
         this.masks = masks;
         this.loadedBefore = loadedBefore;
+        this.loadedMarkers = loadedMarkers;
     }
 
     @Override
@@ -90,6 +96,14 @@ final class ClassLoaderHierarchy extends ClassHierarchy {
         catch (IOException e) {
             return null;
         }
+    }
+
+    /**
+     * The marker of the cloner: a transformer cannot add a class to the package of the transformed one.
+     */
+    @Override
+    protected String newMarker(String name) {
+        return loadedMarkers.getOrDefault(name, CopyConstructorEnhancer.clonerMarker());
     }
 
     @Override

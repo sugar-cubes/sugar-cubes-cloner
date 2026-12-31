@@ -23,7 +23,7 @@ import java.util.Arrays;
  */
 final class CopyConstructorChecks {
 
-    private static final String MARKER = "io.github.sugarcubes.cloner.generation.CopyConstructors";
+    private static final String MARKER = "io.github.sugarcubes.cloner.generation.CopyConstructor";
 
     static boolean hasCopyConstructor(Class<?> type) {
         return Arrays.stream(type.getDeclaredConstructors()).anyMatch(CopyConstructorChecks::isCopyConstructor);

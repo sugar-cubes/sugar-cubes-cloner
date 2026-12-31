@@ -16,6 +16,7 @@
 package com.acme.modular;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -117,15 +118,12 @@ public final class Main {
     }
 
     /**
-     * Tells whether the build tools or the agent have added a copy constructor to the class and to its superclass:
-     * they leave the number of the fields it copies in a static field.
+     * Tells whether the build tools or the agent have added a copy constructor to the class and to its superclass.
      */
     private static boolean hasCopyConstructor(Class<?> type) {
         for (Class<?> declaring = type; declaring != Object.class; declaring = declaring.getSuperclass()) {
-            try {
-                declaring.getDeclaredField("$copiedFields");
-            }
-            catch (NoSuchFieldException e) {
+            if (Arrays.stream(declaring.getDeclaredConstructors()).noneMatch(constructor -> constructor.isSynthetic()
+                && constructor.getParameterTypes()[0].getName().matches(".*\\.[$]?CopyConstructor"))) {
                 return false;
             }
         }

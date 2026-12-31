@@ -46,10 +46,16 @@ The plugins read only the files which match the masks; a listed file which is no
 left with a warning.
 
 Use the build tools and the cloner of one version. A class with a copy constructor calls the cloner: classes
-enhanced by the tools of a version need the cloner of that version or a newer one, an older cloner fails with
-`NoSuchMethodError` at the first clone. The tools check the cloner of the compilation and fail the build if it is
-older. A library published with enhanced classes requires that cloner of its users too; the reverse is fine, a
-newer cloner copies classes enhanced by older tools.
+enhanced by the tools of 2.4.0 or newer need the cloner 2.4.0 or newer to be cloned by their copy constructors. An older
+cloner does not find the constructors and copies the classes by their fields, so the tools check the cloner of the
+compilation and fail the build if it is too old. A cloner older than the tools copies the classes whose copy constructors
+it cannot run by their fields. A newer cloner copies classes enhanced by older tools.
+
+The tools of 2.4.0 write copy constructors of another form than the tools of 2.3.0, and the two do not call each other.
+A class gets no copy constructor, with a warning, if its superclass, e.g. of a library, was enhanced by the tools of
+2.3.0. If such classes meet at run time, the cloner 2.4.0 copies them by their fields. The cloner 2.3.0 fails with
+`NoSuchMethodError` on a class enhanced by the tools of 2.3.0 whose superclass is enhanced by those of 2.4.0: update
+the cloner.
 
 ## Three ways, use one or combine
 
@@ -147,12 +153,41 @@ dependencies {
 
 ## The copy constructor
 
-`C(CopyConstructors marker, C original, CopyContext context)`, synthetic, private in final classes and protected in
+`C($CopyConstructor marker, C original, Object context)`, synthetic, private in final classes and protected in
 the others (a serializable class without `serialVersionUID` gets the value computed for the original class, so the
-serial form does not change). The class also gets `private static final int $copiedFields`, the number of the fields
-which the constructor copies: if another tool or agent adds fields to the class afterwards, the cloner copies it by
-its fields instead. Run such tools, and obfuscators, before the copy constructors are added. The cloner uses it when the field policy copies all fields of the class by default;
+serial form does not change). The cloner uses it when the field policy copies all fields of the class by default;
 `Cloners.builder().copyConstructors(false)` disables it.
+
+The marker is an annotation which the tools add to every package with enhanced classes. It makes the parameters of the
+constructor unlike those of any other one, and it tells the cloner whether it can use the constructor:
+
+```java
+@$CopyConstructor(contract = 2, fields = {"id", "name", "lines"})
+```
+
+- `contract` is the version of the contract between the constructor and the cloner. It grows when the generated code
+  calls a method which older cloners lack. A cloner since 2.4.0 which meets a greater number than it knows copies the
+  class by its fields.
+- `fields` are the names of the fields which the constructor copies. If the class declares others at run time, because
+  another tool or agent has added a field or an obfuscator has renamed one, the cloner copies the class by its fields.
+  Run such tools before the copy constructors are added.
+
+If an obfuscator removes the annotation or renames its type, the class is copied by its fields too.
+
+The marker `$CopyConstructor.class` is a small synthetic class, which is not public. It goes into the jar with the other
+classes of the package. The Gradle plugin names the marker of classes in another language than Java after the
+language, e.g. `$CopyConstructorKotlin`: Gradle keeps the classes of the languages in different directories and refuses
+to pack two files of one name into a jar. A marker may stay in the directory of the classes after the last enhanced
+class of its package is deleted, until the next clean build; it does no harm.
+
+The signature of the constructor refers to no class of the cloner. A project which uses the enhanced classes of a
+library and does not clone them needs no cloner: `javac` gives no warning about them with `-Xlint:all`, and libraries
+which list the constructors of a class by reflection work.
+
+The agent cannot add a class to a package, its constructors have the marker of the cloner,
+`io.github.sugarcubes.cloner.generation.CopyConstructor`. The constructors of the tools before 2.4.0,
+`C(CopyConstructors marker, C original, CopyContext context)`, have no annotation, the cloner uses them as it always
+did.
 
 A field whose value is not created yet when the constructor runs is written later by the toolset of the cloner, as a
 field of a class without a copy constructor: a reference back in a cycle, and the field of a chain of more than 64

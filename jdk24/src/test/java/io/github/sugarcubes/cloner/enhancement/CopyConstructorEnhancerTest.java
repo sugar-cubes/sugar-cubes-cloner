@@ -19,13 +19,19 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.ObjectStreamClass;
 import java.io.Serializable;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -43,6 +49,7 @@ import io.github.sugarcubes.cloner.bytecode.ClassStructure;
 import io.github.sugarcubes.cloner.bytecode.FieldSpec;
 import io.github.sugarcubes.cloner.bytecode.MethodSpec;
 import io.github.sugarcubes.cloner.enhancement.model.Account;
+import io.github.sugarcubes.cloner.generation.CopyConstructorLookup;
 import io.github.sugarcubes.cloner.generation.CopyConstructors;
 import io.github.sugarcubes.cloner.platform.JdkPlatform;
 
@@ -86,12 +93,28 @@ class CopyConstructorEnhancerTest {
     }
 
     @Test
-    void namesAreThoseOfTheCloner() {
-        Assertions.assertEquals(CopyConstructors.INTERNAL_NAME, CopyConstructorNames.COPY_CONSTRUCTORS);
+    void namesAreThoseOfTheCloner() throws Exception {
+        Assertions.assertEquals(CopyConstructors.class.getName().replace('.', '/'),
+            CopyConstructorNames.COPY_CONSTRUCTORS);
         Assertions.assertEquals(CopyContext.class.getName().replace('.', '/'), CopyConstructorNames.COPY_CONTEXT);
-        Assertions.assertEquals(CopyConstructors.FIELD_COUNT, CopyConstructorNames.FIELD_COUNT);
-        Assertions.assertEquals(CopyConstructors.descriptor("com/acme/Order"),
-            CopyConstructorNames.descriptor("com/acme/Order"));
+        Assertions.assertEquals(CopyConstructors.CONTRACT, CopyConstructorNames.CONTRACT);
+        // the marker of the cloner is not public
+        Class<?> clonerMarker = Class.forName(CopyConstructorNames.CLONER_MARKER.replace('/', '.'));
+        assertMarker(clonerMarker);
+    }
+
+    /**
+     * The markers of the cloner and of the build tools are of one structure.
+     */
+    private static void assertMarker(Class<?> marker) {
+        Assertions.assertTrue(marker.isAnnotation());
+        Assertions.assertFalse(Modifier.isPublic(marker.getModifiers()));
+        Assertions.assertEquals(RetentionPolicy.RUNTIME, marker.getAnnotation(Retention.class).value());
+        Assertions.assertArrayEquals(new ElementType[] {ElementType.CONSTRUCTOR},
+            marker.getAnnotation(Target.class).value());
+        Assertions.assertEquals(
+            Map.of(CopyConstructorNames.CONTRACT_ELEMENT, int.class, CopyConstructorNames.FIELDS_ELEMENT, String[].class),
+            Arrays.stream(marker.getDeclaredMethods()).collect(Collectors.toMap(Method::getName, Method::getReturnType)));
     }
 
     @Test
@@ -138,7 +161,7 @@ class CopyConstructorEnhancerTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("engines")
     void enhancedClassesAreClonedByCopyConstructors(String name, BytecodeBackend backend) throws Exception {
-        EnhancingLoader loader = new EnhancingLoader(backend);
+        EnhancingLoader loader = new EnhancingLoader(backend, type -> null);
         Class<?> savings = loader.loadClass(sampleClass("Account$Savings").getName());
         Class<?> account = savings.getSuperclass();
 
@@ -160,7 +183,48 @@ class CopyConstructorEnhancerTest {
         Assertions.assertSame(savings, clone.getClass());
         Assertions.assertEquals("ann", account.getMethod("getOwner").invoke(clone));
         Assertions.assertEquals(5L, account.getMethod("getBalance").invoke(clone));
-        Assertions.assertTrue(Modifier.isProtected(CopyConstructors.find(account).orElseThrow().getModifiers()));
+        Constructor<?> copyConstructor = CopyConstructorLookup.find(account).orElseThrow();
+        Assertions.assertTrue(Modifier.isProtected(copyConstructor.getModifiers()));
+        Class<?> marker = copyConstructor.getParameterTypes()[0];
+        Assertions.assertEquals(MODEL.replace('/', '.') + "$CopyConstructor", marker.getName());
+        assertMarker(marker);
+        Assertions.assertTrue(marker.isSynthetic());
+        Assertions.assertEquals(String.format("contract=%d, fields={%s}", CopyConstructors.CONTRACT,
+            Arrays.stream(account.getDeclaredFields()).filter(field -> !Modifier.isStatic(field.getModifiers()))
+                .map(field -> '"' + field.getName() + '"').collect(Collectors.joining(", "))),
+            copyConstructor.getDeclaredAnnotations()[0].toString().replaceAll(".*\\((.*)\\)", "$1"));
+    }
+
+    /**
+     * Copy constructors of the agent and of the build tools in one chain: the agent sees the superclass when it changes
+     * the class, the build tools have seen the superclass of the build.
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("engines")
+    void markerTellsWhichConstructorOfTheSuperclassIsCalled(String name, BytecodeBackend backend) throws Exception {
+        String agent = CopyConstructorNames.CLONER_MARKER;
+        String savings = MODEL + "Account$Savings";
+
+        Assertions.assertTrue(isFound(backend, type -> agent));
+        Assertions.assertTrue(isFound(backend, type -> savings.equals(type) ? agent : null));
+        Assertions.assertTrue(isFound(backend, type -> CopyConstructorNames.COPY_CONSTRUCTORS));
+        Assertions.assertFalse(isFound(backend, type -> savings.equals(type) ? null : agent));
+        Assertions.assertFalse(isFound(backend, type -> savings.equals(type) ? null
+            : CopyConstructorNames.COPY_CONSTRUCTORS));
+    }
+
+    /**
+     * Tells whether the cloner finds the copy constructor of a class and its superclass with the markers, and clones by
+     * it.
+     */
+    private static boolean isFound(BytecodeBackend backend, UnaryOperator<String> markers) throws Exception {
+        Class<?> savings = new EnhancingLoader(backend, markers).loadClass(sampleClass("Account$Savings").getName());
+        Object original = savings.getConstructor(String.class).newInstance("ann");
+
+        Object clone = Cloners.clone(original);
+
+        Assertions.assertEquals("ann", savings.getMethod("getOwner").invoke(clone));
+        return CopyConstructorLookup.findCallable(savings).isPresent();
     }
 
     @ParameterizedTest(name = "{0}")
@@ -218,7 +282,19 @@ class CopyConstructorEnhancerTest {
 
         private final ClassHierarchy hierarchy;
 
-        EnhancingLoader(BytecodeBackend backend) {
+        /**
+         * Internal name of the class which is being enhanced.
+         */
+        private String enhanced;
+
+        /**
+         * Constructor.
+         *
+         * @param backend engine
+         * @param markers markers of the copy constructors by the names of the classes, {@code null} for the one in the
+         *     package of the class
+         */
+        EnhancingLoader(BytecodeBackend backend, UnaryOperator<String> markers) {
             super(ClassLoader.getSystemClassLoader());
             this.backend = backend;
             this.hierarchy = new ClassHierarchy(ClassMasks.of(List.of("io.github.sugarcubes.cloner.enhancement.model.**"))) {
@@ -240,6 +316,13 @@ class CopyConstructorEnhancerTest {
                 protected boolean isLocal(String name) {
                     return name.startsWith(MODEL);
                 }
+
+                @Override
+                protected String newMarker(String name) {
+                    // the build tools have enhanced the superclass too, whatever is loaded now
+                    String marker = name.equals(enhanced) || markers.apply(enhanced) != null ? markers.apply(name) : null;
+                    return marker != null ? marker : super.newMarker(name);
+                }
             };
         }
 
@@ -251,7 +334,12 @@ class CopyConstructorEnhancerTest {
             }
             synchronized (getClassLoadingLock(name)) {
                 Class<?> type = findLoadedClass(name);
+                if (type == null && internalName.endsWith("/$CopyConstructor")) {
+                    byte[] marker = CopyConstructorEnhancer.markerClassFile(internalName);
+                    type = defineClass(name, marker, 0, marker.length);
+                }
                 if (type == null) {
+                    enhanced = internalName;
                     CopyConstructorEnhancer.Result result = CopyConstructorEnhancer.enhance(classFile(internalName),
                         hierarchy, backend);
                     byte[] bytes = result.getBytes();

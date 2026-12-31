@@ -78,12 +78,9 @@ class CopyConstructorTest {
     }
 
     /**
-     * A field added after the copy constructor, e.g. by another agent: the count of the copied fields is 1.
+     * A field added after the copy constructor, e.g. by another agent.
      */
     static final class Woven {
-
-        @SuppressWarnings("unused")
-        private static final int $copiedFields = 1;
 
         int own;
 
@@ -92,11 +89,156 @@ class CopyConstructorTest {
         Woven() {
         }
 
-        private Woven(CopyConstructors marker, Woven original, CopyContext context) {
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        private Woven($CopyConstructor marker, Woven original, Object context) {
+            super();
+            CopyConstructors.register((CopyContext) context, this);
+            CONSTRUCTED.incrementAndGet();
+            this.own = original.own;
+        }
+
+    }
+
+    /**
+     * The copy constructor of the build tools of this version, whose fields are named in another order.
+     */
+    static class Annotated {
+
+        @SuppressWarnings("unused")
+        static int common;
+
+        int first;
+
+        int second;
+
+        Annotated() {
+        }
+
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = {"second", "first"})
+        protected Annotated($CopyConstructor marker, Annotated original, Object context) {
+            super();
+            CopyConstructors.register((CopyContext) context, this);
+            CONSTRUCTED.incrementAndGet();
+            this.first = original.first;
+            this.second = original.second;
+        }
+
+    }
+
+    /**
+     * The field was renamed after the copy constructor was added.
+     */
+    static final class Renamed {
+
+        int a;
+
+        Renamed() {
+        }
+
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        private Renamed($CopyConstructor marker, Renamed original, Object context) {
+            throw new IllegalStateException("not called");
+        }
+
+    }
+
+    /**
+     * Enhanced by build tools newer than the cloner: the constructor would call methods which the cloner lacks.
+     */
+    static class Newer {
+
+        int inherited;
+
+        Newer() {
+        }
+
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT + 1, fields = "inherited")
+        protected Newer($CopyConstructor marker, Newer original, Object context) {
+            throw new NoSuchMethodError("a method of a newer cloner");
+        }
+
+    }
+
+    static final class ExtendsNewer extends Newer {
+
+        int own;
+
+        ExtendsNewer() {
+        }
+
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        private ExtendsNewer($CopyConstructor marker, ExtendsNewer original, Object context) {
+            super(marker, original, context);
+            this.own = original.own;
+        }
+
+    }
+
+    /**
+     * The annotation was removed after the copy constructor was added, e.g. by an obfuscator.
+     */
+    static final class Stripped {
+
+        int own;
+
+        Stripped() {
+        }
+
+        private Stripped($CopyConstructor marker, Stripped original, Object context) {
+            throw new IllegalStateException("not called");
+        }
+
+    }
+
+    /**
+     * Enhanced by the build tools before 2.4.0, its superclass was built again by newer ones: the constructor which it
+     * calls is absent. Written by hand it calls another one.
+     */
+    static final class OldExtendsNew extends Annotated {
+
+        int own;
+
+        OldExtendsNew() {
+        }
+
+        private OldExtendsNew(CopyConstructors marker, OldExtendsNew original, CopyContext context) {
+            throw new NoSuchMethodError("the old copy constructor of the superclass");
+        }
+
+    }
+
+    /**
+     * A class of the build tools before 2.4.0.
+     */
+    static class Old {
+
+        int inherited;
+
+        Old() {
+        }
+
+        protected Old(CopyConstructors marker, Old original, CopyContext context) {
             super();
             CopyConstructors.register(context, this);
             CONSTRUCTED.incrementAndGet();
-            this.own = original.own;
+            this.inherited = original.inherited;
+        }
+
+    }
+
+    /**
+     * The superclass was enhanced again by the build tools before 2.4.0.
+     */
+    static final class NewExtendsOld extends Old {
+
+        int own;
+
+        NewExtendsOld() {
+        }
+
+        @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "own")
+        private NewExtendsOld($CopyConstructor marker, NewExtendsOld original, Object context) {
+            throw new NoSuchMethodError("the new copy constructor of the superclass");
         }
 
     }
@@ -238,6 +380,72 @@ class CopyConstructorTest {
         Assertions.assertEquals(1, clone.own);
         Assertions.assertEquals(original.added, clone.added);
         Assertions.assertNotSame(original.added, clone.added);
+    }
+
+    @Test
+    void annotatedCopyConstructorIsUsed() {
+        Annotated original = new Annotated();
+        original.first = 1;
+        original.second = 2;
+
+        Annotated clone = Cloners.clone(original);
+
+        Assertions.assertEquals(1, CONSTRUCTED.get());
+        Assertions.assertEquals(1, clone.first);
+        Assertions.assertEquals(2, clone.second);
+    }
+
+    @Test
+    void copyConstructorWithoutItsAnnotationFallsBackToFields() {
+        Stripped original = new Stripped();
+        original.own = 1;
+
+        Assertions.assertEquals(1, Cloners.clone(original).own);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void copyConstructorsOfOldAndNewToolsInOneChainFallBackToFields(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        OldExtendsNew old = new OldExtendsNew();
+        old.first = 1;
+        old.own = 2;
+        NewExtendsOld fresh = new NewExtendsOld();
+        fresh.inherited = 3;
+        fresh.own = 4;
+
+        OldExtendsNew oldClone = cloner.clone(old);
+        NewExtendsOld freshClone = cloner.clone(fresh);
+
+        Assertions.assertEquals(0, CONSTRUCTED.get());
+        Assertions.assertEquals(1, oldClone.first);
+        Assertions.assertEquals(2, oldClone.own);
+        Assertions.assertEquals(3, freshClone.inherited);
+        Assertions.assertEquals(4, freshClone.own);
+    }
+
+    @Test
+    void renamedFieldFallsBackToFields() {
+        Renamed original = new Renamed();
+        original.a = 1;
+
+        Assertions.assertEquals(1, Cloners.clone(original).a);
+    }
+
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void copyConstructorOfNewerContractFallsBackToFields(CloningMode mode) {
+        Cloner cloner = Cloners.builder().mode(mode).build();
+        Newer newer = new Newer();
+        newer.inherited = 1;
+        ExtendsNewer original = new ExtendsNewer();
+        original.inherited = 2;
+        original.own = 3;
+
+        Assertions.assertEquals(1, cloner.clone(newer).inherited);
+        ExtendsNewer clone = cloner.clone(original);
+        Assertions.assertEquals(2, clone.inherited);
+        Assertions.assertEquals(3, clone.own);
     }
 
     @Test

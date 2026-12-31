@@ -50,7 +50,7 @@ import io.github.sugarcubes.cloner.tools.enhancement.CopyConstructorEnhancer;
  */
 class LanguageAgentTest {
 
-    private static final String MARKER = "io.github.sugarcubes.cloner.generation.CopyConstructors";
+    private static final String MARKER = "io.github.sugarcubes.cloner.generation.CopyConstructor";
 
     private static final String WILDCARD = ".**";
 

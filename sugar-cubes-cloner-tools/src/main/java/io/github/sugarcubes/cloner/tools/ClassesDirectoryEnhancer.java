@@ -138,6 +138,24 @@ public final class ClassesDirectoryEnhancer {
      */
     public static Report enhance(Path classes, Collection<File> classpath, List<String> masks, Consumer<String> warnings)
         throws IOException {
+        return enhance(classes, classpath, masks, "", warnings);
+    }
+
+    /**
+     * Adds copy constructors to the classes of the directory which match the masks.
+     *
+     * @param classes directory with class files
+     * @param classpath classpath of the compilation, to read superclasses
+     * @param masks masks of the classes
+     * @param markerSuffix end of the name of the markers which are added to the packages of the classes: directories
+     *     which go into one jar must have different ones, Gradle refuses to pack two files of one name
+     * @param warnings receiver of problems of skipped classes
+     * @return report
+     * @throws IOException if a file cannot be read or written
+     * @throws BuildToolsException if the cloner on the classpath is older than the build tools
+     */
+    public static Report enhance(Path classes, Collection<File> classpath, List<String> masks, String markerSuffix,
+        Consumer<String> warnings) throws IOException {
         Report report = new Report();
         if (masks.isEmpty() || !Files.isDirectory(classes)) {
             return report;
@@ -157,7 +175,7 @@ public final class ClassesDirectoryEnhancer {
             ClonerContract.check(bytecode.getClonerProblem());
             BytecodeBackend backend = bytecode.getBackend();
             ClassMasks targets = ClassMasks.of(masks);
-            ClassHierarchy hierarchy = new FilesHierarchy(targets, local, loader, backend);
+            ClassHierarchy hierarchy = new FilesHierarchy(targets, markerSuffix, local, loader, backend);
             String unsupported = null;
             for (Map.Entry<String, Path> entry : local.entrySet()) {
                 String name = entry.getKey().replace('/', '.');
@@ -194,6 +212,8 @@ public final class ClassesDirectoryEnhancer {
         if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
             Files.write(file, result.getBytes());
         }
+        // also of a class enhanced before
+        MarkerFiles.write(file, result);
         return result;
     }
 
@@ -210,6 +230,8 @@ public final class ClassesDirectoryEnhancer {
      */
     private static final class FilesHierarchy extends ClassHierarchy {
 
+        private final String markerSuffix;
+
         private final Map<String, Path> local;
 
         private final ClassLoader classpath;
@@ -218,8 +240,10 @@ public final class ClassesDirectoryEnhancer {
 
         private final Map<String, ClassInfo> cache = new HashMap<>();
 
-        FilesHierarchy(ClassMasks targets, Map<String, Path> local, ClassLoader classpath, BytecodeBackend backend) {
+        FilesHierarchy(ClassMasks targets, String markerSuffix, Map<String, Path> local, ClassLoader classpath,
+            BytecodeBackend backend) {
             super(targets);
+            this.markerSuffix = markerSuffix;
             this.local = Collections.unmodifiableMap(local);
             this.classpath = classpath;
             this.backend = backend;
@@ -254,6 +278,11 @@ public final class ClassesDirectoryEnhancer {
             catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
+        }
+
+        @Override
+        protected String newMarker(String name) {
+            return super.newMarker(name) + markerSuffix;
         }
 
         @Override

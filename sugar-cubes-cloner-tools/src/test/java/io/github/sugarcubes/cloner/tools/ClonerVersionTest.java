@@ -76,7 +76,7 @@ class ClonerVersionTest {
         BuildToolsException e = Assertions.assertThrows(BuildToolsException.class, () -> ClassesDirectoryEnhancer
             .enhance(classes, Collections.singletonList(cloner), List.of("com.acme.**"), warning -> { }));
 
-        Assertions.assertTrue(e.getMessage().contains("NoSuchMethodError"), e.getMessage());
+        Assertions.assertTrue(e.getMessage().contains("by their fields"), e.getMessage());
     }
 
     /**

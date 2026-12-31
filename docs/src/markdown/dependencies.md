@@ -44,9 +44,7 @@ JDK 24 Narcissus needs `--enable-native-access=ALL-UNNAMED`, otherwise the JVM w
 
 `io.github.sugar-cubes:sugar-cubes-cloner-tools` (the annotation processor, the Maven plugin and the Gradle plugin)
 brings ASM itself, nothing else is needed in the build. The project depends on the cloner, as for cloning anyway: the
-copy constructors call it. Groovy reads the copy constructors of Java superclasses at compilation, so a project with
-Groovy needs the cloner on the compile classpath (`implementation`, not `runtimeOnly`). See
-[Build tools](build-tools.md).
+copy constructors call it. See [Build tools](build-tools.md).
 
 ## Agent
 

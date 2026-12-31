@@ -42,6 +42,7 @@ import com.acme.model.Line;
 import com.acme.model.OfLibrary;
 import com.acme.model.Order;
 import com.acme.other.LateLoaded;
+import com.acme.other.Library;
 import com.acme.other.Unlisted;
 import io.github.sugarcubes.cloner.Cloner;
 import io.github.sugarcubes.cloner.Cloners;
@@ -231,8 +232,7 @@ class CopyConstructorAgentTest {
         // the redefinition may not remove the members which the loaded class has got
         Assertions.assertNotNull(line);
         Assertions.assertTrue(new String(line, StandardCharsets.ISO_8859_1)
-            .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructors;Lcom/acme/model/Line;"));
-        Assertions.assertTrue(new String(line, StandardCharsets.ISO_8859_1).contains("$copiedFields"));
+            .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructor;Lcom/acme/model/Line;Ljava/lang/Object;)"));
         Assertions.assertNull(unlisted);
     }
 
@@ -252,8 +252,21 @@ class CopyConstructorAgentTest {
         // a redefinition may not add fields
         Assertions.assertTrue(redefined
             .contains("(Lio/github/sugarcubes/cloner/generation/CopyConstructors;Lcom/acme/model/Line;"));
-        Assertions.assertFalse(redefined.contains("$copiedFields"));
         Assertions.assertFalse(redefined.contains("serialVersionUID"));
+    }
+
+    /**
+     * An IDE compiles a class of the build tools again without them, and HotSwap redefines it: the class keeps the
+     * constructor with the marker of its package.
+     */
+    @Test
+    void redefinedClassOfTheBuildToolsKeepsItsMarker() throws Exception {
+        String redefined = new String(newTransformer().transform(Line.class.getClassLoader(), "com/acme/model/Line",
+            Library.class, null, classFile(Line.class)), StandardCharsets.ISO_8859_1);
+
+        Assertions.assertTrue(redefined
+            .contains("(Lcom/acme/other/$CopyConstructor;Lcom/acme/model/Line;Ljava/lang/Object;)"));
+        Assertions.assertFalse(redefined.contains("generation/CopyConstructor;"));
     }
 
 }

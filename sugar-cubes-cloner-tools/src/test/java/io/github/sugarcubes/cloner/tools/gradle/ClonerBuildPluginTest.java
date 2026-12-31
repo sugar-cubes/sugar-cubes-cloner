@@ -21,8 +21,10 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -176,7 +178,7 @@ class ClonerBuildPluginTest {
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
 
-        BuildResult result = gradle(project, gradleVersion, "classes");
+        BuildResult result = gradle(project, gradleVersion, "jar");
 
         Path kotlinClasses = project.resolve("build/classes/kotlin/main/demo");
         for (String enhanced : new String[] {"Address", "Base", "Order"}) {
@@ -193,6 +195,19 @@ class ClonerBuildPluginTest {
             result.getOutput());
         Assertions.assertTrue(result.getOutput().contains("Copy constructors: 1 enhanced, 0 already enhanced, 0 skipped"),
             result.getOutput());
+        assertMarkersOfJar(project, "", "Kotlin");
+    }
+
+    /**
+     * The jar holds the classes of all languages: a package has the markers under names which do not clash.
+     */
+    private static void assertMarkersOfJar(Path project, String... suffixes) throws IOException {
+        try (JarFile jar = new JarFile(project.resolve("build/libs/demo.jar").toFile())) {
+            Assertions.assertEquals(
+                Stream.of(suffixes).map(suffix -> "demo/$CopyConstructor" + suffix + ".class").collect(Collectors.toList()),
+                jar.stream().map(ZipEntry::getName).filter(name -> name.contains("/$CopyConstructor")).sorted()
+                    .collect(Collectors.toList()));
+        }
     }
 
     /**
@@ -207,9 +222,8 @@ class ClonerBuildPluginTest {
             + "    id 'io.github.sugar-cubes.cloner'\n}\n"
             + "repositories {\n    mavenCentral()\n}\n"
             + "dependencies {\n    implementation 'org.scala-lang:scala-library:" + SCALA2 + "'\n"
-            + "    implementation 'org.apache.groovy:groovy:" + GROOVY4 + "'\n"
-            // the Groovy compiler reads the copy constructor of the Java superclass, which refers to the cloner
-            + "    implementation files('" + System.getProperty("cloner.jar").replace('\\', '/') + "')\n}\n");
+            // no cloner: the copy constructor of the Java superclass, which the Groovy compiler reads, does not need it
+            + "    implementation 'org.apache.groovy:groovy:" + GROOVY4 + "'\n}\n");
         Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
         write(java.resolve("Base.java"), "package demo;\n\npublic class Base {\n    private final long id;\n\n"
             + "    public Base(long id) {\n        this.id = id;\n    }\n}\n");
@@ -228,7 +242,7 @@ class ClonerBuildPluginTest {
         Files.createDirectories(masks.getParent());
         write(masks, "demo.**\n");
 
-        BuildResult result = gradle(project, gradleVersion, "classes");
+        BuildResult result = gradle(project, gradleVersion, "jar");
 
         Assertions.assertTrue(hasCopyConstructor(project.resolve("build/classes/java/main/demo"), "Base"),
             result.getOutput());
@@ -243,6 +257,37 @@ class ClonerBuildPluginTest {
         Assertions.assertTrue(hasCopyConstructor(project.resolve("build/classes/groovy/main/demo"), "GroovyOrder"),
             result.getOutput());
         Assertions.assertFalse(result.getOutput().contains("gets no copy constructor"), result.getOutput());
+        assertMarkersOfJar(project, "", "Groovy", "Scala");
+    }
+
+    /**
+     * Gradle compiles one changed class again, next to the classes enhanced before and to the marker, which it does not
+     * know.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void incrementalCompilation(boolean processor, @TempDir Path project) throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + (processor ? "dependencies {\n    annotationProcessor files(" + processorFiles() + ")\n}\n" : ""));
+        Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
+        write(java.resolve("Base.java"), "package demo;\n\npublic class Base {\n    long id;\n}\n");
+        write(java.resolve("Order.java"), "package demo;\n\npublic class Order extends Base {\n    int a;\n}\n");
+        Path masks = project.resolve("src/main/resources/" + ClassMasks.RESOURCE);
+        Files.createDirectories(masks.getParent());
+        write(masks, "demo.**\n");
+        Path classes = project.resolve("build/classes/java/main/demo");
+        gradle(project, CURRENT, "jar");
+        byte[] base = Files.readAllBytes(classes.resolve("Base.class"));
+
+        write(java.resolve("Order.java"), "package demo;\n\npublic class Order extends Base {\n    int b;\n}\n");
+        BuildResult result = gradle(project, CURRENT, "jar");
+
+        Assertions.assertTrue(result.getOutput().contains("Incremental compilation of"), result.getOutput());
+        Assertions.assertTrue(hasCopyConstructor(classes, "Order"), result.getOutput());
+        Assertions.assertArrayEquals(base, Files.readAllBytes(classes.resolve("Base.class")));
+        assertMarkersOfJar(project, "");
+        Assertions.assertTrue(gradle(project, CURRENT, "jar").getOutput().contains("Task :compileJava UP-TO-DATE"));
     }
 
     /**

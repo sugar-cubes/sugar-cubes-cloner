@@ -37,6 +37,8 @@ public final class MethodSpec {
 
     private final Consumer<CodeEmitter> body;
 
+    private final AnnotationSpec annotation;
+
     /**
      * Creates the method.
      *
@@ -46,10 +48,25 @@ public final class MethodSpec {
      * @param body emits the instructions
      */
     public MethodSpec(int access, String name, String descriptor, Consumer<CodeEmitter> body) {
+        this(access, name, descriptor, body, null);
+    }
+
+    /**
+     * Creates the method with an annotation, which only {@link BytecodeBackend#addMembers} writes.
+     *
+     * @param access access flags ({@link java.lang.reflect.Modifier} values)
+     * @param name method name
+     * @param descriptor method descriptor
+     * @param body emits the instructions
+     * @param annotation annotation or {@code null}
+     */
+    public MethodSpec(int access, String name, String descriptor, Consumer<CodeEmitter> body,
+        AnnotationSpec annotation) {
         this.access = access;
         this.name = name;
         this.descriptor = descriptor;
         this.body = body;
+        this.annotation = annotation;
     }
 
     /**
@@ -77,6 +94,15 @@ public final class MethodSpec {
      */
     public String getDescriptor() {
         return descriptor;
+    }
+
+    /**
+     * Returns the annotation of the method.
+     *
+     * @return annotation or {@code null}
+     */
+    public AnnotationSpec getAnnotation() {
+        return annotation;
     }
 
     /**

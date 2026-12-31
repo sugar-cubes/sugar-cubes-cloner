@@ -35,6 +35,7 @@ import com.sun.source.util.TaskEvent;
 import com.sun.source.util.TaskListener;
 
 import io.github.sugarcubes.cloner.tools.BuildBytecode;
+import io.github.sugarcubes.cloner.tools.MarkerFiles;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassFiles;
 import io.github.sugarcubes.cloner.tools.enhancement.CopyConstructorEnhancer;
 
@@ -128,6 +129,7 @@ final class ClassFileRewriter implements TaskListener {
                 bytecode.getBackend());
             if (result.getStatus() == CopyConstructorEnhancer.Status.ENHANCED) {
                 Files.write(path.get(), result.getBytes());
+                MarkerFiles.write(path.get(), result);
             }
             else if (isReportedHere(result.getStatus(), name)) {
                 warnings.accept(type, NO_COPY_CONSTRUCTOR + result.getProblem());

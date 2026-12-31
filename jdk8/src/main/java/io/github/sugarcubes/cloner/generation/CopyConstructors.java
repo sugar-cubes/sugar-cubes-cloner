@@ -15,25 +15,24 @@
  */
 package io.github.sugarcubes.cloner.generation;
 
-import java.lang.reflect.Constructor;
-import java.util.Arrays;
-import java.util.Optional;
-
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyContext;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
- * Contract of copy constructors, which the build tools of the cloner add to classes: the type of the marker
- * parameter and the methods called by the generated code.
+ * Contract of copy constructors, which the build tools and the agent of the cloner add to classes: the methods called by
+ * the generated code.
  *
- * <p>A copy constructor of class {@code C} is a synthetic constructor
- * {@code C(CopyConstructors marker, C original, CopyContext context)}, the marker is always {@code null}. It is private
- * in final classes and protected in the others, so constructors of subclasses can call it. It calls the copy
+ * <p>A copy constructor of class {@code C} is a synthetic constructor {@code C(marker, C original, Object context)}, see
+ * {@link CopyConstructor} for the marker, which is always {@code null}; the context is a {@link CopyContext}. It is
+ * private in final classes and protected in the others, so constructors of subclasses can call it. It calls the copy
  * constructor of the superclass, or the constructor without arguments of {@code Object} and then
  * {@link #register(CopyContext, Object)}; then copies the fields declared by {@code C}: primitive values as they are,
- * references by {@link #copy(CopyContext, Object, Object, Class, String, String)}. The class also gets the field
- * {@value #FIELD_COUNT}, the number of the fields copied.</p>
+ * references by {@link #copy(CopyContext, Object, Object, Class, String, String)}. The annotation of the constructor
+ * tells the version of this contract and the fields copied. {@link CopyConstructorLookup} finds the constructors.</p>
+ *
+ * <p>The build tools before 2.4.0 wrote {@code C(CopyConstructors marker, C original, CopyContext context)} without an
+ * annotation.</p>
  *
  * <p>The constructor writes final fields directly and creates the clone without {@code ReflectionFactory} or
  * {@code Unsafe}. The cloner uses it when the field policy copies all fields of the class by default.</p>
@@ -43,81 +42,13 @@ import io.github.sugarcubes.cloner.util.HotPath;
 public final class CopyConstructors {
 
     /**
-     * Internal name of this class, for the generated code.
+     * Version of the contract which this class implements. It grows when the generated code needs a method which this
+     * class has not had. Version 1 is the contract of the build tools 2.3.0, whose copy constructors have no
+     * annotation.
      */
-    public static final String INTERNAL_NAME = "io/github/sugarcubes/cloner/generation/CopyConstructors";
-
-    /**
-     * Name of the {@code private static final int} field which the build tools add with the copy constructor: the
-     * number of the instance fields which it copies. A field added to the class later, e.g. by another agent, would
-     * not be copied, so the cloner does not use the constructor then. Classes enhanced by older versions have none.
-     */
-    public static final String FIELD_COUNT = "$copiedFields";
+    public static final int CONTRACT = 2;
 
     private CopyConstructors() {
-    }
-
-    /**
-     * Returns the descriptor of the copy constructor of the class.
-     *
-     * @param internalName internal name of the class
-     * @return constructor descriptor
-     */
-    public static String descriptor(String internalName) {
-        return String.format("(L%s;L%s;Lio/github/sugarcubes/cloner/CopyContext;)V", INTERNAL_NAME, internalName);
-    }
-
-    /**
-     * Finds the copy constructor declared by the class.
-     *
-     * @param <T> type
-     * @param type class
-     * @return constructor or empty if the class has none, or if its constructors cannot be listed: a constructor has a
-     *     parameter of a class which is absent at run time, an optional dependency
-     */
-    @SuppressWarnings("unchecked")
-    public static <T> Optional<Constructor<T>> find(Class<T> type) {
-        Constructor<?>[] constructors;
-        try {
-            constructors = type.getDeclaredConstructors();
-        }
-        catch (NoClassDefFoundError e) {
-            return Optional.empty();
-        }
-        for (Constructor<?> constructor : constructors) {
-            if (Arrays.equals(constructor.getParameterTypes(), new Class<?>[] {CopyConstructors.class, type,
-                CopyContext.class})) {
-                return Optional.of((Constructor<T>) constructor);
-            }
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * Finds the copy constructor which can run: declared by the class, and by its superclasses up to {@code Object} or
-     * {@code Record}, whose copy constructors it calls. A superclass compiled again without the build tools would fail
-     * the call with {@code NoSuchMethodError}.
-     *
-     * @param <T> type
-     * @param type class
-     * @return constructor or empty if the class or a superclass has none
-     */
-    public static <T> Optional<Constructor<T>> findCallable(Class<T> type) {
-        Optional<Constructor<T>> constructor = find(type);
-        for (Class<?> superclass = type.getSuperclass(); constructor.isPresent() && !isRoot(superclass);
-            superclass = superclass.getSuperclass()) {
-            if (!find(superclass).isPresent()) {
-                return Optional.empty();
-            }
-        }
-        return constructor;
-    }
-
-    /**
-     * Tells whether the copy constructors of the subclasses of the class call its constructor without arguments.
-     */
-    private static boolean isRoot(Class<?> type) {
-        return type == null || type == Object.class || "java.lang.Record".equals(type.getName());
     }
 
     /**

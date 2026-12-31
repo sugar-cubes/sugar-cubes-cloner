@@ -191,7 +191,7 @@ cannot get a copier is copied by its fields.
 
 ### Copy constructors
 
-A copy constructor is a synthetic constructor `C(CopyConstructors marker, C original, CopyContext context)`. It calls
+A copy constructor is a synthetic constructor `C($CopyConstructor marker, C original, Object context)`. It calls
 the copy constructor of the superclass, registers the clone and copies the fields declared by its class through
 static methods of `CopyConstructors`. It writes final fields as any constructor does, so the JVM checks nothing. The
 contract is described on the page [Build tools](build-tools.md#the-copy-constructor).
@@ -202,8 +202,14 @@ The package `enhancement` adds the constructor to a class file. `ClassHierarchy`
 - the agent, when a listed class is loaded;
 - the build tools, after compilation.
 
-The cloner trusts a copy constructor only if it copies all fields of the class: the class carries the number of the
-fields it had when the constructor was written.
+The marker is an annotation type, which also annotates the constructor. The build tools add it to the package of the
+class (`MarkerClassFile` writes it), so the signature refers to no class of the cloner. The agent cannot add classes
+to a package and uses `CopyConstructor` of the package `generation`, which has the same elements.
+
+`CopyConstructorLookup` finds the constructors. The cloner trusts one only if it knows its contract and the
+constructor copies all fields of the class: the annotation tells the version of the contract and the names of the
+fields which the class had when the constructor was written. The marker tells who wrote the constructor and so which
+constructor of the superclass it calls: the superclass must have that one. Otherwise the class is copied by its fields.
 
 ### Build tools
 

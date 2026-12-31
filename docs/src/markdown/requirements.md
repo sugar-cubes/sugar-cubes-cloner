@@ -243,11 +243,18 @@ Rules:
 - A class with a copy constructor gives the same clone as the class without it.
 - Interfaces, enums, annotations and records are ignored: a record is created by its canonical constructor, also
   one to which older tools added a copy constructor. A listed class which cannot get a copy constructor is reported
-  with the reason: its superclass has none and is not `Object`, or the constructor would not fit a method. Classes which the cloner never copies, such as the singletons of Kotlin and Scala, are skipped.
+  with the reason: its superclass has none and is not `Object`, or has one of the tools before 2.4.0, or the constructor would not fit a method. Classes which the cloner never copies, such as the singletons of Kotlin and Scala, are skipped.
 - The serial form of a class does not change: its computed `serialVersionUID` is the same before and after.
 - A class is enhanced once. A second run of a tool leaves it as it is.
 - The annotation processor, the Maven plugin and the Gradle plugin give the same classes.
-- A class to which another tool adds a field after the copy constructor is copied by its fields.
+- A class to which another tool adds a field after the copy constructor, or whose field it renames, is copied by its
+  fields. So is a class whose copy constructor has lost its annotation.
+- The enhanced classes are compiled against and used without the cloner, unless they are cloned: the compiler gives no
+  warning about them, and their constructors can be listed by reflection.
+- A copy constructor is called only if the superclasses have the ones which it calls: a class and a superclass enhanced
+  by the tools of 2.3.0 and of 2.4.0 are copied by their fields.
+- A class whose copy constructor is written by build tools newer than the cloner, for a contract which the cloner does
+  not know, is copied by its fields.
 - The cloner of one version copies classes enhanced by the tools of an older version of the same major version.
 - A class too large for a copy constructor (the code of a method is limited to 64 KB) is left as it is with a
   warning.
@@ -256,6 +263,8 @@ Acceptance criteria:
 
 - The tests of the tools enhance sample classes by each tool and clone their instances
   (`CopyConstructorProcessorTest`, `EnhanceMojoTest`, `ClonerBuildPluginTest`, `MavenPluginTest`).
+- Classes enhanced by the tools are compiled against with `-Xlint:all -Werror` and used without the cloner
+  (`EnhancedLibraryTest`).
 - The enhanced classes pass the verifier of the JVM.
 
 ### Agent (F-agent) { #F-agent }

@@ -28,7 +28,8 @@ import io.github.sugarcubes.cloner.tools.enhancement.CopyConstructorEnhancer;
 /**
  * The contract of the copy constructors with the cloner of a compilation: the constructors written by these tools
  * call methods of the cloner, which a cloner older than the tools lacks. The classes would be enhanced without a
- * complaint, and their clones would fail with {@link NoSuchMethodError}; the tools refuse such a build instead.
+ * complaint and in vain: such a cloner does not find the constructors and copies the classes by their fields. The tools
+ * refuse the build instead.
  *
  * @author Maxim Butov
  */
@@ -58,8 +59,8 @@ final class ClonerContract {
         }
         String version = ClonerContract.class.getPackage().getImplementationVersion();
         return Optional.of(String.format("The cloner of the compilation (%s) is older than the build tools%s: the "
-            + "copy constructors of these tools call methods which it lacks, and clones of the enhanced classes would "
-            + "fail with NoSuchMethodError. Use the cloner of the version of the build tools or a newer one.", cloner,
+            + "copy constructors of these tools are unknown to it, it would copy the enhanced classes by their "
+            + "fields. Use the cloner of the version of the build tools or a newer one.", cloner,
             version != null ? " " + version : ""));
     }
 

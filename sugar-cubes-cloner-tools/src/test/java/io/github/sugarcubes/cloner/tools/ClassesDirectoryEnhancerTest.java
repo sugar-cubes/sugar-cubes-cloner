@@ -21,6 +21,7 @@ import java.io.ObjectStreamClass;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -65,6 +66,24 @@ class ClassesDirectoryEnhancerTest {
 
         Assertions.assertEquals(0, report.count(Status.ENHANCED));
         Assertions.assertEquals(Samples.ENHANCED.size(), report.count(Status.ALREADY_ENHANCED));
+    }
+
+    @Test
+    void markerIsWrittenOnceAndRestored(@TempDir Path dir) throws Exception {
+        Samples.copyClasses(dir);
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
+        Path marker = dir.resolve(Samples.PATH + "/$CopyConstructor.class");
+        byte[] bytes = Files.readAllBytes(marker);
+        FileTime past = FileTime.fromMillis(0);
+        Files.setLastModifiedTime(marker, past);
+
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
+        Assertions.assertEquals(past, Files.getLastModifiedTime(marker));
+
+        // a build which removes the files unknown to it, but not the enhanced classes
+        Files.delete(marker);
+        ClassesDirectoryEnhancer.enhance(dir, Samples.classpath(), Samples.MASKS, warning -> { });
+        Assertions.assertArrayEquals(bytes, Files.readAllBytes(marker));
     }
 
     @Test

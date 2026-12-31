@@ -30,10 +30,11 @@ public class Library {
     }
 
     // the parameter marks the constructor
+    @$CopyConstructor(contract = CopyConstructors.CONTRACT, fields = "name")
     @SuppressWarnings("PMD.UnusedFormalParameter")
-    protected Library(CopyConstructors marker, Library original, CopyContext context) throws Exception {
+    protected Library($CopyConstructor marker, Library original, Object context) throws Exception {
         super();
-        CopyConstructors.register(context, this);
+        CopyConstructors.register((CopyContext) context, this);
         this.name = original.name;
     }
 
