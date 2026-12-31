@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.platform;
 
+import java.lang.reflect.Field;
+
 /**
  * Kinds of types which decide how instances are copied by default.
  *
@@ -87,6 +89,15 @@ public interface TypeKinds {
      * @return {@code true} for discarded types
      */
     boolean isDiscarded(Class<?> type);
+
+    /**
+     * Tells whether the field is a cache which its object fills again when it is empty, while its value cannot be
+     * copied (the weak reference of a {@code CharsetEncoder} to a decoder): the clone gets {@code null}.
+     *
+     * @param field instance field
+     * @return {@code true} for discarded fields
+     */
+    boolean isDiscarded(Field field);
 
     /**
      * Tells whether the class is hidden (a hidden class on JDK 15+ or a lambda class): it cannot be found by name, its

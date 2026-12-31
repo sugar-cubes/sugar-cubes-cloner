@@ -843,7 +843,7 @@ class JdkZooTest {
             return signature;
         });
         SecretKey key = KeyGenerator.getInstance("AES").generateKey();
-        zoo.copied("SecretKey", () -> key);
+        zoo.shared("SecretKey", () -> key);
         zoo.copied("Cipher AES/ECB, initialized", () -> {
             Cipher cipher = Cipher.getInstance("AES/ECB/PKCS5Padding");
             cipher.init(Cipher.ENCRYPT_MODE, key);

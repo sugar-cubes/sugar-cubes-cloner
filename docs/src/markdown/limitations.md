@@ -55,9 +55,9 @@ A reference cycle through objects created from values (records, `List.of()`, `Co
 
 These are not copied, the clone references the originals: immutable values, identities of the JVM (class loaders,
 reflection objects, method handles, `ThreadLocal` and `ScopedValue` keys, file systems, ...), canonical constants
-compared by identity, arenas of native memory, loggers, `SecureRandom`, `ResourceBundle` and the objects of the cloner.
-The full list is in [JDK types](jdk-types.md). Changes made through a shared object are seen by the original and the
-clone.
+compared by identity, arenas of native memory, loggers, `SecureRandom`, `ResourceBundle`, `Preferences`, the secret keys
+of the JDK and the objects of the cloner. The full list is in [JDK types](jdk-types.md). Changes made through a shared
+object are seen by the original and the clone: `destroy()` of a secret key destroys it for both.
 
 ## What the cloner cannot detect
 
@@ -74,7 +74,8 @@ The cloner decides by types. Objects which look like plain data are copied field
   `constants()`. Share others with `singleton()` or `typeAction(..., CopyAction.ORIGINAL)`.
 - **Identity.** Every copy is a new object: `System.identityHashCode()` differs, keys of an `IdentityHashMap` are
   copies, and the clone is not registered where the original is (listeners added to a global registry, caches keyed by
-  the original object).
+  the original object). The clone of a running `javax.swing.Timer` is not in the queue of the timers: `isRunning()` is
+  `true`, but it does not fire until `restart()`.
 - **Finalizers.** Whether the clones of a class with `finalize()` are finalized depends on how they are created: those of
   `Unsafe`, the default, are not, those of `ReflectionFactory` (`Toolsets.conservative()`) and of
   [copy constructors](build-tools.md) are. A class which frees a native resource in `finalize()` leaks it in the first

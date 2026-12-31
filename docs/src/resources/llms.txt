@@ -88,7 +88,8 @@ Order clone = cloner.clone(order);
   `Character.UnicodeBlock`, `ByteOrder`, `RenderingHints.Key`, Swing `StyleConstants`, `HTML.Tag`, logging `Level`);
   arenas of native memory, segment scopes, linkers (a native `MemorySegment` is copied as a view of the same memory);
   empty arrays; also loggers (`java.util.logging`, SLF4J, Log4j, Commons Logging, JBoss Logging), `SecureRandom`,
-  `ResourceBundle` and the objects of the cloner (cloners, toolsets, copiers, policies).
+  `ResourceBundle`, `Preferences`, secret keys of the JDK (`destroy()` is seen by both) and the objects of the cloner
+  (cloners, toolsets, copiers, policies).
 - Rebuilt from copied elements: JDK lists, sets, maps, `List.of()` and similar, with the modification counter of the
   original. Records: by the canonical constructor, with the copies of the values of their fields (not of the
   accessors).

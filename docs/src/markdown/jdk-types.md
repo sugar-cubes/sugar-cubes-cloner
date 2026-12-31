@@ -39,6 +39,11 @@ Also shared, though they have state:
   in the configuration of the logging, a copy would not be configured;
 - `SecureRandom`: a copy would repeat the numbers of the original, e.g. the same keys and nonces; it is thread safe;
 - `ResourceBundle`: loaded once and cached by the JDK, e.g. the messages of a `CachedRowSet`;
+- secret keys of the JDK (`SecretKeySpec`, keys made of a password by PBKDF2 and PBE, `KerberosKey`): only `destroy()`
+  changes a key, and it destroys the key for the original and the clone. A `SecretKey` of your own or of another library
+  is copied as any object;
+- `java.util.prefs.Preferences`: a node is a view of the stored preferences, a copy would write to the same store;
+- `ObjectStreamClass`: the JDK caches the descriptors of serialized classes and compares them by identity;
 - arenas of native memory (`Arena`), the scopes of memory segments, linkers and symbol lookups: a copied arena would
   free the same memory twice. A native `MemorySegment` is copied as a view of the same memory, a heap segment with its
   array;
@@ -102,6 +107,10 @@ On OpenJ9 a `Cipher` (AES in the modes CBC and GCM, ChaCha20) and a `Signature` 
 of the operation in native memory, which a copy by fields does not reach: they are not copied, nor are the ciphers, the
 signatures and the key agreements of the provider OpenJCEPlus of IBM Semeru. On HotSpot the state is in the fields, and
 they are copied.
+
+An `ObjectOutputStream` over memory is copied with its table of the objects written before: the clone writes the copies
+of these objects as references back, as the original does. Encoders of characters, an `OutputStreamWriter` and a
+`PrintStream` over memory are copied with any charset, without the decoder which an encoder caches.
 
 A `RowSet` is copied, but a `CachedRowSet` filled by `populate()` keeps the result set it was filled from; clear it:
 `.fieldAction(rowSet.getClass(), "resultSet", CopyAction.CLEAR)`.

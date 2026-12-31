@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.platform;
 
+import java.lang.reflect.Field;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -172,6 +173,8 @@ class TypeKinds8 implements TypeKinds {
         java.security.SecureRandom.class,
         // loaded once and cached by the JDK, the cache key holds a reference
         java.util.ResourceBundle.class,
+        // cached by the JDK by class: an object stream finds the descriptors it has written by identity
+        java.io.ObjectStreamClass.class,
         // singletons and registered objects of the JVM: a copy would be another file system, package, linked call
         // site, provider or protection domain
         java.nio.file.FileSystem.class, java.nio.file.spi.FileSystemProvider.class, Package.class,
@@ -252,6 +255,8 @@ class TypeKinds8 implements TypeKinds {
         "java.lang.foreign.SymbolLookup",
         // a key, as a thread local: a copy would be another key, not bound where the original is
         "java.lang.ScopedValue",
+        // a node is a view of the store of the preferences: a copy would write to the store of the original
+        "java.util.prefs.Preferences",
         // the managed beans of the platform (MemoryMXBean, ...)
         "java.lang.management.PlatformManagedObject"
     ));
@@ -384,7 +389,16 @@ class TypeKinds8 implements TypeKinds {
 
     private static boolean isListedImmutable(Class<?> type) {
         return IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)
-            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES);
+            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES) || isSecretKey(type);
+    }
+
+    /**
+     * Tells whether instances of the class are secret keys of the providers of the JDK. Only {@code destroy()} changes
+     * a key. Keys made of a password (PBKDF2, PBE) have a cleaner on later JDKs, which wipes the password and cannot be
+     * copied; the other ones are shared as well, for one rule on all JDKs.
+     */
+    private static boolean isSecretKey(Class<?> type) {
+        return javax.crypto.SecretKey.class.isAssignableFrom(type) && ClassUtils.isJdkClass(type);
     }
 
     private static boolean isListedRuntime(Class<?> type) {
@@ -469,6 +483,13 @@ class TypeKinds8 implements TypeKinds {
     @Override
     public boolean isDiscarded(Class<?> type) {
         return kinds.get(type) == Kind.DISCARDED;
+    }
+
+    @Override
+    public boolean isDiscarded(Field field) {
+        // encoders of UTF-16, UTF-32 and others check a replacement by a decoder, also the default one
+        return field.getDeclaringClass() == java.nio.charset.CharsetEncoder.class
+            && field.getType() == java.lang.ref.WeakReference.class;
     }
 
     @Override

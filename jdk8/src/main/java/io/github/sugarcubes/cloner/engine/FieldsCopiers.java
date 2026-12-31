@@ -27,6 +27,7 @@ import io.github.sugarcubes.cloner.Toolset;
 import io.github.sugarcubes.cloner.TwoPhaseObjectCopier;
 import io.github.sugarcubes.cloner.generation.CopierGenerator;
 import io.github.sugarcubes.cloner.generation.GeneratedFieldsCopier;
+import io.github.sugarcubes.cloner.platform.JdkPlatform;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.spi.InstanceAllocatorFactory;
 import io.github.sugarcubes.cloner.util.Lazy;
@@ -151,7 +152,13 @@ final class FieldsCopiers {
         // values of immutable final types are copied as is, without asking the context
         CopyPolicy<Field> effective = field -> {
             CopyAction action = policy.getAction(field);
-            return action == CopyAction.DEFAULT && sharesValues.test(field.getType()) ? CopyAction.ORIGINAL : action;
+            if (action != CopyAction.DEFAULT) {
+                return action;
+            }
+            if (JdkPlatform.current().typeKinds().isDiscarded(field)) {
+                return CopyAction.CLEAR;
+            }
+            return sharesValues.test(field.getType()) ? CopyAction.ORIGINAL : action;
         };
         // values of fields and cleared primitive fields are written by the copier by fields
         boolean generatable = Arrays.stream(model.getFields()).noneMatch(field -> fieldValues.valueOf(field) != null
