@@ -27,6 +27,23 @@ which JVM options matter.
 
 28 is the early access build, its release is planned for March 2027.
 
+### Value classes of JDK 28
+
+Do not use the default toolset on JDK 28 with `--enable-preview`. The preview of value classes (JEP 401) makes
+`Integer`, `Long`, `LocalDate`, `Optional` and other classes of the JDK value classes, and the JVM may keep their
+values right in the fields of an object, not as references. `Unsafe` reads and writes such a field as a reference: the
+clone of an object with a field like `final Integer id` or `final LocalDate date` gets `null` or a wrong value in it
+without an error, or the JVM crashes. Without `--enable-preview` the clones are right.
+
+If you try the preview, choose one of these:
+
+- `Toolsets.conservative()`, which accesses fields by reflection, see [Toolsets](toolsets.md);
+- `-XX:+UnlockDiagnosticVMOptions -XX:-UseFieldFlattening`, in this order: the JVM keeps references in all fields.
+
+With both an object of a value class which is copied by its fields, e.g. an `Optional`, is still refused with a
+`ClonerException`: the JVM lets nobody write the fields of a value object. Share such a type if its values may be
+shared (`typeAction(Optional.class, CopyAction.ORIGINAL)`) or give it a [copier](configuration.md#custom-copiers).
+
 ## Warnings
 
 On JDK 24+ with the default toolset the JVM warns once:
