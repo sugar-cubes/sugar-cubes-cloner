@@ -325,7 +325,7 @@ abstract class CloneSlot {
      * Remembers a postponed object which needs this one.
      *
      * @param slot slot of the postponed object
-     * @return {@code false} if the clone of this object exists already
+     * @return {@code false} if the clone of this object exists already, or never will
      */
     boolean awaitedBy(CloneSlot slot) {
         if (clone != null) {

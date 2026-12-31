@@ -397,7 +397,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @throws Exception if copying fails
      */
     void completeSlotOfWalk(CloneSlot slot) throws Exception {
-        while (!slot.isCompleted()) {
+        while (!slot.isCompleted() && !isNeverCreated(slot)) {
             if (runSecondPhase(slot, slot.original)) {
                 continue;
             }
@@ -457,7 +457,7 @@ public abstract class AbstractCopyContext implements CopyContext {
         for (int k = 0; k < walk.slots.size(); k++) {
             CloneSlot slot = walk.slots.get(k);
             if (!slot.isCompleted()) {
-                completeSlot(slot);
+                completeUnlessNeverCreated(slot);
             }
             if (walk.walksReferences(k)) {
                 walk.from = k;
@@ -465,6 +465,32 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
         }
         walk.markDeeplyCompleted();
+    }
+
+    /**
+     * Completes the object met by a walk unless its creation has failed or fails meanwhile, see
+     * {@link #isNeverCreated(CloneSlot)}.
+     */
+    private void completeUnlessNeverCreated(CloneSlot slot) throws Exception {
+        try {
+            completeSlot(slot);
+        }
+        catch (DependencyFailedException e) {
+            if (!isNeverCreated(slot)) {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Tells whether the object has no clone and never gets one: its creation has failed. If the copy goes on, a copier
+     * of the user has caught the failure, and no object of the clone references it.
+     *
+     * @param slot slot
+     * @return {@code true} if the creation has failed
+     */
+    static boolean isNeverCreated(CloneSlot slot) {
+        return slot.isFailed() && !slot.isCreated();
     }
 
     /**
@@ -555,6 +581,9 @@ public abstract class AbstractCopyContext implements CopyContext {
             CloneSlot slot = slots.get(index);
             if (slot.isCompleted()) {
                 return true;
+            }
+            if (isNeverCreated(slot)) {
+                return false;
             }
             notDeep.set(index);
             ValuesDriver driver = getDriver();
@@ -750,6 +779,16 @@ public abstract class AbstractCopyContext implements CopyContext {
     abstract void scheduleCreation(CloneSlot slot) throws Exception;
 
     /**
+     * Schedules the creation of a postponed object after everything else.
+     *
+     * @param slot slot of the object, which nobody has started
+     * @throws Exception if copying fails
+     */
+    void scheduleLast(CloneSlot slot) throws Exception {
+        scheduleCreation(slot);
+    }
+
+    /**
      * Creates the postponed object, unless it is created already or has to be postponed again.
      *
      * @param slot slot of the object
@@ -757,6 +796,10 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @throws Exception if copying fails
      */
     Object createPostponed(CloneSlot slot) throws Exception {
+        if (isNeverCreated(slot)) {
+            // what needed it before has caught the failure
+            return null;
+        }
         try {
             copy(slot.original);
         }
@@ -781,14 +824,14 @@ public abstract class AbstractCopyContext implements CopyContext {
 
     /**
      * After the copy all postponed objects are created, or they wait for each other: a reference cycle whose every
-     * object needs another one ready.
+     * object needs another one ready. The failure of one which was not created for another reason has been caught.
      */
     private synchronized void checkPostponed() {
         if (postponed == null) {
             return;
         }
         for (CloneSlot slot : postponed) {
-            if (!slot.isCreated()) {
+            if (!slot.isCreated() && !slot.isFailed()) {
                 throw cycle(slot.original);
             }
         }
@@ -982,13 +1025,32 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * The creation of the object has failed. If its copier has registered the clone, other objects may reference it.
      */
-    private Exception failedToCreate(ObjectCopier<?> copier, CloneSlot slot, Throwable e) {
+    private Exception failedToCreate(ObjectCopier<?> copier, CloneSlot slot, Throwable e) throws Exception {
         Throwable failure = copier instanceof ConstructorCopier ? explain(slot, e) : e;
         failure(slot.original, failure);
         if (slot.isCreated() && !slot.isCompleted()) {
             leftIncomplete(slot.original, failure);
         }
+        releaseFailed(slot);
         return toException(failure);
+    }
+
+    /**
+     * The object is never created: the objects which wait for its clone by a hole fail, the postponed ones, if the copy
+     * goes on, ask for it again and learn of the failure as if they had asked now.
+     */
+    private void releaseFailed(CloneSlot slot) throws Exception {
+        failSubscriptions(slot.release(false));
+        if (slot.isWaitedByWalk()) {
+            doneForWalk(slot);
+        }
+        for (CloneSlot waiting : slot.takePostponed()) {
+            waiting.holeFilled(slot);
+            if (waiting.isWaitedByWalk()) {
+                doneForWalk(waiting);
+            }
+            scheduleLast(waiting);
+        }
     }
 
     /**
@@ -1208,9 +1270,10 @@ public abstract class AbstractCopyContext implements CopyContext {
      * The object created from values without recursion is not created: the objects waiting for it fail.
      *
      * @param slot slot started by {@link #startFromValues(Object)}
+     * @throws Exception if the objects waiting for it cannot be scheduled
      */
-    void failedFromValues(CloneSlot slot) {
-        failSubscriptions(slot.release(false));
+    void failedFromValues(CloneSlot slot) throws Exception {
+        releaseFailed(slot);
     }
 
     @HotPath
@@ -1491,11 +1554,14 @@ public abstract class AbstractCopyContext implements CopyContext {
 
     /**
      * Returns the clone of the object given to {@code clone()}, which was postponed, or {@code null} if it is copied
-     * to {@code null}.
+     * to {@code null}. A copier of the user may have caught its failure.
      */
     @SuppressWarnings("unchecked")
     private <T> T clonePostponed(T object) {
         CloneSlot slot = slotOf(object);
+        if (slot != null && !slot.isCreated()) {
+            throw failed(object);
+        }
         return slot != null ? (T) slot.getClone() : null;
     }
 

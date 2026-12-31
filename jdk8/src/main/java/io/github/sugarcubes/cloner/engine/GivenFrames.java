@@ -152,10 +152,4 @@ final class GivenFrames {
         return deferred.values();
     }
 
-    void clear() {
-        deferred.clear();
-        order.clear();
-        waiting.clear();
-    }
-
 }

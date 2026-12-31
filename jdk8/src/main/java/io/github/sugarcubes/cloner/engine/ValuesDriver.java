@@ -245,16 +245,28 @@ final class ValuesDriver {
         ValuesDriver driver = new ValuesDriver(context);
         context.setDriver(driver);
         try {
-            return (T) driver.run(root);
+            return (T) driver.runAll(root);
         }
         finally {
-            try {
-                driver.rest.create();
-            }
-            finally {
-                context.setDriver(null);
-            }
+            context.setDriver(null);
+            driver.rest.leave();
         }
+    }
+
+    /**
+     * Creates the object for which the driver was started, then the rest, also if the object is postponed.
+     */
+    private Object runAll(Frame root) throws Exception {
+        Object clone;
+        try {
+            clone = run(root);
+        }
+        catch (AbstractCopyContext.PostponedException e) {
+            rest.create();
+            throw e;
+        }
+        rest.create();
+        return clone;
     }
 
     /**
@@ -587,27 +599,34 @@ final class ValuesDriver {
     }
 
     /**
-     * The objects of the frames are not created: the objects waiting for them fail. The holders of an uncopyable
-     * object are the objects of the frames, the innermost first, as by the recursion.
+     * The copying of a component of the frame on top has failed, or the creation of its object: the objects of the
+     * frames of the run are not created, the objects waiting for them fail. The objects not started are not concerned.
+     * The frames below, of an outer run, go on if a copier of the user between catches the failure.
+     *
+     * <p>The holders of an uncopyable object are the objects of the frames, the innermost first, as by the
+     * recursion.</p>
      */
-    private void failed(Frame root, Throwable e) {
-        Frame top = frames.peek();
-        context.failure((top != null ? top : root).original, e);
+    private void failed(Frame root, Throwable e) throws Exception {
+        Frame top = root.done ? root : frames.peek();
+        context.failure(top.original, e);
         context.forgetWalks();
-        for (Frame frame; (frame = frames.poll()) != null; ) {
-            if (frame.slot != null && !frame.done) {
-                frame.done = true;
+        for (Frame frame = null; frame != root && !root.done; ) {
+            frame = frames.pop();
+            if (frame.done) {
+                continue;
+            }
+            if (!frame.started) {
+                rest.giveBack(frame);
+                continue;
+            }
+            frame.done = true;
+            if (frame.slot != null) {
                 if (e instanceof UncopyableObjectException) {
                     ((UncopyableObjectException) e).addHolder(frame.original.getClass());
                 }
                 context.failedFromValues(frame.slot);
             }
         }
-        for (Frame frame : given.notActive()) {
-            context.failedFromValues(frame.slot);
-        }
-        given.clear();
-        rest.clear();
     }
 
 }

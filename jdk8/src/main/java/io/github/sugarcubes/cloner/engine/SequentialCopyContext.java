@@ -39,12 +39,6 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     private final Deque<Object> queue = new ArrayDeque<>();
 
     /**
-     * Slots of the postponed objects which may be created now and which nothing has needed yet, {@code null} until the
-     * first one.
-     */
-    private Deque<CloneSlot> postponed;
-
-    /**
      * Poll method for {@link #queue}.
      * Depending on traversal algorithm can be {@link Deque#pollLast()} or {@link Deque#pollFirst()}.
      */
@@ -131,7 +125,7 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
                 run(next);
             }
         }
-        while (createdPostponed());
+        while (createdLast());
     }
 
     /**
@@ -141,19 +135,7 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
      */
     @Override
     void scheduleCreation(CloneSlot slot) {
-        if (postponed == null) {
-            postponed = new ArrayDeque<>();
-        }
-        postponed.add(slot);
-    }
-
-    private boolean createdPostponed() throws Exception {
-        CloneSlot slot = postponed != null ? postponed.poll() : null;
-        if (slot == null) {
-            return false;
-        }
-        createPostponed(slot);
-        return true;
+        scheduleLast(slot);
     }
 
     @HotPath

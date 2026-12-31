@@ -245,6 +245,7 @@ final class Regions {
      */
     void forget() {
         failures++;
+        known.keySet().forEach(CloneSlot::notWaitedByWalk);
         known.clear();
         visited.clear();
         pending.clear();
@@ -428,6 +429,11 @@ final class Regions {
         if (region.expanded || slot.isWaitedByWalk()) {
             return null;
         }
+        if (AbstractCopyContext.isNeverCreated(slot)) {
+            // nothing to complete
+            region.expanded = true;
+            return null;
+        }
         if (!slot.isCreated() || slot.isBusyByCurrentThread()) {
             return waitFor(region);
         }
@@ -549,11 +555,13 @@ final class Regions {
         for (int k = component.first; k < visited.size(); k++) {
             Region region = visited.get(k);
             if (region.slot != null) {
-                if (!region.slot.isCompleted()) {
+                known.remove(region.slot);
+                if (region.slot.isCompleted()) {
+                    region.slot.deeplyCompleted();
+                }
+                else if (!AbstractCopyContext.isNeverCreated(region.slot)) {
                     throw Checks.mustNotHappen();
                 }
-                region.slot.deeplyCompleted();
-                known.remove(region.slot);
             }
             else {
                 for (Region part : region.parts) {

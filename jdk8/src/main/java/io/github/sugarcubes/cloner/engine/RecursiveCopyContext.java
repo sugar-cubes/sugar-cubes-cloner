@@ -113,6 +113,9 @@ public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
 
     @Override
     public void complete() throws Throwable {
+        while (createdLast()) {
+            // the next one
+        }
     }
 
 }

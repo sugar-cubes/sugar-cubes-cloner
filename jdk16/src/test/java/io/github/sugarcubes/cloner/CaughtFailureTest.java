@@ -320,6 +320,56 @@ class CaughtFailureTest {
     }
 
     /**
+     * What the holder references is completed for the record above it: the object which was not created does not matter.
+     * On both sides of the depth from which records are created without recursion.
+     */
+    @ParameterizedTest
+    @EnumSource(CloningMode.class)
+    void holderInRecords(CloningMode mode) {
+        for (boolean optionalFirst : new boolean[] {true, false}) {
+            Cloner cloner = builder(mode).copier(Holder.class, catching(optionalFirst)).build();
+            for (int depth : new int[] {1, 10, 63, 64, 65, 66, 200}) {
+                String name = "optional first " + optionalFirst + ", depth " + depth;
+                Part part = new Part("inner");
+                Holder holder = new Holder(new Pair("left", new Thread()), part);
+                for (Object component : new Object[] {holder, new Ref(holder), List.of(part, holder),
+                    new Object[] {holder, new Ref(holder)}}) {
+                    Object nested = component;
+                    for (int k = 0; k < depth; k++) {
+                        nested = new Pair(nested, part);
+                    }
+
+                    Object[] clone = Assertions.assertDoesNotThrow(
+                        () -> cloner.clone(new Object[] {holder, nestedOnce(component), part}), name);
+                    assertCopiedWithoutOptional((Holder) clone[0], (Part) clone[2], name);
+
+                    Object original = nested;
+                    Object result = Assertions.assertDoesNotThrow(() -> cloner.clone(original), name);
+                    Part copy = (Part) ((Pair) result).right;
+                    for (int k = 0; k < depth; k++) {
+                        Assertions.assertSame(copy, ((Pair) result).right, name);
+                        result = ((Pair) result).left;
+                    }
+                    if (component == holder) {
+                        assertCopiedWithoutOptional((Holder) result, copy, name);
+                    }
+                }
+            }
+        }
+    }
+
+    private static Pair nestedOnce(Object component) {
+        return new Pair(component, "right");
+    }
+
+    private static void assertCopiedWithoutOptional(Holder clone, Part part, String name) {
+        Assertions.assertEquals(NOT_COPIED, clone.optional, name);
+        Assertions.assertSame(part, clone.other, name);
+        Assertions.assertEquals("inner", part.middle, name);
+        Assertions.assertEquals(List.of("last"), part.last, name);
+    }
+
+    /**
      * The copier which fails has asked for an object whose fields wait to be copied then.
      */
     @ParameterizedTest

@@ -158,7 +158,8 @@ final class ConcurrentCloneSlot extends CloneSlot {
 
     @Override
     synchronized boolean awaitedBy(CloneSlot slot) {
-        boolean awaited = super.awaitedBy(slot);
+        // it may have failed meanwhile in another thread, which then has taken those who wait
+        boolean awaited = !super.isFailed() && super.awaitedBy(slot);
         publish();
         return awaited;
     }

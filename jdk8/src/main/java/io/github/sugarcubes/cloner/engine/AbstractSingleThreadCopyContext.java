@@ -15,6 +15,8 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Map;
 import java.util.function.Predicate;
 
@@ -209,6 +211,35 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
         if (regions != null) {
             regions.forget();
         }
+    }
+
+    /**
+     * Slots of the postponed objects which are created when nothing else is left to do, unless something needs them
+     * before, {@code null} until the first one.
+     */
+    private Deque<CloneSlot> last;
+
+    @Override
+    void scheduleLast(CloneSlot slot) {
+        if (last == null) {
+            last = new ArrayDeque<>();
+        }
+        last.add(slot);
+    }
+
+    /**
+     * Creates the next object of {@link #scheduleLast(CloneSlot)}.
+     *
+     * @return {@code false} if there is none
+     * @throws Exception if copying fails
+     */
+    boolean createdLast() throws Exception {
+        CloneSlot slot = last != null ? last.poll() : null;
+        if (slot == null) {
+            return false;
+        }
+        createPostponed(slot);
+        return true;
     }
 
     @HotPath

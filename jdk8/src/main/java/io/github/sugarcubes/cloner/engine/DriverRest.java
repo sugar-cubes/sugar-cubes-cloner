@@ -92,10 +92,19 @@ final class DriverRest {
     }
 
     /**
-     * After a failure.
+     * After a failure the driver ends before it has created everything: a copier of the user may catch the failure, then
+     * the copy goes on, and the objects left are created at its end.
+     *
+     * @throws Exception if copying fails
      */
-    void clear() {
-        postponed.clear();
+    void leave() throws Exception {
+        for (Frame frame : given.notActive()) {
+            frame.slot.postpone(null);
+            context.scheduleLast(frame.slot);
+        }
+        for (CloneSlot slot : postponed) {
+            context.scheduleLast(slot);
+        }
     }
 
 }
