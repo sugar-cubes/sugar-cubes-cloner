@@ -74,7 +74,7 @@ plugin. Enhancing is idempotent: combined with the processor, a plugin finds the
   Maven ${versions.maven.oldest}, ${versions.maven.latest} and ${versions.maven.next}.
 * Gradle plugin `io.github.sugar-cubes.cloner`: enhances the classes of every source set after `compileJava`,
   `compileKotlin`, `compileScala` and `compileGroovy` and passes the masks to the processor if it is on the processor
-  path. Gradle 4.9 and newer, tested with Gradle ${versions.gradle.api}, ${versions.gradle.kotlin1},
+  path of `compileJava`. Gradle 4.9 and newer, tested with Gradle ${versions.gradle.api}, ${versions.gradle.kotlin1},
   ${versions.gradle.scala.groovy} and ${gradle.version}.
 
 The tools run on JDK 8 and newer and do not depend on the cloner: the plugins bring only the tools and ASM into the

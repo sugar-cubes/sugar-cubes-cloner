@@ -25,6 +25,7 @@ import java.util.jar.JarFile;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
+import javax.tools.ToolProvider;
 
 import org.gradle.testkit.runner.BuildResult;
 import org.gradle.testkit.runner.GradleRunner;
@@ -291,6 +292,108 @@ class ClonerBuildPluginTest {
     }
 
     /**
+     * Ways to run the processor of the cloner or not: the build script, and whether the masks are passed to it.
+     */
+    static Stream<Arguments> processors() {
+        String others = "    annotationProcessor files('processors')\n";
+        String cloners = "    annotationProcessor files(" + processorFiles() + ")\n";
+        String options = "tasks.named('compileJava') {\n    options.compilerArgs += ";
+        return Stream.of(
+            Arguments.of(CURRENT, "", false),
+            Arguments.of(CURRENT, "dependencies {\n" + others + "}\n", false),
+            Arguments.of(CURRENT, "dependencies {\n" + cloners + "}\n", true),
+            Arguments.of(CURRENT, "dependencies {\n" + others + cloners + "}\n", true),
+            // on the compile classpath only: Gradle 5+ does not run it
+            Arguments.of(CURRENT, "dependencies {\n" + others + "    compileOnly files(" + processorFiles() + ")\n}\n",
+                false),
+            // the only processor which runs is named, by a GString
+            Arguments.of(CURRENT, "dependencies {\n" + others + cloners + "}\ndef other = 'other.OtherProcessor'\n"
+                + options + "['-processor', \"${other}\"]\n}\n", false),
+            Arguments.of(OLDEST, "dependencies {\n" + others + "}\n", false),
+            Arguments.of(OLDEST, "dependencies {\n" + others + cloners + "}\n", true),
+            // Gradle 4 runs the processors of the compile classpath
+            Arguments.of(OLDEST, "dependencies {\n    compileOnly files('processors')\n}\n", false),
+            Arguments.of(OLDEST, "dependencies {\n    compileOnly files(" + processorFiles() + ")\n}\n", true));
+    }
+
+    /**
+     * {@code javac} warns of an option which no processor knows, an error here: the option of the processor of the
+     * cloner is passed only if it runs.
+     */
+    @ParameterizedTest
+    @MethodSource("processors")
+    void optionIsPassedToProcessorOfCloner(String gradleVersion, String script, boolean passed, @TempDir Path project)
+        throws Exception {
+        writeStrictProject(project, script);
+
+        BuildResult result = gradle(project, gradleVersion, "compileJava");
+
+        String report = passed ? "Copy constructors: 0 enhanced, 1 already enhanced, 0 skipped"
+            : "Copy constructors: 1 enhanced, 0 already enhanced, 0 skipped";
+        // without the masks the processor of the cloner leaves the class to the plugin
+        Assertions.assertTrue(result.getOutput().contains(report), result.getOutput());
+    }
+
+    /**
+     * The processor path is looked at when the task runs, also if the task comes from the configuration cache.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void configurationCache(boolean processor, @TempDir Path project) throws Exception {
+        // set after the plugin has configured the task
+        writeStrictProject(project, "dependencies {\n    annotationProcessor files('processors')\n}\n"
+            + (processor ? "tasks.named('compileJava') {\n    options.annotationProcessorPath = "
+                + "files('processors', " + processorFiles() + ")\n}\n" : ""));
+        String report = processor ? "Copy constructors: 0 enhanced, 1 already enhanced, 0 skipped"
+            : "Copy constructors: 1 enhanced, 0 already enhanced, 0 skipped";
+
+        BuildResult stored = gradle(project, CURRENT, "compileJava", "--configuration-cache");
+        write(project.resolve("src/main/java/demo/Order.java"), "package demo;\n\npublic class Order {\n    int b;\n}\n");
+        BuildResult reused = gradle(project, CURRENT, "compileJava", "--configuration-cache");
+
+        Assertions.assertTrue(stored.getOutput().contains(report), stored.getOutput());
+        Assertions.assertTrue(reused.getOutput().contains("Reusing configuration cache"), reused.getOutput());
+        Assertions.assertTrue(reused.getOutput().contains(report), reused.getOutput());
+    }
+
+    /**
+     * A project compiled with all warnings as errors, and a processor of somebody else in the directory
+     * {@code processors}.
+     */
+    private static void writeStrictProject(Path project, String script) throws Exception {
+        write(project.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        write(project.resolve("build.gradle"), "plugins {\n    id 'java'\n    id 'io.github.sugar-cubes.cloner'\n}\n"
+            + "tasks.withType(JavaCompile) {\n    options.compilerArgs += ['-Xlint:all', '-Werror']\n}\n" + script);
+        Path java = Files.createDirectories(project.resolve("src/main/java/demo"));
+        write(java.resolve("Order.java"), "package demo;\n\npublic class Order {\n    int a;\n}\n");
+        Path masks = project.resolve("src/main/resources/" + ClassMasks.RESOURCE);
+        Files.createDirectories(masks.getParent());
+        write(masks, "demo.**\n");
+        Path processors = Files.createDirectories(project.resolve("processors"));
+        Path source = project.resolve("OtherProcessor.java");
+        write(source, String.join("\n",
+            "package other;",
+            "import java.util.*;",
+            "import javax.annotation.processing.*;",
+            "import javax.lang.model.SourceVersion;",
+            "import javax.lang.model.element.TypeElement;",
+            "public class OtherProcessor extends AbstractProcessor {",
+            "    @Override public Set<String> getSupportedAnnotationTypes() { return Collections.singleton(\"*\"); }",
+            "    @Override public SourceVersion getSupportedSourceVersion() { return SourceVersion.latest(); }",
+            "    @Override public boolean process(Set<? extends TypeElement> types, RoundEnvironment round) {",
+            "        return false;",
+            "    }",
+            "}",
+            ""));
+        // the oldest Gradle runs it on JDK 8
+        Assertions.assertEquals(0, ToolProvider.getSystemJavaCompiler().run(null, null, null, "--release", "8",
+            "-Xlint:-options", "-proc:none", "-d", processors.toString(), source.toString()));
+        Path services = processors.resolve("META-INF/services/javax.annotation.processing.Processor");
+        Files.createDirectories(services.getParent());
+        write(services, "# somebody else\nother.OtherProcessor\n");
+    }
+
+    /**
      * A compile task of another language with {@code getDestinationDir()} only, as in the Kotlin Gradle plugin before
      * 1.7: the classes are copied from a directory.
      */
@@ -367,13 +470,14 @@ class ClonerBuildPluginTest {
     }
 
     /**
-     * Runs the task in the Gradle version: the current one on the JDK of the tests, the old ones on JDK 8.
+     * Runs the tasks in the Gradle version: the current one on the JDK of the tests, the old ones on JDK 8.
      */
-    private static BuildResult gradle(Path project, String gradleVersion, String task) throws IOException {
+    private static BuildResult gradle(Path project, String gradleVersion, String... tasks) throws IOException {
         GradleRunner runner = GradleRunner.create()
             .withProjectDir(project.toFile())
             .withPluginClasspath(pluginClasspath())
-            .withArguments(task, "--info", "--stacktrace");
+            .withArguments(Stream.concat(Stream.of(tasks), Stream.of("--info", "--stacktrace"))
+                .collect(Collectors.toList()));
         if (!CURRENT.equals(gradleVersion)) {
             write(project.resolve("gradle.properties"), "org.gradle.java.home="
                 + System.getProperty("cloner.jdk8").replace('\\', '/') + "\n");

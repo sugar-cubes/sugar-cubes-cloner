@@ -20,10 +20,10 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.Callable;
 import java.util.stream.Collectors;
 
 import org.gradle.api.Action;
@@ -39,12 +39,11 @@ import org.gradle.api.tasks.SourceSet;
 import org.gradle.api.tasks.SourceSetContainer;
 import org.gradle.api.tasks.compile.AbstractCompile;
 import org.gradle.api.tasks.compile.JavaCompile;
-import org.gradle.process.CommandLineArgumentProvider;
+import org.gradle.util.GradleVersion;
 
 import io.github.sugarcubes.cloner.tools.BuildToolsException;
 import io.github.sugarcubes.cloner.tools.ClassesDirectoryEnhancer;
 import io.github.sugarcubes.cloner.tools.enhancement.ClassMasks;
-import io.github.sugarcubes.cloner.tools.processor.CopyConstructorProcessor;
 
 /**
  * Gradle plugin {@code io.github.sugar-cubes.cloner}: after the compilation of every source set adds copy constructors
@@ -102,7 +101,11 @@ public class ClonerBuildPlugin implements Plugin<Project> {
 
     private static void configureJava(Project project, JavaCompile task, SourceSet sourceSet) {
         FileCollection masks = inputMasks(project, task, sourceSet);
-        task.getOptions().getCompilerArgumentProviders().add(new TargetsArgument(masks));
+        // Gradle 4 takes the processors from the compile classpath if the processor path is empty
+        FileCollection defaultPath = GradleVersion.current().compareTo(GradleVersion.version("5.0")) < 0
+            ? project.files((Callable<FileCollection>) task::getClasspath) : project.files();
+        task.getOptions().getCompilerArgumentProviders()
+            .add(new TargetsArgument(masks, task.getOptions(), defaultPath));
         // the classpath of the task when it runs: the Kotlin plugin replaces it, adding the Kotlin classes
         task.doLast(new EnhanceAction(masks, null, ""));
     }
@@ -119,28 +122,6 @@ public class ClonerBuildPlugin implements Plugin<Project> {
         // the Kotlin compile task is not an AbstractCompile
         task.doLast(new EnhanceAction(masks, task instanceof AbstractCompile ? null : sourceSet.getCompileClasspath(),
             language.substring(0, 1).toUpperCase(Locale.ROOT) + language.substring(1)));
-    }
-
-    /**
-     * Passes the masks files to the annotation processor, if it is on the processor path.
-     */
-    private static final class TargetsArgument implements CommandLineArgumentProvider {
-
-        private final FileCollection masks;
-
-        TargetsArgument(FileCollection masks) {
-            this.masks = masks;
-        }
-
-        @Override
-        public Iterable<String> asArguments() {
-            if (masks.isEmpty()) {
-                return Collections.emptyList();
-            }
-            return Collections.singletonList(String.format("-A%s=%s", CopyConstructorProcessor.TARGETS_FILE,
-                masks.getAsPath()));
-        }
-
     }
 
     /**
