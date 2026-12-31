@@ -81,11 +81,40 @@ Dispatchers are Kotlin objects and are shared.
 
 - Case classes and ordinary classes are copied by their fields, including `val` (final fields). No constructors run.
 - Immutable collections (`List`, `Vector`, `Map`, `Set`, `TreeMap`, ...) and mutable ones are copied with their
-  elements; the copies work as the originals do.
+  elements; the copies work as the originals do, except hash tables whose keys have no `equals()` and `hashCode()` of
+  their own, see [Hash tables of Scala](#hash-tables-of-scala).
 - Functions are lambdas of the JVM and are handled as Java lambdas, see [JDK types](jdk-types.md#lambdas): a function
   which captures values gets their copies.
 - A `lazy val` is copied with its state: an evaluated value stays, an unevaluated one is computed by the clone.
 - Values of an `Enumeration` are copied and equal the originals, so `match` works with them.
+
+### Hash tables of Scala
+
+`HashMap`, `HashSet` (immutable and mutable), `LinkedHashMap` and `TrieMap` are copied by their fields, with the places
+which the originals gave to the keys. Keys with `equals()` and `hashCode()` by their values, e.g. strings and case
+classes of such values, are found in the clone. The copy of a key hashed by identity has another hash code: iteration
+gives it, a lookup does not find it. An immutable `Map` or `Set` of up to 4 elements has no hash table and finds all.
+
+Set a copier which builds the table from the copies, here for the immutable `HashMap` of Scala 2.13 and 3:
+
+```scala
+import scala.collection.immutable.HashMap
+
+class HashMapCopier extends ObjectCopier[HashMap[AnyRef, AnyRef]] {
+
+  override def copy(original: HashMap[AnyRef, AnyRef], context: CopyContext): HashMap[AnyRef, AnyRef] =
+    context.register(original.map { case (key, value) =>
+      (context.copyComplete(key), context.copyComplete(value))
+    })
+
+}
+
+val cloner = Cloners.builder()
+  .copier(classOf[HashMap[_, _]], new HashMapCopier)
+  .build()
+```
+
+The other remedies are the same as for [the tables of other libraries](limitations.md#hash-tables-of-libraries).
 
 ### Scala objects
 

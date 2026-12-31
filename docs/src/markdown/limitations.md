@@ -76,6 +76,10 @@ The cloner decides by types. Objects which look like plain data are copied field
   copies, and the clone is not registered where the original is (listeners added to a global registry, caches keyed by
   the original object). The clone of a running `javax.swing.Timer` is not in the queue of the timers: `isRunning()` is
   `true`, but it does not fire until `restart()`.
+- **Hash tables of libraries.** A key without its own `equals()` and `hashCode()` is hashed by identity, so its copy has
+  another hash code. The tables of the JDK are [rebuilt](jdk-types.md#rebuilt-collections) for the copies of their
+  keys, those of other libraries are copied by their fields: iteration gives all the entries, but a lookup finds few
+  of the keys or none. See [Hash tables of libraries](#hash-tables-of-libraries).
 - **Finalizers.** Whether the clones of a class with `finalize()` are finalized depends on how they are created: those of
   `Unsafe`, the default, are not, those of `ReflectionFactory` (`Toolsets.conservative()`) and of
   [copy constructors](build-tools.md) are. A class which frees a native resource in `finalize()` leaks it in the first
@@ -88,6 +92,59 @@ The cloner decides by types. Objects which look like plain data are copied field
   often a marker compared by identity (a `Throwable` keeps one until its stack trace is built). An object which
   synchronizes on its own `new Object[0]` then shares the lock with its clone. Give such a field a new value with
   `fieldValue(...)` in the configuration, e.g. `.fieldValue(Counter.class, "lock", () -> new Object[0])`.
+
+## Hash tables of libraries
+
+Collections with hash tables of their own, e.g. `ImmutableMap`, `ImmutableSet` and `HashBiMap` of Guava, `HashMap` and
+`HashSet` of [Scala](languages.md#scala-classes), do not find keys hashed by identity in the clone. Keys with
+`equals()` and `hashCode()` by their values (strings, numbers, records of such values) are found, and so are all keys
+of the collections which keep them in a table of the JDK, as `HashMultimap` of Guava does.
+
+Give the class of the keys `equals()` and `hashCode()`, or share the keys if they need no copies
+(`typeAction(Key.class, CopyAction.ORIGINAL)`), or set a [copier](configuration.md#custom-copiers) which builds the
+collection from the copies:
+
+```java
+public class ImmutableMapCopier implements ObjectCopier<ImmutableMap<Object, Object>> {
+
+    @Override
+    public ImmutableMap<Object, Object> copy(ImmutableMap<Object, Object> original, CopyContext context)
+            throws Exception {
+        ImmutableMap.Builder<Object, Object> builder = ImmutableMap.builder();
+        for (Map.Entry<Object, Object> entry : original.entrySet()) {
+            builder.put(context.copyComplete(entry.getKey()), context.copyComplete(entry.getValue()));
+        }
+        return context.register(builder.build());
+    }
+
+}
+
+public class HashBiMapCopier extends TwoPhaseObjectCopier<HashBiMap<Object, Object>> {
+
+    @Override
+    public HashBiMap<Object, Object> allocate(HashBiMap<Object, Object> original) {
+        return HashBiMap.create();
+    }
+
+    @Override
+    public void deepCopy(HashBiMap<Object, Object> original, HashBiMap<Object, Object> clone, CopyContext context)
+            throws Exception {
+        for (Map.Entry<Object, Object> entry : original.entrySet()) {
+            clone.put(context.copyComplete(entry.getKey()), context.copyComplete(entry.getValue()));
+        }
+    }
+
+}
+
+Cloner cloner = Cloners.builder()
+    // the class of an ImmutableMap of two and more entries, it is not public
+    .copier(ImmutableMap.of(1, 1, 2, 2).getClass(), new ImmutableMapCopier())
+    .copier(HashBiMap.class, new HashBiMapCopier())
+    .build();
+```
+
+A copier is set for the very class of the object, not for its supertypes, and a library may have several classes for
+one type: `ImmutableBiMap` and `ImmutableSet` need copiers of their own.
 
 ## Objects of frameworks
 
