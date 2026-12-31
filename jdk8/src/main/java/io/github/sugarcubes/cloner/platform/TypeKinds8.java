@@ -148,7 +148,7 @@ class TypeKinds8 implements TypeKinds {
 
     /**
      * Prefix of the names of the classes of the provider OpenJCEPlus of the JDKs of IBM, whose engines keep the ids of
-     * native contexts of their operations. Its keys and key generators have no operation in progress.
+     * native contexts of their operations. Its keys are shared, its key generators have no operation in progress.
      */
     private static final String OPEN_JCE_PLUS = "com.ibm.crypto.plus.provider.";
 
@@ -176,10 +176,10 @@ class TypeKinds8 implements TypeKinds {
         // cached by the JDK by class: an object stream finds the descriptors it has written by identity
         java.io.ObjectStreamClass.class,
         // singletons and registered objects of the JVM: a copy would be another file system, package, linked call
-        // site, provider or protection domain
+        // site, provider or protection domain; a provider accepts only the services registered with it
         java.nio.file.FileSystem.class, java.nio.file.spi.FileSystemProvider.class, Package.class,
         java.lang.invoke.CallSite.class, java.util.concurrent.ThreadLocalRandom.class, java.security.Provider.class,
-        java.security.ProtectionDomain.class
+        java.security.Provider.Service.class, java.security.ProtectionDomain.class
     );
 
     /**
@@ -389,16 +389,19 @@ class TypeKinds8 implements TypeKinds {
 
     private static boolean isListedImmutable(Class<?> type) {
         return IMMUTABLE_TYPES.contains(type) || isSubtype(type, IMMUTABLE_SUPER_TYPES)
-            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES) || isSecretKey(type);
+            || isSubtypeByName(type, IMMUTABLE_SUPER_TYPE_NAMES) || isKeyOfJdk(type);
     }
 
     /**
-     * Tells whether instances of the class are secret keys of the providers of the JDK. Only {@code destroy()} changes
-     * a key. Keys made of a password (PBKDF2, PBE) have a cleaner on later JDKs, which wipes the password and cannot be
-     * copied; the other ones are shared as well, for one rule on all JDKs.
+     * Tells whether instances of the class are keys, secret, private or public, of the providers of the JDK. Only
+     * {@code destroy()} changes a key. Keys made of a password (PBKDF2, PBE) have a cleaner on later JDKs, which wipes
+     * the password and cannot be copied. On OpenJ9 a used RSA key and the keys of OpenJCEPlus keep the addresses of
+     * native keys as numbers, freed with the original: a copy would crash the JVM. The other ones are shared as well,
+     * for one rule on all JDKs. The class loader of the application loads OpenJCEPlus.
      */
-    private static boolean isSecretKey(Class<?> type) {
-        return javax.crypto.SecretKey.class.isAssignableFrom(type) && ClassUtils.isJdkClass(type);
+    private static boolean isKeyOfJdk(Class<?> type) {
+        return java.security.Key.class.isAssignableFrom(type)
+            && (ClassUtils.isJdkClass(type) || type.getName().startsWith(OPEN_JCE_PLUS));
     }
 
     private static boolean isListedRuntime(Class<?> type) {

@@ -55,9 +55,9 @@ A reference cycle through objects created from values (records, `List.of()`, `Co
 
 These are not copied, the clone references the originals: immutable values, identities of the JVM (class loaders,
 reflection objects, method handles, `ThreadLocal` and `ScopedValue` keys, file systems, ...), canonical constants
-compared by identity, arenas of native memory, loggers, `SecureRandom`, `ResourceBundle`, `Preferences`, the secret keys
-of the JDK and the objects of the cloner. The full list is in [JDK types](jdk-types.md). Changes made through a shared
-object are seen by the original and the clone: `destroy()` of a secret key destroys it for both.
+compared by identity, arenas of native memory, loggers, `SecureRandom`, `ResourceBundle`, `Preferences`, the keys of
+the JDK (secret, private and public), and the objects of the cloner. The full list is in [JDK types](jdk-types.md). Changes made through a shared
+object are seen by the original and the clone: `destroy()` of a key destroys it for both.
 
 ## What the cloner cannot detect
 
