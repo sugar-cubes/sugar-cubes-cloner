@@ -31,6 +31,9 @@ No field access mechanism of the toolset can access the field. The same remedies
 [agent](agent.md), which opens the packages; `Toolsets.unsafe()` reaches any field of a normal class, unless the JVM
 denies the memory access of `Unsafe` (`--sun-misc-unsafe-memory-access=deny`): then only opening the package helps.
 
+If the JVM runs with the agent already, and the cloner is loaded by the class loader of a web application, use the
+cloner 2.4.0 or newer there: older ones do not see the [agent](agent.md#module-opening) of another class loader.
+
 ## `The JVM denies writing the final field ... by reflection ...`
 
 JDK 26+ started with `--illegal-final-field-mutation=deny` (a future default) does not let reflection write final

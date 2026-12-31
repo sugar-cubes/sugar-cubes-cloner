@@ -56,6 +56,13 @@ public final class ClonerAgent {
         AgentInstrumentation.initialize(instrumentation);
     }
 
+    /**
+     * Returns the instrumentation which the JVM has given to the agent. A contract between versions: the copies of the
+     * cloner in other class loaders, which may be older or newer than the agent, call this method by its name, see
+     * {@link AgentInstrumentation}.
+     *
+     * @return the instrumentation, or {@code null} if the agent is not started
+     */
     public static Instrumentation getInstrumentation() {
         return AgentInstrumentation.get();
     }

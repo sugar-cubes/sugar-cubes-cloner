@@ -279,13 +279,16 @@ The jar of the cloner is a Java agent, see [Agent](agent.md).
 
 Rules:
 
-- Started with the agent, the JVM lets the cloner open the packages of the JDK by instrumentation.
+- Started with the agent, the JVM lets the cloner open the packages of the JDK by instrumentation, also a copy of the
+  cloner in the class loader of an application.
 - The agent adds copy constructors to the listed classes when they are loaded, as the build tools do at build time.
 - A class which the agent changed is redefined by a debugger without an error.
 
 Acceptance criteria:
 
 - The agent gives copy constructors to the classes to which the build tools give them (`LanguageAgentTest`).
+- A cloner in a class loader which takes its own classes first clones JDK types on a JVM which denies `Unsafe` and is
+  started with the agent (`ChildFirstLoaderTest`).
 
 ### Kotlin, Scala and Groovy (F-languages) { #F-languages }
 

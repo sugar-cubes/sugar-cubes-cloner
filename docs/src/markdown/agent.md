@@ -53,4 +53,11 @@ unless the application has another logger finder, and the standard error stream 
 The agent gives the cloner `java.lang.instrument.Instrumentation`, which opens the packages of the JDK whose private
 fields the cloner copies, without `--add-opens`. The default toolset prefers it to the other ways, see
 [Toolsets](toolsets.md#closed-packages-of-the-jdk). For module opening alone the agent may also be loaded into a running
-JVM by the Attach API.
+JVM by the Attach API, before the first use of the default toolset, which is chosen once.
+
+The cloner may be loaded by another class loader than the agent, e.g. from `WEB-INF/lib` of a web application whose
+class loader takes its own classes first, as in Tomcat. Such a copy of the cloner, since 2.4.0, takes the
+instrumentation from the agent of the system class loader, which may be of another version, 2.3.0 too. It cannot if the
+agent is a named module of the server (`--module-path`): leave the jar on the classpath or in `-javaagent` alone.
+The classes of such an application get no copy constructors from the agent, which calls its own copy of the cloner: add
+them by the [build tools](build-tools.md).
