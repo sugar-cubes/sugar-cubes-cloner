@@ -156,6 +156,11 @@ public interface CopyContext {
      * Invokes task. It can be invoked immediately or later depending on the context implementation.
      * The result of callable is ignored.
      *
+     * <p>A single-phase copier has finished its clone when it returns: the object counts as complete then, also if a
+     * task still has to fill it. A record or another object created from copied values may get such a clone before the
+     * task is invoked and find it empty. A copier which fills the clone later extends {@link TwoPhaseObjectCopier}:
+     * its clone counts as complete after {@link TwoPhaseObjectCopier#deepCopy}.</p>
+     *
      * @param task task
      * @throws Exception if something went wrong
      */
