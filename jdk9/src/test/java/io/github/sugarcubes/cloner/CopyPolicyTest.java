@@ -17,13 +17,18 @@ package io.github.sugarcubes.cloner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 
 import io.github.sugarcubes.cloner.engine.AnnotatedTypeCopyPolicy;
 
@@ -79,6 +84,56 @@ class CopyPolicyTest {
         Assertions.assertSame(shared, clone.get(0));
         Assertions.assertNotSame(original.get(1), clone.get(1));
         Assertions.assertEquals(0, AllEqual.HASH_CODES.get());
+    }
+
+    static class Secret {
+
+        final int[] code = {1};
+
+    }
+
+    static class Holder {
+
+        final Secret secret = new Secret();
+
+    }
+
+    /**
+     * A policy which forgets the inputs it does not know.
+     */
+    static final class Forgetful<I> implements CopyPolicy<I> {
+
+        private final Map<I, CopyAction> actions = new HashMap<>();
+
+        @Override
+        public CopyAction getAction(I input) {
+            return actions.get(input);
+        }
+
+    }
+
+    static Stream<Arguments> forgetfulPolicies() {
+        CopyPolicy<Class<?>> clear = type -> type == Secret.class ? CopyAction.CLEAR : CopyAction.DEFAULT;
+        return Arrays.stream(CloningMode.values()).flatMap(mode -> Stream.of(
+            Arguments.of(mode, Cloners.builder().typePolicy(new Forgetful<>()), Holder.class.toString()),
+            Arguments.of(mode, Cloners.builder().fieldPolicy(new Forgetful<>()), "Holder.secret"),
+            Arguments.of(mode, Cloners.builder().objectPolicy(new Forgetful<>()), "an object of " + Holder.class),
+            Arguments.of(mode, Cloners.builder().typePolicy(CopyPolicy.compound(new Forgetful<>(), clear)),
+                Holder.class.toString()),
+            Arguments.of(mode, Cloners.builder().typePolicy(new Forgetful<>()).typeAction(Secret.class, CopyAction.CLEAR),
+                Holder.class.toString())));
+    }
+
+    @ParameterizedTest
+    @MethodSource("forgetfulPolicies")
+    void policyWhichReturnsNullFails(CloningMode mode, ReflectionClonerBuilder builder, String input) {
+        Cloner cloner = builder.mode(mode).build();
+
+        ClonerException e = Assertions.assertThrows(ClonerException.class, () -> cloner.clone(new Holder()));
+
+        Assertions.assertTrue(e.getMessage().contains(Forgetful.class.getName() + " returned null for "),
+            e.getMessage());
+        Assertions.assertTrue(e.getMessage().contains(input), e.getMessage());
     }
 
     @TypePolicy(value = CopyAction.ORIGINAL, applyToSubtypes = true)

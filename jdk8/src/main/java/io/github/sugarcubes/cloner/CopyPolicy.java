@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 
 /**
  * Copy policy interface.
@@ -40,7 +41,7 @@ public interface CopyPolicy<I> {
 
     /**
      * Returns action to apply to an input, which may be type, field or something else.
-     * Must return non-null value.
+     * Must return non-null value, {@link CopyAction#DEFAULT} if the policy does not decide: cloning fails otherwise.
      *
      * @param input input object
      * @return copy action
@@ -111,6 +112,9 @@ public interface CopyPolicy<I> {
         return input -> {
             for (CopyPolicy<I> policy : nonDefaultPolicies) {
                 CopyAction action = policy.getAction(input);
+                if (action == null) {
+                    throw ClonerExceptionUtils.nullAction(policy, input);
+                }
                 if (action != CopyAction.DEFAULT) {
                     return action;
                 }

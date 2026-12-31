@@ -221,7 +221,8 @@ Cloner cloner = Cloners.builder()
 ```
 
 A policy returns `CopyAction.DEFAULT` for the cases it does not decide. The builder asks the policy first, then the
-actions, then the annotations below.
+actions, then the annotations below. A policy which returns `null`, e.g. `map::get`, makes cloning fail: use
+`key -> map.getOrDefault(key, CopyAction.DEFAULT)`.
 
 ## Annotations
 

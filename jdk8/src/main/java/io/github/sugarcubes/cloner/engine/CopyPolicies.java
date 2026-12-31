@@ -85,7 +85,7 @@ public final class CopyPolicies {
     public static CopyPolicy<Field> fieldPolicy(CopyPolicy<Field> policy, Map<Field, CopyAction> actions,
         Map<Predicate<Field>, CopyAction> predicateActions) {
         CopyPolicy<Field> ownFields = policy == null ? null
-            : field -> isOfJdk(field) ? CopyAction.DEFAULT : policy.getAction(field);
+            : field -> isOfJdk(field) ? CopyAction.DEFAULT : PolicyChain.action(policy, field);
         Map<Predicate<Field>, CopyAction> ownPredicates = new LinkedHashMap<>();
         predicateActions.forEach((predicate, action) ->
             ownPredicates.put(field -> !isOfJdk(field) && predicate.test(field), action));

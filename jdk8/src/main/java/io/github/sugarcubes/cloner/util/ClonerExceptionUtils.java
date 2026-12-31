@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.util;
 import java.lang.reflect.Field;
 
 import io.github.sugarcubes.cloner.ClonerException;
+import io.github.sugarcubes.cloner.CopyPolicy;
 
 /**
  * Exception handling utilities.
@@ -75,6 +76,20 @@ public final class ClonerExceptionUtils {
         return new ClonerException(String.format("Cannot %s field %s: open its package to the cloner with --add-opens "
             + "JVM option, start the JVM with the cloner agent (-javaagent), which opens it, or use a toolset with "
             + "Unsafe field access, if the JVM allows the memory access of Unsafe.", action, field));
+    }
+
+    /**
+     * Creates the exception for a policy which returned {@code null} instead of an action.
+     *
+     * @param <I> input object type
+     * @param policy policy
+     * @param input input object: a type, a field, or an object, which is named by its class
+     * @return exception
+     */
+    public static <I> ClonerException nullAction(CopyPolicy<I> policy, I input) {
+        return new ClonerException(String.format("The policy %s returned null for %s: a policy returns "
+            + "CopyAction.DEFAULT if it does not decide.", policy.getClass().getName(),
+            input instanceof Class || input instanceof Field ? input : "an object of " + input.getClass()));
     }
 
     /**

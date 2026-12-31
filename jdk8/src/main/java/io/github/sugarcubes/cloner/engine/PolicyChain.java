@@ -20,8 +20,10 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.function.Function;
 
+import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
+import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -74,14 +76,33 @@ final class PolicyChain<I> implements CopyPolicy<I> {
      * @param policy policy
      * @param input input object
      * @return action, {@code null} if the policy does not decide
+     * @throws ClonerException if the policy returns {@code null}
      */
     @HotPath("every object with an object policy")
     static <I> CopyAction decision(CopyPolicy<I> policy, I input) {
         if (policy instanceof PolicyChain) {
             return ((PolicyChain<I>) policy).decide(input);
         }
-        CopyAction action = policy.getAction(input);
+        CopyAction action = action(policy, input);
         return action == CopyAction.DEFAULT ? null : action;
+    }
+
+    /**
+     * Asks a policy of the user.
+     *
+     * @param <I> input object type
+     * @param policy policy
+     * @param input input object
+     * @return action, never {@code null}
+     * @throws ClonerException if the policy returns {@code null}
+     */
+    @HotPath("every object with an object policy")
+    static <I> CopyAction action(CopyPolicy<I> policy, I input) {
+        CopyAction action = policy.getAction(input);
+        if (action == null) {
+            throw ClonerExceptionUtils.nullAction(policy, input);
+        }
+        return action;
     }
 
     /**
