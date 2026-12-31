@@ -105,8 +105,8 @@ compute a wrong value: give such a record a copier. Outside of cycles the compon
 
 ## What depends on the mode
 
-The modes and the traversal algorithms give equal clones, but they meet the objects in different orders, and two things
-depend on it:
+The modes and the traversal algorithms give equal clones, but they meet the objects in different orders, and three
+things depend on it:
 
 - **Cycles through your copiers.** A `Copyable` or a custom copier which has registered its clone and then asks for a
   value by `copy(value)` cannot wait: if the value is in a cycle with a record being created at that moment, the graph is

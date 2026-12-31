@@ -38,7 +38,8 @@ The qualities which shape it, in the order of priority:
   supports a type or a field is used.
 - **The JDK version is known in one place.** Everything which differs between Java versions is behind the interface
   `JdkPlatform`. The multi-release jar loads its implementation for the running JVM. No other code asks for the
-  version.
+  version. The one exception is `ValueClasses`: value classes are a preview of JDK 28, for which the jar has no layer,
+  so the class looks up `Class.isValue()` by name.
 - **Rules before lists.** Where a property of a type can be derived, it is: the constants of a class are found by
   its `static final` fields, not by a list of names. Lists of JDK types remain where nothing can be derived, and they
   are data of the platform.
@@ -168,12 +169,13 @@ are in `spi` for historical reasons, they are not extension points and leave the
 
 ### Platform layers
 
-`JdkPlatform` has four parts. Each part is a chain of classes, one per Java version which changes it:
+`JdkPlatform` has five parts. Each part is a chain of classes, one per Java version which changes it:
 
 - `TypeKinds`: which JDK types are immutable, shared, uncopyable, copied by `clone()`;
 - `TypeModels`: the models of JDK containers, immutable collections and records;
 - `LowLevelAccess`: `Unsafe`, var handles, the trusted lookup, module opening;
-- `ClassDefiner`: how a generated copier is defined and which bytecode engine writes it.
+- `ClassDefiner`: how a generated copier is defined and which bytecode engine writes it;
+- `StoreFence`: how the writes of a clone are ordered before its publication.
 
 The class `JdkPlatformImpl` exists in the base of the jar and in the versions 9, 15, 16 and 24. The JVM loads the one
 of the highest version it supports. Each combines the parts of its version, and a version directory holds only the

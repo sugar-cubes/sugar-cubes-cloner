@@ -96,6 +96,12 @@ create them by `Unsafe` then; a custom allocator calling `ReflectionFactory` mus
 The [agent](agent.md) cannot add the copy constructor to a listed class, e.g. its
 superclass has none: list the superclass too, or exclude the class by `!`. The class is cloned as usual.
 
+## `Error creating bean ... No default constructor found`
+
+The class of a Spring bean with a single constructor got a copy constructor, so Spring sees two and does not know which
+one to use. Exclude the beans from the masks by `!`, or put `@Autowired` on the constructor, see
+[Which classes](build-tools.md#which-classes).
+
 ## `Copy constructors: no bytecode engine for the classes of ...`
 
 The agent runs on JDK 8 to 23, where the JVM has no ClassFile API, and neither the cloner nor the class loader sees

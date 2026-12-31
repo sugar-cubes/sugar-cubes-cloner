@@ -30,6 +30,10 @@ constructor, whose checks run for the clone too. A listed class gets a copy cons
   version (see [the copy constructor](#the-copy-constructor));
 - the copy constructor fits the limit of 64 KB of the code of a method, which a class of thousands of fields exceeds.
 
+List the classes of the data model, not the whole application. A framework which counts the constructors of a class sees
+one more: Spring uses the only constructor of a bean without `@Autowired`, a listed bean has two and fails with "No
+default constructor found". Exclude such classes by `!`, or put `@Autowired` on the constructor.
+
 Other listed classes are reported. The annotation processor does not see local and anonymous classes: they get no copy
 constructor and no report from it, the plugins do add the constructors to them.
 
@@ -185,7 +189,8 @@ class of its package is deleted, until the next clean build; it does no harm.
 
 The signature of the constructor refers to no class of the cloner. A project which uses the enhanced classes of a
 library and does not clone them needs no cloner: `javac` gives no warning about them with `-Xlint:all`, and libraries
-which list the constructors of a class by reflection work.
+can list the constructors of a class by reflection. The list has the copy constructor too, which matters to frameworks
+which expect a single constructor, see [Which classes](#which-classes).
 
 The agent cannot add a class to a package, its constructors have the marker of the cloner,
 `io.github.sugarcubes.cloner.generation.CopyConstructor`. The constructors of the tools before 2.4.0,
