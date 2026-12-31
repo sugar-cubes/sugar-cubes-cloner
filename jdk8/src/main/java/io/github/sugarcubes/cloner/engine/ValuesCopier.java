@@ -25,6 +25,7 @@ import io.github.sugarcubes.cloner.CopyPolicy;
 import io.github.sugarcubes.cloner.ObjectCopier;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.Checks;
+import io.github.sugarcubes.cloner.util.CloneChecks;
 import io.github.sugarcubes.cloner.util.HotPath;
 import io.github.sugarcubes.cloner.util.PrimitiveType;
 
@@ -206,8 +207,26 @@ public class ValuesCopier<T> implements ObjectCopier<T> {
                 incomplete[k] = true;
             }
         }
-        return incomplete == null ? model.createLike(original, copies)
-            : createWithIncomplete(original, copies, incomplete);
+        try {
+            return incomplete == null ? model.createLike(original, copies)
+                : createWithIncomplete(original, copies, incomplete);
+        }
+        catch (IllegalArgumentException | ClassCastException e) {
+            throw explain(copies, e);
+        }
+    }
+
+    /**
+     * Names the field of a component which its value does not fit: the constructor has not been called then.
+     */
+    private RuntimeException explain(Object[] copies, RuntimeException failure) {
+        for (int k = 0; k < copies.length; k++) {
+            Field field = model.fieldOf(k);
+            if (field != null && !CloneChecks.fits(field, copies[k])) {
+                return CloneChecks.doesNotFit(field, copies[k], failure);
+            }
+        }
+        return failure;
     }
 
     /**

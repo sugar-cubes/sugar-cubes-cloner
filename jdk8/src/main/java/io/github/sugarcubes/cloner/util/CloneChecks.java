@@ -57,10 +57,33 @@ public final class CloneChecks {
      */
     public static void checkType(Field field, Object clone) {
         if (clone != null && !field.getType().isInstance(clone)) {
-            throw new ClonerException(String.format("A clone of %s does not fit field %s: check the copiers, the "
-                + "Copyable classes and the predefined clones of the configuration, a subclass of a Copyable class "
-                + "must override copy().", clone.getClass(), field));
+            throw doesNotFit(field, clone, null);
         }
+    }
+
+    /**
+     * Tells whether the clone is an instance of the type of the field.
+     *
+     * @param field field
+     * @param clone clone, {@code null} fits
+     * @return {@code true} if the clone fits
+     */
+    public static boolean fits(Field field, Object clone) {
+        return clone == null || PrimitiveType.wrapper(field.getType()).isInstance(clone);
+    }
+
+    /**
+     * Creates the exception for a clone which does not fit the field.
+     *
+     * @param field field
+     * @param clone clone
+     * @param cause exception which the clone has caused, or {@code null}
+     * @return exception
+     */
+    public static ClonerException doesNotFit(Field field, Object clone, Throwable cause) {
+        return new ClonerException(String.format("A clone of %s does not fit field %s: check the copiers, the "
+            + "Copyable classes and the predefined clones of the configuration, a subclass of a Copyable class "
+            + "must override copy().", clone.getClass(), field), cause);
     }
 
 }

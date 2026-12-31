@@ -79,6 +79,11 @@ public class ParallelCopyContext extends AbstractCopyContext {
          */
         Class<?> registeredType;
 
+        /**
+         * The last failure met by the thread, see {@link ParallelCopyContext#getFailure()}.
+         */
+        CopyFailure failure;
+
     }
 
     /**
@@ -111,7 +116,7 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     void failure(Object original, Throwable e) {
         super.failure(original, e);
-        tasks.failure(e);
+        tasks.failure(getFailure());
     }
 
     /**
@@ -140,6 +145,11 @@ public class ParallelCopyContext extends AbstractCopyContext {
         @Override
         public void runSecondPhase(CloneSlot slot) throws Exception {
             ParallelCopyContext.this.runSecondPhase(slot, slot.original);
+        }
+
+        @Override
+        public Throwable toThrow(Throwable e) {
+            return ParallelCopyContext.this.toThrow(e);
         }
 
         @Override
@@ -294,6 +304,16 @@ public class ParallelCopyContext extends AbstractCopyContext {
     @Override
     int[] constructionDepth() {
         return threadStates.get().constructionDepth;
+    }
+
+    @Override
+    CopyFailure getFailure() {
+        return threadStates.get().failure;
+    }
+
+    @Override
+    void setFailure(CopyFailure failure) {
+        threadStates.get().failure = failure;
     }
 
     @Override

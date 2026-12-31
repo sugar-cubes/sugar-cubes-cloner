@@ -173,6 +173,11 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     private ValuesDriver driver;
 
     /**
+     * See {@link #getFailure()}.
+     */
+    private CopyFailure failure;
+
+    /**
      * The search for what the values reference, see {@link #completeDeeply(CloneSlot)}, created by the first walk.
      */
     private Regions regions;
@@ -220,6 +225,16 @@ public abstract class AbstractSingleThreadCopyContext extends AbstractCopyContex
     @Override
     void setDriver(ValuesDriver driver) {
         this.driver = driver;
+    }
+
+    @Override
+    CopyFailure getFailure() {
+        return failure;
+    }
+
+    @Override
+    void setFailure(CopyFailure failure) {
+        this.failure = failure;
     }
 
     @HotPath

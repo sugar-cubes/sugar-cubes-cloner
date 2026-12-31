@@ -65,6 +65,14 @@ final class ParallelTasks {
         void runSecondPhase(CloneSlot slot) throws Exception;
 
         /**
+         * Returns what {@code clone()} throws for an exception met by the current thread.
+         *
+         * @param e exception
+         * @return exception which names the object that could not be copied
+         */
+        Throwable toThrow(Throwable e);
+
+        /**
          * The current thread starts to work for the copy.
          *
          * @return the queue of the work of the thread
@@ -184,7 +192,7 @@ final class ParallelTasks {
     /**
      * The first failure which is a cause: a copy waiting for a failed object may fail first.
      */
-    private final AtomicReference<Throwable> firstFailure = new AtomicReference<>();
+    private final AtomicReference<CopyFailure> firstFailure = new AtomicReference<>();
 
     /**
      * Creates the work of a copy.
@@ -374,7 +382,7 @@ final class ParallelTasks {
         }
         catch (Throwable e) {
             local.clear();
-            helperFailure.compareAndSet(null, e);
+            helperFailure.compareAndSet(null, host.toThrow(e));
             // no work starts, the waits for other threads end: also a wait for a slot left busy when the stack
             // overflowed again while it unwound
             stop();
@@ -439,11 +447,11 @@ final class ParallelTasks {
     /**
      * Learns of a failure of a copy.
      *
-     * @param e failure
+     * @param failure failure
      */
-    void failure(Throwable e) {
-        if (!(e instanceof AbstractCopyContext.DependencyFailedException)) {
-            firstFailure.compareAndSet(null, e);
+    void failure(CopyFailure failure) {
+        if (!failure.isDependency()) {
+            firstFailure.compareAndSet(null, failure);
         }
     }
 
@@ -539,11 +547,9 @@ final class ParallelTasks {
             return new ClonerException("Interrupted while waiting for the copying threads.", e);
         }
         awaitStopped();
-        Throwable cause = firstFailure.get();
-        if (cause == null) {
-            // a failure of a helper which is not one of a copier, e.g. a task
-            cause = helperFailure.get();
-        }
+        CopyFailure first = firstFailure.get();
+        // a failure of a helper which is not one of a copier, e.g. a task
+        Throwable cause = first != null ? first.toThrow() : helperFailure.get();
         // only says that an object which it needed has failed in another place
         return cause != null && isCausedBy(e, AbstractCopyContext.DependencyFailedException.class) ? cause : e;
     }

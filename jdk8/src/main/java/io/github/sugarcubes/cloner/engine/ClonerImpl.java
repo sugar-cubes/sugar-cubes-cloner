@@ -97,9 +97,6 @@ public class ClonerImpl implements Cloner {
                 catch (StackOverflowError e) {
                     throw tooDeep(e);
                 }
-                catch (Exception e) {
-                    throw context.toClonerException(e);
-                }
                 finally {
                     context.release();
                 }

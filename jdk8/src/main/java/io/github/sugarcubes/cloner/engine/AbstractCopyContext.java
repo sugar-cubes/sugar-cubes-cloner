@@ -19,7 +19,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
-import java.util.Collection;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,15 +84,10 @@ public abstract class AbstractCopyContext implements CopyContext {
     private List<Callable<?>> afterCopy;
 
     /**
-     * The last failure, with the object where it arose. Volatile: a helper thread of the parallel mode may have failed.
-     */
-    private volatile Failure failure;
-
-    /**
      * The first failure which has left a registered clone incomplete, {@code null} if none, see
-     * {@link #leftIncomplete(Object, Throwable)}. Volatile as {@link #failure}.
+     * {@link #leftIncomplete(Object, Throwable)}. Volatile: a helper thread of the parallel mode may have failed.
      */
-    private volatile Failure incomplete;
+    private volatile CopyFailure incomplete;
 
     /**
      * Slots of the objects postponed at least once, see {@link #postpone(CloneSlot, CloneSlot)}, {@code null} if none.
@@ -158,6 +152,20 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param owner slot or {@code null}
      */
     abstract void setOwner(CloneSlot owner);
+
+    /**
+     * Returns the last failure met by the current thread, see {@link #failure(Object, Throwable)}.
+     *
+     * @return failure or {@code null}
+     */
+    abstract CopyFailure getFailure();
+
+    /**
+     * Sets the last failure met by the current thread.
+     *
+     * @param failure failure
+     */
+    abstract void setFailure(CopyFailure failure);
 
     /**
      * Returns the depth of the objects created whole by the current thread, nested in each other (by copy constructors,
@@ -728,9 +736,9 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @throws Throwable the failure caught by a copier, as if it had not been caught
      */
     private void checkCopied() throws Throwable {
-        Failure first = incomplete;
+        CopyFailure first = incomplete;
         if (first != null) {
-            throw first.cause;
+            throw first.toThrow();
         }
         checkPostponed();
     }
@@ -904,35 +912,62 @@ public abstract class AbstractCopyContext implements CopyContext {
                 : createSinglePhase(original, copier, slot);
         }
         catch (PostponedException e) {
-            throw postponed(original, slot, e);
+            throw postponed(slot, e);
         }
         catch (Throwable e) {
-            failedToCreate(original, slot, e);
-            throw e;
+            throw failedToCreate(chosen, slot, e);
         }
         finally {
             failSubscriptions(slot.release(false));
         }
     }
 
-    private PostponedException postponed(Object original, CloneSlot slot, PostponedException e) throws Exception {
+    private PostponedException postponed(CloneSlot slot, PostponedException e) throws Exception {
         try {
             return postpone(slot, e.slot);
         }
         catch (Throwable failure) {
-            failedToCreate(original, slot, failure);
-            throw failure;
+            throw failedToCreate(null, slot, failure);
         }
     }
 
     /**
      * The creation of the object has failed. If its copier has registered the clone, other objects may reference it.
      */
-    private void failedToCreate(Object original, CloneSlot slot, Throwable e) {
-        failure(original, e);
+    private Exception failedToCreate(ObjectCopier<?> copier, CloneSlot slot, Throwable e) {
+        Throwable failure = copier instanceof ConstructorCopier ? explain(slot, e) : e;
+        failure(slot.original, failure);
         if (slot.isCreated() && !slot.isCompleted()) {
-            leftIncomplete(original, e);
+            leftIncomplete(slot.original, failure);
         }
+        return toException(failure);
+    }
+
+    /**
+     * The second phase of the copying has failed.
+     */
+    private Exception failedToFill(CloneSlot slot, Throwable e) {
+        if (e instanceof UncopyableObjectException) {
+            ((UncopyableObjectException) e).addHolder(slot.original.getClass());
+        }
+        Throwable failure = UserCopiers.isOfUser(slot.getCopier()) ? e : explain(slot, e);
+        failure(slot.original, failure);
+        leftIncomplete(slot.original, failure);
+        return toException(failure);
+    }
+
+    /**
+     * Names the field if a clone does not fit it, see {@link FieldMismatch}.
+     */
+    private Throwable explain(CloneSlot slot, Throwable e) {
+        return e instanceof ClassCastException ? FieldMismatch.explain(this, slot, (ClassCastException) e) : e;
+    }
+
+    private static Exception toException(Throwable e) {
+        if (e instanceof Error) {
+            throw (Error) e;
+        }
+        return e instanceof Exception ? (Exception) e : new ClonerException(e);
     }
 
     @HotPath
@@ -998,6 +1033,7 @@ public abstract class AbstractCopyContext implements CopyContext {
             return runNested(task);
         }
         catch (Throwable e) {
+            failure(original, e);
             leftIncomplete(original, e);
             throw e;
         }
@@ -1176,10 +1212,20 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
         }
         catch (Throwable e) {
-            failure(slot.original, e);
-            failSubscriptions(subscriptions.subList(notified, subscriptions.size()));
-            throw e;
+            throw failedToNotify(slot, subscriptions.subList(notified, subscriptions.size()), e);
         }
+    }
+
+    /**
+     * The first of the subscribers has not accepted the clone.
+     */
+    private Exception failedToNotify(CloneSlot slot, List<CloneSlot.Subscription> subscriptions, Throwable e) {
+        CloneSlot owner = subscriptions.get(0).owner;
+        boolean ofUser = owner.getCopier() == null || UserCopiers.isOfUser(owner.getCopier());
+        Throwable failure = ofUser ? e : explain(owner, e);
+        failure(slot.original, failure);
+        failSubscriptions(subscriptions);
+        return toException(failure);
     }
 
     /**
@@ -1189,7 +1235,9 @@ public abstract class AbstractCopyContext implements CopyContext {
     private void failSubscriptions(List<CloneSlot.Subscription> subscriptions) {
         for (CloneSlot.Subscription subscription : subscriptions) {
             subscription.owner.fail();
-            leftIncomplete(subscription.owner.original, failure.cause);
+            // the stack may have overflowed before the failure was remembered
+            CopyFailure known = getFailure();
+            leftIncomplete(subscription.owner.original, known != null ? known.cause : failed(subscription.owner.original));
         }
     }
 
@@ -1215,16 +1263,8 @@ public abstract class AbstractCopyContext implements CopyContext {
                 doneForWalk(slot);
             }
         }
-        catch (UncopyableObjectException e) {
-            e.addHolder(original.getClass());
-            failure(original, e);
-            leftIncomplete(original, e);
-            throw e;
-        }
         catch (Throwable e) {
-            failure(original, e);
-            leftIncomplete(original, e);
-            throw e;
+            throw failedToFill(slot, e);
         }
         finally {
             setOwner(owner);
@@ -1235,15 +1275,16 @@ public abstract class AbstractCopyContext implements CopyContext {
 
     /**
      * Learns of a failure of a copy, before the slot of the object is marked failed and the objects waiting for it
-     * fail with {@link #failed(Object)}. Remembers the type of the object which has failed first, for the message.
+     * fail with {@link #failed(Object)}. Remembers the type of the object which has failed first, for the message; of
+     * the last failure of the thread: the exception which leaves the thread is the last one it has met.
      *
      * @param original original object
      * @param e failure
      */
     void failure(Object original, Throwable e) {
-        Failure known = failure;
+        CopyFailure known = getFailure();
         if (known == null || known.cause != e) {
-            failure = new Failure(original, e);
+            setFailure(new CopyFailure(original, e));
         }
     }
 
@@ -1256,55 +1297,22 @@ public abstract class AbstractCopyContext implements CopyContext {
      * @param e failure
      */
     private void leftIncomplete(Object original, Throwable e) {
-        if (incomplete == null) {
-            incomplete = new Failure(original, e);
+        CopyFailure known = incomplete;
+        if (known == null || known.isDependency()) {
+            incomplete = new CopyFailure(original, e);
         }
     }
 
     /**
-     * Returns the exception thrown by the cloner for the failure of a copy, with the type of the object which could not
-     * be copied.
+     * Returns the exception thrown by {@code clone()} for an exception which leaves the current thread, with the type of
+     * the object which could not be copied.
      *
-     * @param e failure
-     * @return exception, the failure itself if it is one of the cloner
+     * @param e exception
+     * @return exception, the given one if it is one of the cloner, an error or not a failure of a copier
      */
-    ClonerException toClonerException(Exception e) {
-        if (e instanceof ClonerException) {
-            return (ClonerException) e;
-        }
-        for (Failure known : new Failure[] {failure, incomplete}) {
-            if (known != null && known.cause == e) {
-                return known.exception();
-            }
-        }
-        return new ClonerException(e);
-    }
-
-    /**
-     * Failure of the copy of an object.
-     */
-    private static final class Failure {
-
-        private static final String NULL_ELEMENT = ". Does a setting clear its elements (CopyAction.CLEAR), which it does "
-            + "not accept as null? Share them (CopyAction.ORIGINAL), or set a copier for the collection.";
-
-        private final Object original;
-
-        private final Throwable cause;
-
-        Failure(Object original, Throwable cause) {
-            this.original = original;
-            this.cause = cause;
-        }
-
-        ClonerException exception() {
-            boolean nullElement = cause instanceof NullPointerException
-                && (original instanceof Collection || original instanceof Map);
-            String remedy = nullElement ? NULL_ELEMENT : "";
-            return new ClonerException(String.format("Cannot copy an object of %s: %s%s", original.getClass(), cause,
-                remedy), cause);
-        }
-
+    Throwable toThrow(Throwable e) {
+        CopyFailure known = getFailure();
+        return known != null && known.cause == e ? known.toThrow() : e;
     }
 
     /**
@@ -1445,11 +1453,14 @@ public abstract class AbstractCopyContext implements CopyContext {
         }
         catch (DependencyFailedException e) {
             // a copier has caught the failure of the object which is needed here
-            Failure first = incomplete;
-            throw first != null ? first.cause : e;
+            CopyFailure first = incomplete;
+            throw first != null ? first.toThrow() : e;
         }
         catch (PostponedException e) {
             throw cycle(e.slot.original);
+        }
+        catch (Throwable e) {
+            throw toThrow(e);
         }
     }
 

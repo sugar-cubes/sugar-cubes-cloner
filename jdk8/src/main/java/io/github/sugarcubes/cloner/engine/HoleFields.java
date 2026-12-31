@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 import io.github.sugarcubes.cloner.ClonerException;
@@ -71,6 +72,16 @@ public final class HoleFields {
             CloneChecks.checkType(declared, clone);
             adapter.setObject(target, clone);
         };
+    }
+
+    /**
+     * Returns the adapter which reads the field, for the message of a failure.
+     *
+     * @param field field
+     * @return adapter or empty if the toolset has no access to the field
+     */
+    Optional<FieldAdapter> reader(Field field) {
+        return adapters.newAdapter(field);
     }
 
     private FieldAdapter newAdapter(Field field) {
