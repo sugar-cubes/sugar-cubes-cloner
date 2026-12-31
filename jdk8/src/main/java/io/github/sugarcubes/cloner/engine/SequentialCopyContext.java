@@ -39,6 +39,12 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     private final Deque<Object> queue = new ArrayDeque<>();
 
     /**
+     * Slots of the postponed objects which may be created now and which nothing has needed yet, {@code null} until the
+     * first one.
+     */
+    private Deque<CloneSlot> postponed;
+
+    /**
      * Poll method for {@link #queue}.
      * Depending on traversal algorithm can be {@link Deque#pollLast()} or {@link Deque#pollFirst()}.
      */
@@ -120,9 +126,34 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
     public void complete() throws Throwable {
         Deque<Object> queue = this.queue;
         Function<Deque<Object>, Object> poll = this.poll;
-        for (Object next; (next = poll.apply(queue)) != null; ) {
-            run(next);
+        do {
+            for (Object next; (next = poll.apply(queue)) != null; ) {
+                run(next);
+            }
         }
+        while (createdPostponed());
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Created when nothing else is left to do.</p>
+     */
+    @Override
+    void scheduleCreation(CloneSlot slot) {
+        if (postponed == null) {
+            postponed = new ArrayDeque<>();
+        }
+        postponed.add(slot);
+    }
+
+    private boolean createdPostponed() throws Exception {
+        CloneSlot slot = postponed != null ? postponed.poll() : null;
+        if (slot == null) {
+            return false;
+        }
+        createPostponed(slot);
+        return true;
     }
 
     @HotPath
@@ -196,8 +227,8 @@ public class SequentialCopyContext extends AbstractSingleThreadCopyContext {
      */
     @HotPath
     private void completeDeeply(CloneSlot slot, boolean metUncertain, int notDeepBefore) throws Exception {
-        if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
-            if (metUncertain) {
+        if (!slot.isDeeplyCompleted() && !slot.isBusyByCurrentThread()) {
+            if (metUncertain || !slot.isCompleted()) {
                 // also what it references and was copied before, waiting in the queue below the mark
                 completeDeeply(slot);
             }

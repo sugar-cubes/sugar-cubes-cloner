@@ -92,7 +92,7 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Slots of the objects postponed at least once, see {@link #postpone(CloneSlot, CloneSlot)}, {@code null} if none.
      */
-    private List<CloneSlot> postponed;
+    private volatile List<CloneSlot> postponed;
 
     /**
      * The object given to {@code clone()} until its slot exists, see {@link #registerConstants(Object[])}.
@@ -390,6 +390,32 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
+     * Completes the object met by a walk, as {@link #completeSlot(CloneSlot)} does, but only the object itself: the walk
+     * comes to the objects which it waits for one by one, see {@link Regions}. In a context of a single thread.
+     *
+     * @param slot slot of the object
+     * @throws Exception if copying fails
+     */
+    void completeSlotOfWalk(CloneSlot slot) throws Exception {
+        while (!slot.isCompleted()) {
+            if (runSecondPhase(slot, slot.original)) {
+                continue;
+            }
+            if (slot.isUnstarted() && !slot.isPostponed()) {
+                if (!isGivenToDriver(slot)) {
+                    createPostponed(slot);
+                }
+                continue;
+            }
+            ValuesDriver driver = getDriver();
+            if ((driver == null || !driver.createWaited(slot)) && !await(slot, slot.original, CloneSlot::isCompleted)) {
+                // waits for an object being created by the current thread, or for one which the walk comes to
+                return;
+            }
+        }
+    }
+
+    /**
      * Beyond {@link #MAX_CREATION_DEPTH} an object created from values which nobody has started, postponed before, is
      * given to the driver, as in {@link #copyNow(Object)}, not created nested: the walk or the frame which needs it goes
      * on after it. A copier of the user which runs nested needs it at once.
@@ -668,6 +694,10 @@ public abstract class AbstractCopyContext implements CopyContext {
             postponed.add(slot);
         }
         slot.postpone(blocker);
+        if (slot.isWaitedByWalk()) {
+            // the walk has met the object while it was being created: now it needs the other one
+            doneForWalk(slot);
+        }
         if (!blocker.awaitedBy(slot)) {
             // created by another thread meanwhile
             slot.holeFilled(blocker);
@@ -693,25 +723,31 @@ public abstract class AbstractCopyContext implements CopyContext {
     }
 
     /**
-     * Creates the postponed object after what the thread is doing, before the object being created by it is ready: the
-     * object may be created now.
+     * The postponed object may be created now: it is created by what needs it first, or later.
      *
      * @param slot slot of the object, which nobody has started
      * @throws Exception if copying fails
      */
     void createLater(CloneSlot slot) throws Exception {
         if (slot.isWaitedByWalk()) {
-            slot.notWaitedByWalk();
             doneForWalk(slot);
         }
-        ValuesDriver driver = getDriver();
-        if (driver != null) {
-            driver.createLater(slot);
-        }
-        else {
-            thenInvoke(() -> createPostponed(slot));
-        }
+        scheduleCreation(slot);
     }
+
+    /**
+     * Schedules the creation of a postponed object, see {@link #createPostponed(CloneSlot)}, for the case that nothing
+     * needs it before.
+     *
+     * <p>An object is created nested only in the creation of those which need it, directly or through others. If it
+     * references an object being created up the stack, the two are then in a reference cycle, and it is created though
+     * the other one is not complete. Nested in the creation of an object which does not need it, it would be taken for a
+     * part of a cycle and get an incomplete component.</p>
+     *
+     * @param slot slot of the object
+     * @throws Exception if copying fails
+     */
+    abstract void scheduleCreation(CloneSlot slot) throws Exception;
 
     /**
      * Creates the postponed object, unless it is created already or has to be postponed again.
@@ -757,6 +793,18 @@ public abstract class AbstractCopyContext implements CopyContext {
             }
         }
         postponed = null;
+    }
+
+    /**
+     * Tells whether nothing which the created object references can be completed more now: it is deeply complete, or
+     * waits only for objects being created. If objects were postponed, one of them may be possible to create after the
+     * object.
+     *
+     * @param slot slot of an object created from complete values
+     * @return {@code true} if the object needs no walk before it is used
+     */
+    boolean isSettled(CloneSlot slot) {
+        return slot.isDeeplyCompleted() || postponed == null;
     }
 
     /**
@@ -1149,15 +1197,12 @@ public abstract class AbstractCopyContext implements CopyContext {
     /**
      * Returns the number of the copies of complete values by the current thread which ended with the value not known
      * deeply complete, see {@link #copyComplete(Object)}: an object created from values is deeply complete if the
-     * number does not change while its components are copied. Not counted in the recursive mode, where every value
-     * is complete when it is copied.
+     * number does not change while its components are copied.
      *
      * @return number
      */
     @HotPath
-    int notDeepCount() {
-        return 0;
-    }
+    abstract int notDeepCount();
 
     /**
      * The object created from values without recursion is not created: the objects waiting for it fail.

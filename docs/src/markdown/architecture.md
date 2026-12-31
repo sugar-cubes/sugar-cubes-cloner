@@ -306,6 +306,9 @@ Each decision names the forces behind it and what it costs.
   cycle are one component, and a component which waits for an object being created up the stack is set aside until it
   is met again. A walk which comes to an object given to the driver is suspended until the driver has created it, so
   the order is that of the recursion at any depth. The parallel mode walks a value in a cycle for every record.
+  An object which needs one being created up the stack is postponed until that one exists. Then it is created by the
+  first which needs it, or after everything else, never nested in the creation of an object which does not need it:
+  what is referenced up the stack counts as a cycle and may be incomplete.
 
 ### D-4. `Unsafe` first, reflection behind it, copy constructors ahead
 

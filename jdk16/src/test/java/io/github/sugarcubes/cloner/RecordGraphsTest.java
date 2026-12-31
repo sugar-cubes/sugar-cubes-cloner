@@ -635,6 +635,40 @@ class RecordGraphsTest {
     }
 
     /**
+     * Every record references the next node and the record before it: all of them wait for each other in a chain until
+     * the last node is created.
+     */
+    @ParameterizedTest
+    @EnumSource(value = CloningMode.class, names = {"SEQUENTIAL", "RECURSIVE"})
+    void timeGrowsWithTheLengthOfAChainOfPostponedRecords(CloningMode mode) {
+        // the recursive mode is limited by the stack
+        int length = mode == CloningMode.SEQUENTIAL ? 20_000 : 200;
+        List<Node> nodes = new ArrayList<>(List.of(new Node()));
+        Object record = "x";
+        for (int k = 0; k < length; k++) {
+            Node node = nodes.get(k);
+            Node next = new Node();
+            nodes.add(next);
+            record = new Two(next, record);
+            node.first = record;
+            node.second = new Object[] {next, k > 0 ? nodes.get(k - 1) : null};
+        }
+        Object[] original = {record, nodes.get(length), nodes.get(0)};
+        for (Cloner cloner : cloners(mode)) {
+            // tens of milliseconds; if every record followed the chain, tens of seconds
+            Object[] clone = Assertions.assertTimeoutPreemptively(Duration.ofSeconds(5), () -> cloner.clone(original));
+
+            Node node = (Node) clone[2];
+            for (int k = 0; k < length; k++) {
+                Node next = (Node) ((Object[]) node.second)[0];
+                Assertions.assertSame(next, ((Two) node.first).first());
+                node = next;
+            }
+            Assertions.assertSame(clone[1], node);
+        }
+    }
+
+    /**
      * Copied by a copier of the user.
      */
     static final class Snapshot {

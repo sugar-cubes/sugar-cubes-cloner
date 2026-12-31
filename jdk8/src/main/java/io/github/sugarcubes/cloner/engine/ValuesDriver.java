@@ -59,9 +59,9 @@ final class ValuesDriver {
     private final GivenFrames given = new GivenFrames();
 
     /**
-     * Slots of the postponed objects which may be created now, see {@link #createLater(CloneSlot)}.
+     * What is created after the frames.
      */
-    private final ArrayDeque<CloneSlot> ready = new ArrayDeque<>();
+    final DriverRest rest;
 
     /**
      * Number of the copiers which do not create their objects from values, of the second phases and the tasks of the
@@ -93,6 +93,7 @@ final class ValuesDriver {
 
     private ValuesDriver(AbstractCopyContext context) {
         this.context = context;
+        this.rest = new DriverRest(context, given);
     }
 
     /**
@@ -242,34 +243,13 @@ final class ValuesDriver {
             return (T) driver.run(root);
         }
         finally {
-            context.setDriver(null);
-            driver.leaveRest();
+            try {
+                driver.rest.create();
+            }
+            finally {
+                context.setDriver(null);
+            }
         }
-    }
-
-    /**
-     * The object for which the driver was started is postponed: the objects which the driver has not created yet are
-     * created after it. Nothing is left otherwise.
-     */
-    private void leaveRest() throws Exception {
-        for (Frame frame : given.notActive()) {
-            frame.slot.postpone(null);
-            context.createLater(frame.slot);
-        }
-        for (CloneSlot slot : ready) {
-            context.createLater(slot);
-        }
-    }
-
-    /**
-     * Takes a postponed object which may be created now, see
-     * {@link AbstractCopyContext#postpone(CloneSlot, CloneSlot)}: it is created before the frames go on, the objects
-     * of which may need it.
-     *
-     * @param slot slot of the object, which nobody has started
-     */
-    void createLater(CloneSlot slot) {
-        ready.add(slot);
     }
 
     /**
@@ -290,11 +270,6 @@ final class ValuesDriver {
         try {
             // also created or postponed by a run nested in a copier of the user, see createWaited()
             while (!root.done) {
-                CloneSlot postponed = ready.poll();
-                if (postponed != null) {
-                    context.createPostponed(postponed);
-                    continue;
-                }
                 Frame frame = top();
                 try {
                     if (frame.index < frame.originals.length) {
@@ -351,9 +326,7 @@ final class ValuesDriver {
             frame = frames.pop();
             if (!frame.done) {
                 frame.done = true;
-                given.take(frame.original);
-                frame.slot.postpone(null);
-                context.createLater(frame.slot);
+                rest.giveBack(frame);
             }
         }
     }
@@ -370,7 +343,7 @@ final class ValuesDriver {
             context.createdFromValues(frame.slot, frame.clone, frame.notDeep == context.notDeepCount());
         }
         Frame outer = frame.outer;
-        if (outer != null && outer == frames.peek() && outer.waitsFor(frame)) {
+        if (outer != null && outer == frames.peek() && outer.waitsFor(frame) && context.isSettled(frame.slot)) {
             outer.copies[outer.index++] = frame.clone;
         }
     }
@@ -496,7 +469,8 @@ final class ValuesDriver {
         int before = raises;
         try {
             frame.copy(k, context);
-            if (rule == ValuesCopier.Rule.COPY && !context.isComplete(value)) {
+            // a walk which has stopped goes on after the object it needs, nothing else comes between them
+            if (rule == ValuesCopier.Rule.COPY && raises == before && !context.isComplete(value)) {
                 raiseBlockers(context.slotOf(value).getBlockers());
             }
             frame.copyAgain = raises != before;
@@ -625,7 +599,7 @@ final class ValuesDriver {
             context.failedFromValues(frame.slot);
         }
         given.clear();
-        ready.clear();
+        rest.clear();
     }
 
 }

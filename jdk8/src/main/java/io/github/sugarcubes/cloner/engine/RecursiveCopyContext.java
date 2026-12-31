@@ -28,6 +28,11 @@ import io.github.sugarcubes.cloner.util.HotPath;
 public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
 
     /**
+     * See {@link #notDeepCount()}.
+     */
+    private int notDeep;
+
+    /**
      * Creates an instance.
      *
      * @param copierProvider copier provider
@@ -61,17 +66,49 @@ public class RecursiveCopyContext extends AbstractSingleThreadCopyContext {
         T clone = super.copyComplete(original);
         if (getDriver() != null && clone != null && clone != original) {
             CloneSlot slot = slotOf(original);
-            if (slot.isCompleted() && !slot.isDeeplyCompleted()) {
+            if (!slot.isDeeplyCompleted() && !slot.isBusyByCurrentThread()) {
                 completeDeeply(slot);
+            }
+            if (!slot.isDeeplyCompleted()) {
+                notDeep++;
             }
         }
         return clone;
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Counted while the driver of the thread runs: until then an object is incomplete only if it waits for one being
+     * created up the stack.</p>
+     */
+    @HotPath
+    @Override
+    int notDeepCount() {
+        return notDeep;
     }
 
     @HotPath
     @Override
     public void thenInvoke(Callable<?> task) throws Exception {
         task.call();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Created at once: an object is postponed only until an object up the stack is created, which has met it. If the
+     * driver of the thread runs, after it.</p>
+     */
+    @Override
+    void scheduleCreation(CloneSlot slot) throws Exception {
+        ValuesDriver driver = getDriver();
+        if (driver != null) {
+            driver.rest.add(slot);
+        }
+        else {
+            createPostponed(slot);
+        }
     }
 
     @Override

@@ -19,6 +19,8 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
 
+import io.github.sugarcubes.cloner.util.Checks;
+
 /**
  * Completes what the values reference before the objects created from them are created, in a context of a single
  * thread, see {@link AbstractCopyContext#completeDeeply(CloneSlot)}: walks the originals reachable from the value,
@@ -297,11 +299,16 @@ final class Regions {
     }
 
     /**
-     * Returns the walk suspended last if it is the walk from the object.
+     * Returns the walk suspended last if it is the walk from the object and may go on. Until the object which it waits
+     * for is created, a walk from the same object is another one: of a component of that object.
      */
     private Walk takeSuspended(CloneSlot start) {
         int last = suspended.size() - 1;
-        return last >= 0 && suspended.get(last).start == start ? suspended.remove(last) : null;
+        if (last < 0) {
+            return null;
+        }
+        Walk walk = suspended.get(last);
+        return walk.start == start && !walk.created.slot.isBusyByCurrentThread() ? suspended.remove(last) : null;
     }
 
     /**
@@ -352,7 +359,7 @@ final class Regions {
         if (!slot.isBusyByCurrentThread()) {
             int before = failures;
             // nested walks may join the component with those below, and leave it on top
-            context.completeSlot(slot);
+            context.completeSlotOfWalk(slot);
             if (failures != before) {
                 return null;
             }
@@ -374,19 +381,15 @@ final class Regions {
             }
         }
         CloneSlot slot = region.slot;
-        if (region.expanded || slot.isBusyByCurrentThread() || slot.isWaitedByWalk()) {
-            // its second phase runs up the stack, or it is waited for
-            return null;
-        }
-        if (!slot.isCreated()) {
+        if (!region.expanded && !slot.isWaitedByWalk() && !slot.isCreated() && !slot.isBusyByCurrentThread()) {
             // postponed when it was visited, may be created now
             int before = failures;
-            context.completeSlot(slot);
+            context.completeSlotOfWalk(slot);
             if (failures != before) {
                 return null;
             }
         }
-        // done since it was visited
+        // maybe done since it was visited, or being created now and waited for again
         return expand(region);
     }
 
@@ -421,32 +424,53 @@ final class Regions {
      * @return the object if the driver has to create it first, otherwise {@code null}
      */
     private Region expand(Region region) throws Exception {
-        if (region.expanded) {
+        CloneSlot slot = region.slot;
+        if (region.expanded || slot.isWaitedByWalk()) {
             return null;
         }
-        CloneSlot slot = region.slot;
         if (!slot.isCreated() || slot.isBusyByCurrentThread()) {
-            ValuesDriver driver = context.getDriver();
-            if (driver != null && driver.isGiven(slot)) {
-                return region;
-            }
-            top().waits++;
-            slot.waitedByWalk();
-            return null;
+            return waitFor(region);
         }
         region.expanded = true;
         if (!slot.isCompleted()) {
-            CloneSlot[] blockers = slot.getBlockers();
-            for (CloneSlot blocker : blockers) {
-                pending.add(blocker);
-            }
-            if (blockers.length == 0) {
-                // must not happen; never deeply complete
-                top().waits++;
-            }
+            visitBlockers(slot);
         }
         references.forEach(slot, context.copierOfStarted(slot.original), this::reference);
         return null;
+    }
+
+    /**
+     * The object of the component on top is being created or completed, or cannot be created yet.
+     *
+     * @return the object if the driver has to create it first, otherwise {@code null}
+     */
+    private Region waitFor(Region region) {
+        CloneSlot slot = region.slot;
+        ValuesDriver driver = context.getDriver();
+        if (driver != null && driver.isGiven(slot)) {
+            return region;
+        }
+        top().waits++;
+        slot.waitedByWalk();
+        if (!slot.isBusyByCurrentThread()) {
+            // postponed: the walk comes to what it needs, which may be possible to create, now or later
+            visitBlockers(slot);
+        }
+        return null;
+    }
+
+    /**
+     * The objects which the object of the component on top waits for are to be visited.
+     */
+    private void visitBlockers(CloneSlot slot) {
+        CloneSlot[] blockers = slot.getBlockers();
+        for (CloneSlot blocker : blockers) {
+            pending.add(blocker);
+        }
+        if (blockers.length == 0) {
+            // must not happen; never deeply complete
+            top().waits++;
+        }
     }
 
     private void reference(Object original) {
@@ -457,12 +481,13 @@ final class Regions {
     }
 
     /**
-     * An object which a walk waits for, see {@link CloneSlot#waitedByWalk()}, is created or completed: its references
-     * are to be visited.
+     * An object which a walk waits for, see {@link CloneSlot#waitedByWalk()}, is created or completed, or may be
+     * created now: its references are to be visited.
      *
      * @param slot slot of the object
      */
     void done(CloneSlot slot) {
+        slot.notWaitedByWalk();
         Region region = known.get(slot);
         if (region == null) {
             return;
@@ -524,6 +549,9 @@ final class Regions {
         for (int k = component.first; k < visited.size(); k++) {
             Region region = visited.get(k);
             if (region.slot != null) {
+                if (!region.slot.isCompleted()) {
+                    throw Checks.mustNotHappen();
+                }
                 region.slot.deeplyCompleted();
                 known.remove(region.slot);
             }

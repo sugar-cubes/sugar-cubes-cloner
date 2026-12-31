@@ -407,8 +407,14 @@ public class ParallelCopyContext extends AbstractCopyContext {
      * <p>A thread which waits for the object may create it itself.</p>
      */
     @Override
-    void createLater(CloneSlot slot) throws Exception {
-        super.createLater(slot);
+    void scheduleCreation(CloneSlot slot) throws Exception {
+        ValuesDriver driver = getDriver();
+        if (driver != null) {
+            driver.rest.add(slot);
+        }
+        else {
+            thenInvoke(() -> createPostponed(slot));
+        }
         waits.wakeAll();
     }
 
