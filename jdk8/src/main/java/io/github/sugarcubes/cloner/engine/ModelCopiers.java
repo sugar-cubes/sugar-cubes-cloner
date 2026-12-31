@@ -38,6 +38,7 @@ import io.github.sugarcubes.cloner.spi.ContainerModel;
 import io.github.sugarcubes.cloner.spi.ValuesModel;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.TypeCache;
+import io.github.sugarcubes.cloner.util.ValueClasses;
 
 /**
  * Copiers of the types by their low-level models: the copy constructor added by the build tools, the values, the
@@ -118,6 +119,11 @@ final class ModelCopiers {
         Optional<? extends ContainerModel<?>> inherited = shallow ? Optional.empty() : hashTableOfSuperclass(type);
         if (inherited.isPresent()) {
             return HashContainerCopier.ofSubclass(fieldsCopiers.lazy(type, false), inherited.get());
+        }
+        if (ValueClasses.isValueWithFields(type)) {
+            // the values written into the new object after it was stored in a field would not reach that field
+            return new UncopyableCopier(() -> new UncopyableObjectException(type, "the fields of an object of a value "
+                + "class (JEP 401) are written only by its constructor, which the cloner does not know", null));
         }
         return fieldsCopiers.get(type, shallow);
     }

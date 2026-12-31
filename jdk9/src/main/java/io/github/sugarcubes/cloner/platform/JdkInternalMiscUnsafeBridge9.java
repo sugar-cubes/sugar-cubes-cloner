@@ -163,4 +163,28 @@ class JdkInternalMiscUnsafeBridge9 implements UnsafeBridge {
 
     // CPD-ON
 
+    @Override
+    public boolean supportsFlatFields() {
+        return FlatFields.SUPPORTED;
+    }
+
+    @Override
+    public int fieldLayout(Field f) {
+        return ClonerExceptionUtils.replaceException(() -> (int) FlatFields.LAYOUT.invokeExact(unsafe, f));
+    }
+
+    @Override
+    public Object getFlatValue(Object o, long offset, int layout, Class<?> type) {
+        return ClonerExceptionUtils.replaceException(
+            () -> (Object) FlatFields.GET.invokeExact(unsafe, o, offset, layout, type));
+    }
+
+    @Override
+    public void putFlatValue(Object o, long offset, int layout, Class<?> type, Object x) {
+        ClonerExceptionUtils.replaceException(() -> {
+            FlatFields.PUT.invokeExact(unsafe, o, offset, layout, type, x);
+            return null;
+        });
+    }
+
 }

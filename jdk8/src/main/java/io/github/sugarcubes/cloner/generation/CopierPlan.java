@@ -25,7 +25,7 @@ import java.util.List;
 
 import io.github.sugarcubes.cloner.CopyAction;
 import io.github.sugarcubes.cloner.CopyPolicy;
-import io.github.sugarcubes.cloner.fields.UnsafeFieldAdapterImpl;
+import io.github.sugarcubes.cloner.fields.FinalFieldWriter;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldsModel;
 import io.github.sugarcubes.cloner.util.Checks;
@@ -168,8 +168,8 @@ final class CopierPlan {
                 return new Setter('r', () -> MethodHandles.lookup().unreflectSetter(field));
             case UNSAFE:
                 return model.adapter(field)
-                    .filter(UnsafeFieldAdapterImpl.class::isInstance)
-                    .map(adapter -> new Setter('u', () -> ((UnsafeFieldAdapterImpl) adapter).setter(model.getType())))
+                    .filter(FinalFieldWriter.class::isInstance)
+                    .map(adapter -> new Setter('u', () -> ((FinalFieldWriter) adapter).setter(model.getType())))
                     .orElse(null);
             default:
                 throw Checks.mustNotHappen();

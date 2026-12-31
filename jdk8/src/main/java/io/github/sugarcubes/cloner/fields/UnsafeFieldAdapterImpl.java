@@ -28,32 +28,51 @@ import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
 import io.github.sugarcubes.cloner.util.Checks;
 import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
+import io.github.sugarcubes.cloner.util.ValueClasses;
 
 /**
  * Field adapter which uses {@link UnsafeBridge}: reads and writes fields by offset, without access checks.
  *
  * @author Maxim Butov
  */
-public class UnsafeFieldAdapterImpl implements FieldAdapter {
+public class UnsafeFieldAdapterImpl implements FieldAdapter, FinalFieldWriter {
 
     /**
      * Returns factory of adapters which use the Unsafe bridge.
      *
      * @param unsafe Unsafe bridge
+     * @param valueFields adapters of the fields of value classes, for a bridge which cannot access them
      * @return field adapter factory
      */
-    public static FieldAdapterFactory factory(UnsafeBridge unsafe) {
+    public static FieldAdapterFactory factory(UnsafeBridge unsafe, FieldAdapterFactory valueFields) {
         return field -> {
             try {
-                return Optional.of(Modifier.isStatic(field.getModifiers())
-                    ? new UnsafeStaticFieldAdapterImpl(unsafe, field)
-                    : new UnsafeFieldAdapterImpl(unsafe, field));
+                if (Modifier.isStatic(field.getModifiers())) {
+                    return Optional.of(new UnsafeStaticFieldAdapterImpl(unsafe, field));
+                }
+                return ValueClasses.isValue(field.getType()) ? valueField(unsafe, field, valueFields)
+                    : Optional.of(new UnsafeFieldAdapterImpl(unsafe, field));
             }
             catch (UnsupportedOperationException e) {
                 // sun.misc.Unsafe refuses fields of records and hidden classes
                 return Optional.empty();
             }
         };
+    }
+
+    /**
+     * The JVM may keep the value itself in the field, and reading it as a reference crashes the JVM or gives
+     * {@code null}. Only the internal {@code Unsafe} can tell; without it the field is accessed by a var handle.
+     */
+    private static Optional<FieldAdapter> valueField(UnsafeBridge unsafe, Field field,
+        FieldAdapterFactory valueFields) {
+        if (!unsafe.supportsFlatFields()) {
+            return valueFields.newAdapter(field);
+        }
+        if (unsafe.fieldLayout(field) == UnsafeBridge.NON_FLAT_LAYOUT) {
+            return Optional.of(new UnsafeFieldAdapterImpl(unsafe, field));
+        }
+        return Optional.of(new UnsafeFlatFieldAdapterImpl(unsafe, field));
     }
 
     private final UnsafeBridge unsafe;
@@ -82,6 +101,7 @@ public class UnsafeFieldAdapterImpl implements FieldAdapter {
      * @param target type of the target, the class declaring the field or its subclass
      * @return method handle
      */
+    @Override
     public MethodHandle setter(Class<?> target) {
         Class<?> type = field.getType();
         Class<?> valueType = type.isPrimitive() ? type : Object.class;

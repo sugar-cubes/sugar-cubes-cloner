@@ -57,3 +57,12 @@ jobs:
           -Porg.gradle.java.installations.paths="$NEXT_JDK" -PtestJvmArgs=-Xshare:off
         env:
           NEXT_JDK: ${{ steps.next.outputs.path }}
+      - name: Tests on JDK 28 with value classes
+        # the preview of JEP 401: the JVM keeps an Integer or a LocalDate right in the fields; ValueClassesTest is
+        # skipped without the option, the other tests of the newest layer check that nothing else changes
+        if: ${{ !cancelled() }}
+        run: >
+          ./gradlew :jdk24:test :jdk24:jarTest --build-cache -PtestJdk=28
+          -Porg.gradle.java.installations.paths="$NEXT_JDK" "-PtestJvmArgs=-Xshare:off --enable-preview"
+        env:
+          NEXT_JDK: ${{ steps.next.outputs.path }}

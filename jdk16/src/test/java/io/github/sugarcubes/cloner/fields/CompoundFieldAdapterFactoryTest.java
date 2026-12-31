@@ -17,6 +17,7 @@ package io.github.sugarcubes.cloner.fields;
 
 import java.lang.reflect.Field;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Assertions;
@@ -37,7 +38,7 @@ class CompoundFieldAdapterFactoryTest {
     private final FieldAdapterFactory reflective = ReflectionFieldAdapterImpl.factory(reflection);
 
     private final FieldAdapterFactory unsafe =
-        UnsafeFieldAdapterImpl.factory(JdkPlatform.current().lowLevelAccess().unsafeBridge());
+        UnsafeFieldAdapterImpl.factory(JdkPlatform.current().lowLevelAccess().unsafeBridge(), field -> Optional.empty());
 
     @Test
     void reflectionCannotAccessFieldOfNotOpenedPackage() throws Exception {

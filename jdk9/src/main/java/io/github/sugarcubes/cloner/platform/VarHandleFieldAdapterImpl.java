@@ -17,14 +17,8 @@ package io.github.sugarcubes.cloner.platform;
 
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.VarHandle;
-import java.lang.reflect.Field;
-import java.lang.reflect.Modifier;
-import java.util.Optional;
 
-import io.github.sugarcubes.cloner.fields.StaticReferenceReader;
 import io.github.sugarcubes.cloner.spi.FieldAdapter;
-import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
-import io.github.sugarcubes.cloner.util.ClonerExceptionUtils;
 import io.github.sugarcubes.cloner.util.HotPath;
 
 /**
@@ -36,32 +30,15 @@ import io.github.sugarcubes.cloner.util.HotPath;
 @HotPath("every field of every object copied by fields")
 class VarHandleFieldAdapterImpl implements FieldAdapter {
 
-    /**
-     * Factory of the adapters. The var handle of a static field takes no target: a static reference field gets an
-     * adapter which only reads it, for the constants of classes, other static fields get none.
-     */
-    public static final FieldAdapterFactory FACTORY = field -> Modifier.isStatic(field.getModifiers())
-        ? staticReader(field) : Optional.of(new VarHandleFieldAdapterImpl(field));
-
-    private static final MethodHandles.Lookup LOOKUP = JdkPlatform.current().lowLevelAccess().trustedLookup();
-
-    private static Optional<FieldAdapter> staticReader(Field field) {
-        if (field.getType().isPrimitive()) {
-            return Optional.empty();
-        }
-        VarHandle handle = ClonerExceptionUtils.replaceException(() -> LOOKUP.unreflectVarHandle(field));
-        return Optional.of(new StaticReferenceReader(() -> handle.get()));
-    }
-
     private final VarHandle handle;
 
     /**
      * Constructor.
      *
-     * @param field field
+     * @param handle var handle of the instance field, of the trusted lookup
      */
-    public VarHandleFieldAdapterImpl(Field field) {
-        this.handle = ClonerExceptionUtils.replaceException(() -> LOOKUP.unreflectVarHandle(field));
+    VarHandleFieldAdapterImpl(VarHandle handle) {
+        this.handle = handle;
     }
 
     @Override

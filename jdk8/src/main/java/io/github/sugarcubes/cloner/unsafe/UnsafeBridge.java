@@ -237,4 +237,54 @@ public interface UnsafeBridge {
      */
     void throwException(Throwable ee);
 
+    /**
+     * Layout of a field which holds a reference, see {@link #fieldLayout(Field)}.
+     */
+    int NON_FLAT_LAYOUT = 0;
+
+    /**
+     * Tells whether the methods for flat fields can be called: fields which hold the value of a value class itself.
+     *
+     * @return {@code true} for {@code jdk.internal.misc.Unsafe} of a JDK with value classes
+     */
+    default boolean supportsFlatFields() {
+        return false;
+    }
+
+    /**
+     * Returns the layout of the instance field.
+     *
+     * @param f instance field
+     * @return layout, {@link #NON_FLAT_LAYOUT} for a reference
+     */
+    default int fieldLayout(Field f) {
+        return NON_FLAT_LAYOUT;
+    }
+
+    /**
+     * Reads a flat field.
+     *
+     * @param o object holding the field
+     * @param offset field offset
+     * @param layout field layout
+     * @param type type of the field
+     * @return field value
+     */
+    default Object getFlatValue(Object o, long offset, int layout, Class<?> type) {
+        throw new UnsupportedOperationException();
+    }
+
+    /**
+     * Writes a flat field.
+     *
+     * @param o object holding the field
+     * @param offset field offset
+     * @param layout field layout
+     * @param type type of the field
+     * @param x new value
+     */
+    default void putFlatValue(Object o, long offset, int layout, Class<?> type, Object x) {
+        throw new UnsupportedOperationException();
+    }
+
 }

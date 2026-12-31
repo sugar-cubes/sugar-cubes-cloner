@@ -16,10 +16,12 @@
 package io.github.sugarcubes.cloner.platform;
 
 import java.lang.invoke.MethodHandles;
+import java.lang.reflect.Field;
 import java.util.Optional;
 import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ModuleOpening;
+import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
@@ -69,6 +71,17 @@ public interface LowLevelAccess {
      * @return factory or empty on JDK 8
      */
     Optional<FieldAdapterFactory> varHandleFieldAdapters();
+
+    /**
+     * Returns the adapter of an instance field whose type is a value class: {@code Unsafe} at the offset of the field
+     * would take the value which the JVM keeps in it for a reference.
+     *
+     * @param field instance field
+     * @return adapter using {@code VarHandle} of the trusted lookup, or empty if the lookup is not available
+     */
+    default Optional<FieldAdapter> valueFieldAdapter(Field field) {
+        return Optional.empty();
+    }
 
     /**
      * Returns the trusted lookup {@code MethodHandles.Lookup.IMPL_LOOKUP}, read by reflection: on JDK 9+ it needs

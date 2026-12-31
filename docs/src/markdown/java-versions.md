@@ -29,20 +29,32 @@ which JVM options matter.
 
 ### Value classes of JDK 28
 
-Do not use the default toolset on JDK 28 with `--enable-preview`. The preview of value classes (JEP 401) makes
-`Integer`, `Long`, `LocalDate`, `Optional` and other classes of the JDK value classes, and the JVM may keep their
-values right in the fields of an object, not as references. `Unsafe` reads and writes such a field as a reference: the
-clone of an object with a field like `final Integer id` or `final LocalDate date` gets `null` or a wrong value in it
-without an error, or the JVM crashes. Without `--enable-preview` the clones are right.
+With `--enable-preview` JDK 28 makes `Integer`, `Long`, `LocalDate`, `Optional` and other classes of the JDK value
+classes (JEP 401), and an application may declare its own. The JVM may keep their values right in the fields of an
+object, not as references. The cloner copies such fields, also the final ones and those with `null`, in every toolset
+and without any other option: `sun.misc.Unsafe`, which would take the value for a reference, is not used for a field
+whose type is a value class. Without `--enable-preview` nothing changes.
 
-If you try the preview, choose one of these:
+What is cloned and what is not:
 
-- `Toolsets.conservative()`, which accesses fields by reflection, see [Toolsets](toolsets.md);
-- `-XX:+UnlockDiagnosticVMOptions -XX:-UseFieldFlattening`, in this order: the JVM keeps references in all fields.
+- `Integer` and the other boxed values, `LocalDate` and the other immutable classes of `java.time` are shared, as
+  without the preview; value records are created by their constructors, as all records.
+- An object of another value class with fields is refused with an `UncopyableObjectException`: `Optional`,
+  `OptionalInt`, `OptionalLong`, `OptionalDouble`, a value class of the application which is not a record. Only the
+  constructor writes the fields of a value object, and the cloner does not know which one to call. So an object with a
+  field of the type `Optional` is refused too.
 
-With both an object of a value class which is copied by its fields, e.g. an `Optional`, is still refused with a
-`ClonerException`: the JVM lets nobody write the fields of a value object. Share such a type if its values may be
-shared (`typeAction(Optional.class, CopyAction.ORIGINAL)`) or give it a [copier](configuration.md#custom-copiers).
+Share such a type if its values may be shared, clear it, or give it a [copier](configuration.md#custom-copiers):
+
+```java
+Cloner cloner = Cloners.builder()
+    .typeAction(OptionalInt.class, CopyAction.ORIGINAL)
+    .copier(Optional.class, (ObjectCopier<Optional>)
+        (optional, context) -> context.register(Optional.ofNullable(context.copyComplete(optional.orElse(null)))))
+    .build();
+```
+
+Value classes are a preview: the support follows the early access builds and may change until they are final.
 
 ## Warnings
 
@@ -104,6 +116,7 @@ only if the JVM allows it to the cloner. To be ready:
 The build runs the tests of every module on the JDK of the module (8, 9, 16, 24) and on JDK 17, the tests of the
 assembled multi-release jar on JDK 17 and 24, the tests without `--add-opens` on JDK 17, the tests of denied
 mechanisms on JDK 25 (`Unsafe` and native access) and JDK 27 (the mutation of final fields, alone and with `Unsafe`
-denied, without and with the agent). Separate jobs of the CI run the tests of the jar on JDK 11, 21 and 25 and on OpenJ9 21, and the tests on the
-early access build of the next JDK, now 28. `-PtestJdk=21` runs the tests on another JDK, see
+denied, without and with the agent). Separate jobs of the CI run the tests of the jar on JDK 11, 21 and 25 and on
+OpenJ9 21, and the tests on the early access build of the next JDK, now 28, those of the newest layer also with
+`--enable-preview`. `-PtestJdk=21` runs the tests on another JDK, see
 [CONTRIBUTING](https://github.com/sugar-cubes/sugar-cubes-cloner/blob/main/CONTRIBUTING.md#tests).

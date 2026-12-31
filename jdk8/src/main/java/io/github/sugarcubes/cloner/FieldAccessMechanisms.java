@@ -18,7 +18,6 @@ package io.github.sugarcubes.cloner;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Supplier;
 
 import io.github.sugarcubes.cloner.ToolsetMechanisms.Context;
 import io.github.sugarcubes.cloner.ToolsetMechanisms.Mechanism;
@@ -62,7 +61,7 @@ final class FieldAccessMechanisms {
         list.add(new Mechanism<>(FieldAccess.REFLECTION.name(),
             context -> ReflectionFieldAdapterImpl.factory(context.reflection)));
         list.add(new Mechanism<>(FieldAccess.UNSAFE.name() + " if reflection cannot access", true,
-            context -> unsafeIfAvailable(context.unsafe)));
+            context -> unsafeIfAvailable(context)));
         return list;
     }
 
@@ -86,7 +85,7 @@ final class FieldAccessMechanisms {
             case REFLECTION:
                 return ReflectionFieldAdapterImpl.factory(context.reflection);
             case UNSAFE:
-                return UnsafeFieldAdapterImpl.factory(withMemoryAccess(context.unsafe.get()));
+                return unsafe(withMemoryAccess(context.unsafe.get()), context);
             case VAR_HANDLE:
                 return context.platform.lowLevelAccess().varHandleFieldAdapters()
                     .orElseThrow(() -> new ClonerException("VarHandle field access needs JDK 9+."));
@@ -129,13 +128,17 @@ final class FieldAccessMechanisms {
         return unsafe;
     }
 
+    private static FieldAdapterFactory unsafe(UnsafeBridge unsafe, Context context) {
+        return UnsafeFieldAdapterImpl.factory(unsafe, context.platform.lowLevelAccess()::valueFieldAdapter);
+    }
+
     /**
      * Unsafe field adapters created when first needed; if Unsafe is not available, the fields are left inaccessible.
      */
-    private static FieldAdapterFactory unsafeIfAvailable(Supplier<UnsafeBridge> unsafe) {
+    private static FieldAdapterFactory unsafeIfAvailable(Context context) {
         Lazy<Optional<FieldAdapterFactory>> factory = new Lazy<>(() -> {
             try {
-                return Optional.of(UnsafeFieldAdapterImpl.factory(unsafe.get()));
+                return Optional.of(unsafe(context.unsafe.get(), context));
             }
             catch (ClonerException e) {
                 // e.g. a runtime image without jdk.unsupported

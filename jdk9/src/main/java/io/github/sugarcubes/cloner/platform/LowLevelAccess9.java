@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.platform;
 import java.lang.instrument.Instrumentation;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -26,6 +27,7 @@ import java.util.function.Supplier;
 import io.github.sugarcubes.cloner.ClonerException;
 import io.github.sugarcubes.cloner.ModuleOpening;
 import io.github.sugarcubes.cloner.reflection.NarcissusReflection;
+import io.github.sugarcubes.cloner.spi.FieldAdapter;
 import io.github.sugarcubes.cloner.spi.FieldAdapterFactory;
 import io.github.sugarcubes.cloner.spi.Reflection;
 import io.github.sugarcubes.cloner.unsafe.UnsafeBridge;
@@ -78,12 +80,18 @@ class LowLevelAccess9 extends LowLevelAccess8 {
     @Override
     public Optional<FieldAdapterFactory> varHandleFieldAdapters() {
         try {
-            return Optional.of(VarHandleFieldAdapterImpl.FACTORY);
+            return Optional.of(VarHandleFieldAdapters.FACTORY);
         }
         catch (LinkageError e) {
             throw new ClonerException("VarHandle field access needs the trusted lookup: start the JVM with the cloner "
                 + "agent (-javaagent), or open java.base/java.lang.invoke to the cloner with --add-opens JVM option.", e);
         }
+    }
+
+    @Override
+    public Optional<FieldAdapter> valueFieldAdapter(Field field) {
+        // asked by the adapters of Unsafe, which may read the lookup too
+        return TrustedLookup.find(true).map(lookup -> new ValueFieldAdapterImpl(field, lookup));
     }
 
     @Override

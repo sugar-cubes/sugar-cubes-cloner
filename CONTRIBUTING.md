@@ -91,8 +91,9 @@ functional tests. `--build-cache` (or `org.gradle.caching=true` in `~/.gradle/gr
 of tasks whose inputs have not changed; the version and the commit in the manifests of the jars do not count, so the
 tests of unchanged modules are not run again after a commit.
 
-`-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. The tests of the module
-`jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,
+`-PtestJvmArgs="--illegal-final-field-mutation=deny"` adds options to the JVM of the tests. `ValueClassesTest` of the
+module `jdk24` runs only on a JVM with value classes, `-PtestJdk=28 -PtestJvmArgs=--enable-preview`. The tests of the
+module `jdk16` without `--add-opens` (`noOpensTest`, `agentTest`) and with denied mechanisms (`unsafeDeniedTest`,
 `finalMutationDeniedTest` and others) run in their own JVMs on fixed JDKs, see
 [Java versions](docs/src/markdown/java-versions.md#tested-versions).
 

@@ -266,6 +266,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 
+import io.github.sugarcubes.cloner.util.ValueClasses;
 import jdk.jfr.Recording;
 
 /**
@@ -379,14 +380,17 @@ class JdkZooTest {
             Assertions.assertEquals(1, c.getSuppressed().length);
         });
         zoo.copied("StackTraceElement", () -> new Throwable().getStackTrace()[0]);
-        zoo.copied("Optional", () -> Optional.of(new ArrayList<>(List.of(1))));
-        zoo.copied("OptionalInt", () -> OptionalInt.of(1));
+        // refused as value classes, JDK 28 with --enable-preview
+        boolean optional = !ValueClasses.isValue(Optional.class);
+        zoo.copiedIf(optional, "Optional", () -> Optional.of(new ArrayList<>(List.of(1))), null);
+        zoo.copiedIf(optional, "OptionalInt", () -> OptionalInt.of(1), null);
         zoo.shared("Class", () -> String.class);
         zoo.shared("ClassLoader", JdkZooTest.class::getClassLoader);
         zoo.shared("Module", String.class::getModule);
         zoo.shared("Package", String.class::getPackage);
         zoo.shared("Runtime", Runtime::getRuntime);
-        zoo.copied("Runtime.Version", Runtime::version);
+        // has fields of Optional
+        zoo.copiedIf(optional, "Runtime.Version", Runtime::version, null);
         zoo.uncopyable("Thread.currentThread()", Thread::currentThread);
         zoo.uncopyable("virtual thread, not started", () -> Thread.ofVirtual().unstarted(() -> { }));
         zoo.uncopyable("ThreadGroup", () -> Thread.currentThread().getThreadGroup());
@@ -802,7 +806,9 @@ class JdkZooTest {
         zoo.uncopyable("Socket, not connected", Socket::new, Socket::close);
         zoo.uncopyable("ServerSocket, bound", () -> new ServerSocket(0), ServerSocket::close);
         zoo.uncopyable("HttpClient", HttpClient::newHttpClient, HttpClient::close);
-        zoo.copied("HttpRequest", () -> HttpRequest.newBuilder(URI.create("https://example.com")).GET().build());
+        // has fields of Optional, a value class on JDK 28 with --enable-preview
+        zoo.copiedIf(!ValueClasses.isValue(Optional.class), "HttpRequest",
+            () -> HttpRequest.newBuilder(URI.create("https://example.com")).GET().build(), null);
         zoo.uncopyable("URLConnection, not connected", () -> URI.create("https://example.com").toURL()
             .openConnection());
         zoo.copied("CookieManager", CookieManager::new);
