@@ -404,18 +404,24 @@ public class ParallelCopyContext extends AbstractCopyContext {
     /**
      * {@inheritDoc}
      *
-     * <p>A thread which waits for the object may create it itself.</p>
+     * <p>Created from the queue of the thread, by this or another one. A thread which waits for the object may create it
+     * itself.</p>
      */
     @Override
-    void scheduleCreation(CloneSlot slot) throws Exception {
-        ValuesDriver driver = getDriver();
-        if (driver != null) {
-            driver.rest.add(slot);
-        }
-        else {
-            thenInvoke(() -> createPostponed(slot));
-        }
+    void scheduleCreation(CloneSlot slot) {
+        Callable<?> creation = () -> createPostponed(slot);
+        tasks.schedule(creation, threadStates.get().work);
         waits.wakeAll();
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * <p>Only a deeply complete one: other threads complete what the object references.</p>
+     */
+    @Override
+    boolean isSettled(CloneSlot slot) {
+        return slot.isDeeplyCompleted();
     }
 
     private void checkNotAbandoned(CloneSlot slot, Object original) {
@@ -424,20 +430,28 @@ public class ParallelCopyContext extends AbstractCopyContext {
         }
     }
 
+    /**
+     * The thread cannot wait for the slot: it needs an object which the driver of the thread creates before the object
+     * being copied now, or it is a reference cycle.
+     */
     private boolean givesWay(CloneSlot awaited, CloneSlot idle) {
         return idle != null ? getDriver().raiseIdle(idle) : waits.isCycle(awaited);
     }
 
     /**
-     * Creates another object than the one the thread waits for: an idle one, or one whose creation is a task in the
-     * queue of another thread, which waits, e.g. for this one.
+     * Before the thread waits for the slot, it creates an object which the slot depends on: the idle one, or one which
+     * nobody has started, e.g. whose creation is a task in the queue of another thread, which waits for this one. An
+     * object which only other threads wait for is given back to them.
      *
      * @return {@code false} if there is none
      */
     private boolean createdOther(CloneSlot awaited, CloneSlot idle) throws Exception {
         CloneSlot other = idle != null ? idle : SlotDependencies.unstartedBlocker(awaited);
         if (other == null) {
-            return false;
+            return gaveBackIdle();
+        }
+        if (idle == null && isGivenToDriver(other)) {
+            return true;
         }
         // while the thread creates the object, it does not wait: a thread which needs an object created here would
         // find this one through the entry and take it for a reference cycle
@@ -449,6 +463,16 @@ public class ParallelCopyContext extends AbstractCopyContext {
             createPostponed(other);
         }
         waits.start(awaited);
+        return true;
+    }
+
+    private boolean gaveBackIdle() throws Exception {
+        ValuesDriver driver = getDriver();
+        CloneSlot idle = driver != null ? waits.idleOfAny(driver) : null;
+        if (idle == null) {
+            return false;
+        }
+        driver.giveBack(idle);
         return true;
     }
 
@@ -468,7 +492,8 @@ public class ParallelCopyContext extends AbstractCopyContext {
                 if (slot.isClaimable()) {
                     return true;
                 }
-                CloneSlot idle = waits.idleOf(getDriver());
+                ValuesDriver driver = getDriver();
+                CloneSlot idle = driver != null ? waits.idleOf(slot, driver) : null;
                 if (givesWay(slot, idle)) {
                     // what the thread copies now goes on after the idle object. In a cycle the other threads go on
                     // while the walk reads them: the slot may be ready by now, e.g. created and then taken by its

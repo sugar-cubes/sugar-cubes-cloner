@@ -669,6 +669,70 @@ class RecordGraphsTest {
     }
 
     /**
+     * The threads wait for the records of each other, each of which waits for the list: the depth of the stack does not
+     * depend on their number.
+     */
+    @Test
+    void manyRecordsWithAParentAreClonedByManyThreads() {
+        int count = 1000;
+        Node root = new Node();
+        List<Object> list = new ArrayList<>();
+        root.first = list;
+        Object previous = "x";
+        for (int k = 0; k < count; k++) {
+            Node node = new Node();
+            node.first = new Two(root, node);
+            node.second = new Two(previous, list);
+            list.add(node);
+            previous = node;
+        }
+        ExecutorService executor = Executors.newFixedThreadPool(THREADS);
+        try {
+            Cloner cloner = Cloners.builder().executor(executor).build();
+
+            Node clone = Assertions.assertTimeoutPreemptively(Duration.ofMinutes(2), () -> cloner.clone(root));
+
+            List<?> nodes = (List<?>) clone.first;
+            Assertions.assertEquals(count, nodes.size());
+            Object before = "x";
+            for (Object node : nodes) {
+                Assertions.assertEquals(new Two(clone, node), ((Node) node).first);
+                Assertions.assertSame(before, ((Two) ((Node) node).second).first());
+                Assertions.assertSame(nodes, ((Two) ((Node) node).second).second());
+                before = node;
+            }
+        }
+        finally {
+            executor.shutdownNow();
+        }
+    }
+
+    /**
+     * Two threads which wait have met records which they have not created yet, and each needs one of the other.
+     */
+    @Test
+    void recordsMetByThreadsWhichWaitForEachOtherAreCloned() {
+        Node order = new Node();
+        Two line = new Two(order, 0);
+        List<Object> groups = new ArrayList<>();
+        order.first = new ArrayList<>(List.of(line));
+        order.second = groups;
+        List<Object> all = new ArrayList<>(List.of(line));
+        for (int k = 0; k < 250; k++) {
+            groups.add(k % 2 == 0 ? List.of(line, k) : new Two(order, line));
+            all.add(new Two(order, k));
+        }
+        Cloner cloner = Cloners.builder().mode(CloningMode.PARALLEL).build();
+        for (Object original : new Object[] {line, all}) {
+            for (int run = 0; run < 20; run++) {
+                // tenths of a second
+                Object clone = Assertions.assertTimeoutPreemptively(TIMEOUT, () -> cloner.clone(original));
+                assertSameShape(original, clone, "run " + run);
+            }
+        }
+    }
+
+    /**
      * Copied by a copier of the user.
      */
     static final class Snapshot {

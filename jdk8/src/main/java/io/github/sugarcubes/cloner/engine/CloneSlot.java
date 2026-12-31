@@ -383,19 +383,20 @@ abstract class CloneSlot {
     }
 
     /**
-     * The thread busy with the slot has put the creation of the object off or goes on with it: an object of the
+     * The thread busy with the slot has put the creation of the object off or starts it: an object of the
      * {@link ValuesDriver}.
      *
-     * @param idle whether the thread does something else before the object
+     * @param idle whether the thread does something else before it starts the object
      */
     void setIdle(boolean idle) {
     }
 
     /**
-     * Tells whether the thread busy with the slot is doing something else and may go on with the object at any time.
-     * Known in the parallel mode, where the other threads ask.
+     * Tells whether the thread busy with the slot is doing something else and may start the object at any time. If it
+     * has started the object, what the thread does is needed by the object: if that waits for the object in turn, it is
+     * a reference cycle. Known in the parallel mode, where the other threads ask.
      *
-     * @return {@code true} if the thread is not working on the object
+     * @return {@code true} if the thread has not started the object
      */
     boolean isIdle() {
         return false;

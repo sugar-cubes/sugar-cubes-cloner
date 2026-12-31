@@ -92,8 +92,8 @@ final class ThreadWaits {
     }
 
     /**
-     * Wakes the thread which has the object the slot waits for among those it does not work on, if it waits itself: it
-     * creates the object now, see {@link #idleOf(ValuesDriver)}.
+     * Wakes the thread which has the object the slot waits for among those it has not started, if it waits itself: it
+     * creates the object or gives it back, see {@link #idleOfAny(ValuesDriver)}.
      *
      * @param slot slot
      */
@@ -104,21 +104,29 @@ final class ThreadWaits {
     }
 
     /**
-     * Finds an object which a thread waits for, this one or another, and which the driver of the current thread has, but
-     * the thread is not working on up its stack, see {@link CloneSlot#isIdle()}. Nobody else can create it, and the
-     * thread which waits for it does not take the wait for a reference cycle, so the current thread must do it before it
-     * waits.
+     * Finds an object which the slot depends on, directly or through other threads, and which the driver of the current
+     * thread has, but has not started, see {@link CloneSlot#isIdle()}. Nobody else can create it, and a thread which
+     * waits for it does not take the wait for a reference cycle, so the current thread must create it or give it back
+     * before it waits.
      *
-     * @param driver driver of the current thread or {@code null}
+     * @param slot slot which a thread waits for
+     * @param driver driver of the current thread
      * @return slot or {@code null}
      */
-    CloneSlot idleOf(ValuesDriver driver) {
-        if (driver == null) {
-            return null;
-        }
+    CloneSlot idleOf(CloneSlot slot, ValuesDriver driver) {
+        return SlotDependencies.findBlocker(slot,
+            it -> it.isIdle() && it.isBusyByCurrentThread() && driver.isGiven(it), waits);
+    }
+
+    /**
+     * Finds an object as {@link #idleOf(CloneSlot, ValuesDriver)} does which any thread waits for.
+     *
+     * @param driver driver of the current thread
+     * @return slot or {@code null}
+     */
+    CloneSlot idleOfAny(ValuesDriver driver) {
         for (CloneSlot awaited : waits.values()) {
-            CloneSlot found = SlotDependencies.findBlocker(awaited,
-                slot -> slot.isIdle() && slot.isBusyByCurrentThread() && driver.hasIdle(slot), waits);
+            CloneSlot found = idleOf(awaited, driver);
             if (found != null) {
                 return found;
             }

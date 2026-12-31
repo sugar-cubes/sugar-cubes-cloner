@@ -28,12 +28,18 @@ import java.util.Optional;
 import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Assertions;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
@@ -51,10 +57,25 @@ class RecordsOutsideCyclesTest {
 
     private static final int GRAPHS = 10_000;
 
+    private static final int THREADS = 3;
+
+    private static ExecutorService executor;
+
+    @BeforeAll
+    static void startThreads() {
+        executor = Executors.newFixedThreadPool(THREADS);
+    }
+
+    @AfterAll
+    static void stopThreads() {
+        executor.shutdownNow();
+    }
+
     static Stream<Named> cloners() {
         return Stream.of(new Named("depth first", Cloners.builder()),
             new Named("breadth first", Cloners.builder().traversalAlgorithm(TraversalAlgorithm.BREADTH_FIRST)),
-            new Named("recursive", Cloners.builder().mode(CloningMode.RECURSIVE)));
+            new Named("recursive", Cloners.builder().mode(CloningMode.RECURSIVE)),
+            new Named("parallel", Cloners.builder().executor(executor)));
     }
 
     /**
@@ -69,6 +90,13 @@ class RecordsOutsideCyclesTest {
         Named(String name, ReflectionClonerBuilder builder) {
             this.name = name;
             this.cloner = builder.typeAction(Witness.class, CopyAction.ORIGINAL).build();
+        }
+
+        /**
+         * The parallel mode depends on the timing.
+         */
+        int runs(int parallel) {
+            return "parallel".equals(name) ? parallel : 1;
         }
 
         @Override
@@ -86,13 +114,17 @@ class RecordsOutsideCyclesTest {
 
         private final Map<Integer, String> expected = new HashMap<>();
 
-        private final Queue<String> problems = new ArrayDeque<>();
+        private final Queue<String> problems = new ConcurrentLinkedQueue<>();
 
-        private boolean active;
+        private volatile boolean active;
 
         void created(int id, Object... components) {
             if (!active) {
                 return;
+            }
+            if (ThreadLocalRandom.current().nextInt(8) == 0) {
+                // another order of the threads
+                Thread.yield();
             }
             String complete = expected.get(id);
             if (complete != null) {
@@ -229,6 +261,7 @@ class RecordsOutsideCyclesTest {
         for (int k = 0; k < depth; k++) {
             result = new Pair(witness, 0, result, random.nextInt(20) == 0 ? all.get(random.nextInt(all.size())) : "x");
         }
+        // another thread starts in the middle of the graph
         return new Object[] {all.get(random.nextInt(all.size())), result, all.get(random.nextInt(all.size()))};
     }
 
@@ -351,6 +384,28 @@ class RecordsOutsideCyclesTest {
         tail.second = outer;
 
         witness.cloned(cloner, Node.of(outer, new Pair(witness, 6, inner, head)), "outer first");
+    }
+
+    /**
+     * The record is postponed because of an object which another thread creates, while that one is creating an object of
+     * the cycle.
+     */
+    @ParameterizedTest
+    @MethodSource("cloners")
+    void recordPostponedBecauseOfAnotherThread(Named cloner) {
+        Witness witness = new Witness();
+        List<Object> list = new ArrayList<>();
+        Pair five = new Pair(witness, 1, list, "x");
+        Pair three = new Pair(witness, 2, five, "x");
+        Pair six = new Pair(witness, 3, List.of(five), "x");
+        list.add(three);
+        list.add(six);
+        Object graph = new ArrayList<>(Arrays.asList(new ArrayList<>(List.of(new Pair(witness, 4, six, "x"))),
+            new ArrayList<>(), three));
+
+        for (int k = cloner.runs(5000); k > 0; k--) {
+            witness.cloned(cloner, graph, "run " + k);
+        }
     }
 
 }

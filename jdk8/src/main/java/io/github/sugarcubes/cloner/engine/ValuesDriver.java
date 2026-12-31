@@ -180,8 +180,13 @@ final class ValuesDriver {
         private void setActive(boolean active) {
             this.active = active;
             if (slot != null) {
-                slot.setIdle(!active);
+                slot.setIdle(!active && !started);
             }
+        }
+
+        private void start() {
+            started = true;
+            setActive(false);
         }
 
         /**
@@ -325,7 +330,6 @@ final class ValuesDriver {
         for (Frame frame = null; frame != root && !frames.isEmpty(); ) {
             frame = frames.pop();
             if (!frame.done) {
-                frame.done = true;
                 rest.giveBack(frame);
             }
         }
@@ -364,7 +368,7 @@ final class ValuesDriver {
                 continue;
             }
             if (!frame.started) {
-                frame.started = true;
+                frame.start();
                 frame.notDeep = context.notDeepCount();
                 frame.given = given.count();
                 given.take(frame.original);
@@ -511,7 +515,7 @@ final class ValuesDriver {
     }
 
     /**
-     * Moves to the top an object which this thread or another one waits for, if it has not started: the component being
+     * Moves to the top an object which this thread waits for, if it has not started: the component being
      * copied is copied again after it, or its object is postponed. Not if a copier which cannot be suspended is running
      * nested in the component, and not until {@link #MAX_NESTED_RUNS}: until then the object is created nested.
      *
@@ -530,13 +534,17 @@ final class ValuesDriver {
     }
 
     /**
-     * Tells whether the driver has the object, and the thread is not working on it.
+     * The object given to the driver, not started, which another thread waits for is created by who needs it first.
      *
-     * @param slot slot
-     * @return {@code true} if {@link #createIdle(CloneSlot)} can create it
+     * <p>The current thread does not create it now, nested: the objects up its stack may have nothing to do with it, and
+     * it would take them for parts of a reference cycle with it, see
+     * {@link AbstractCopyContext#scheduleCreation(CloneSlot)}.</p>
+     *
+     * @param slot slot of the object, see {@link #isGiven(CloneSlot)}
+     * @throws Exception if copying fails
      */
-    boolean hasIdle(CloneSlot slot) {
-        return idleFrame(slot.original) != null;
+    void giveBack(CloneSlot slot) throws Exception {
+        rest.giveBack(given.get(slot.original));
     }
 
     private Frame idleFrame(Object original) {

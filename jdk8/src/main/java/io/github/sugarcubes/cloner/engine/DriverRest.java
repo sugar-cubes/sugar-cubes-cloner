@@ -66,6 +66,8 @@ final class DriverRest {
      * @throws Exception if copying fails
      */
     void giveBack(Frame frame) throws Exception {
+        // it may be among the frames already
+        frame.done = true;
         given.take(frame.original);
         frame.slot.postpone(null);
         context.createLater(frame.slot);

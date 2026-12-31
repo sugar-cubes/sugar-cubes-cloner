@@ -420,7 +420,7 @@ public abstract class AbstractCopyContext implements CopyContext {
      * given to the driver, as in {@link #copyNow(Object)}, not created nested: the walk or the frame which needs it goes
      * on after it. A copier of the user which runs nested needs it at once.
      */
-    private boolean isGivenToDriver(CloneSlot slot) {
+    boolean isGivenToDriver(CloneSlot slot) {
         ValuesDriver driver = getDriver();
         if (driver == null || driver.nestedCopiers != 0 || constructionDepth()[0] < MAX_CREATION_DEPTH) {
             return false;
@@ -1475,6 +1475,31 @@ public abstract class AbstractCopyContext implements CopyContext {
     public abstract void complete() throws Throwable;
 
     /**
+     * Copies the object given to {@code clone()}.
+     *
+     * @return clone, {@code null} also if the object is postponed: it is created with the rest of the graph
+     */
+    @HotPath("every call of the cloner")
+    private <T> T copyRoot(T object) throws Exception {
+        try {
+            return copy(object);
+        }
+        catch (PostponedException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Returns the clone of the object given to {@code clone()}, which was postponed, or {@code null} if it is copied
+     * to {@code null}.
+     */
+    @SuppressWarnings("unchecked")
+    private <T> T clonePostponed(T object) {
+        CloneSlot slot = slotOf(object);
+        return slot != null ? (T) slot.getClone() : null;
+    }
+
+    /**
      * Copies the object with all the objects it references and invokes the tasks registered with
      * {@link #afterCopy(Callable)}: the work of {@code clone()}.
      *
@@ -1489,10 +1514,13 @@ public abstract class AbstractCopyContext implements CopyContext {
     <T> T copyGraph(T object) throws Throwable {
         try {
             root = object;
-            T clone = copy(object);
+            T clone = copyRoot(object);
             root = null;
             complete();
             checkCopied();
+            if (clone == null && object != null) {
+                clone = clonePostponed(object);
+            }
             runAfterCopy();
             return clone;
         }
