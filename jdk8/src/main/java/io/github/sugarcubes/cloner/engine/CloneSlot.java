@@ -80,6 +80,12 @@ abstract class CloneSlot {
     static final int AWAITED_BY_POSTPONED = 128;
 
     /**
+     * The object has been postponed at least once, see {@link #postpone(CloneSlot)}. Stays set: it only tells to ask
+     * {@link #isPostponed()}, so the other objects, almost all, are started by one test of the state.
+     */
+    static final int POSTPONED = 256;
+
+    /**
      * The original object, the key of the slot in a {@link SlotMap}; final, so a slot published by a race is seen
      * with its original.
      */
@@ -291,7 +297,7 @@ abstract class CloneSlot {
      * @return {@code true} if the slot is new
      */
     boolean isUnstarted() {
-        return clone == null && (state & ~(WAITED_BY_WALK | AWAITED_BY_POSTPONED)) == 0;
+        return clone == null && (state & ~(WAITED_BY_WALK | AWAITED_BY_POSTPONED | POSTPONED)) == 0;
     }
 
     /**
@@ -308,6 +314,7 @@ abstract class CloneSlot {
         if (rare != null) {
             rare.asked = null;
         }
+        state |= POSTPONED;
         setBusy(false);
         signalChange();
     }
@@ -416,7 +423,7 @@ abstract class CloneSlot {
      * @return {@code true} if the current thread must copy the object
      */
     boolean start() {
-        if (clone != null || is(FAILED) || is(BUSY) || isPostponed()) {
+        if (clone != null || (is(FAILED | BUSY | POSTPONED) && (is(FAILED | BUSY) || isPostponed()))) {
             return false;
         }
         setBusy(true);

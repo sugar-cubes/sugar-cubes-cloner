@@ -37,7 +37,7 @@ final class ConcurrentCloneSlot extends CloneSlot {
     /**
      * Bit of {@link #published} after the flags of the state: the clone is set.
      */
-    private static final int HAS_CLONE = AWAITED_BY_POSTPONED << 1;
+    private static final int HAS_CLONE = POSTPONED << 1;
 
     /**
      * The flags of the state and {@link #HAS_CLONE}, written under the monitor after every change: a thread which reads
@@ -142,7 +142,7 @@ final class ConcurrentCloneSlot extends CloneSlot {
 
     @Override
     boolean isUnstarted() {
-        return (published & ~AWAITED_BY_POSTPONED) == 0;
+        return (published & ~(AWAITED_BY_POSTPONED | POSTPONED)) == 0;
     }
 
     @Override

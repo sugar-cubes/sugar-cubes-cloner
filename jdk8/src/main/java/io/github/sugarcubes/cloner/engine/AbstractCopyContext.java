@@ -993,6 +993,10 @@ public abstract class AbstractCopyContext implements CopyContext {
     @HotPath
     private <T> T create(T original, ObjectCopier<T> chosen, CloneSlot slot) throws Exception {
         try {
+            // first: almost all objects, the checks below are for the others
+            if (chosen instanceof TwoPhaseObjectCopier) {
+                return createTwoPhase(original, (TwoPhaseObjectCopier<T>) chosen, slot);
+            }
             // being created when the copier was looked up, and postponed then
             ObjectCopier<T> copier = chosen == ObjectChoices.PREDEFINED ? copierOfStarted(original) : chosen;
             if (copier instanceof ConstructorCopier) {
