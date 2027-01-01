@@ -211,8 +211,10 @@ final class ConcurrentCloneSlot extends CloneSlot {
     void setBusy(boolean busy) {
         // called under the monitor by the synchronized methods of the base class
         super.setBusy(busy);
-        // the driver of the thread says so later
-        idle = false;
+        // the driver of the thread says so later; mostly it is false already, a volatile write costs a full barrier
+        if (idle) {
+            idle = false;
+        }
         busyThread = busy ? Thread.currentThread() : null;
     }
 
