@@ -45,12 +45,22 @@ final class ThreadWaits {
     private final AtomicInteger wakeUps = new AtomicInteger();
 
     /**
+     * Number of the waits started, see {@link #start(CloneSlot)}.
+     */
+    private final AtomicInteger starts = new AtomicInteger();
+
+    /**
      * The current thread waits for the slot.
+     *
+     * <p>Of the threads which wait for each other, the one which increments the counter last sees all that the others
+     * have written before they incremented it: which slots they are busy with, see {@link ConcurrentCloneSlot}, and what
+     * they wait for. So at least one of them finds the reference cycle.</p>
      *
      * @param slot slot
      */
     void start(CloneSlot slot) {
         waits.put(Thread.currentThread(), slot);
+        starts.incrementAndGet();
     }
 
     /**

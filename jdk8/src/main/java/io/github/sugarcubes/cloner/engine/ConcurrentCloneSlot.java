@@ -18,6 +18,7 @@ package io.github.sugarcubes.cloner.engine;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicIntegerFieldUpdater;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -39,9 +40,16 @@ final class ConcurrentCloneSlot extends CloneSlot {
      */
     private static final int HAS_CLONE = POSTPONED << 1;
 
+    private static final AtomicIntegerFieldUpdater<ConcurrentCloneSlot> PUBLISHED =
+        AtomicIntegerFieldUpdater.newUpdater(ConcurrentCloneSlot.class, "published");
+
     /**
      * The flags of the state and {@link #HAS_CLONE}, written under the monitor after every change: a thread which reads
      * them sees also the clone, the copier and the busy thread written before.
+     *
+     * <p>Written by {@code lazySet()}, without the full barrier of a volatile write: a thread may read the state of
+     * another slot before its own change is seen by the others. Only the search for a reference cycle depends on that
+     * order, {@link ThreadWaits#start(CloneSlot)} restores it.</p>
      */
     private volatile int published;
 
@@ -74,7 +82,7 @@ final class ConcurrentCloneSlot extends CloneSlot {
      * Publishes the state after a change, under the monitor.
      */
     private void publish() {
-        published = state() | (super.getClone() != null ? HAS_CLONE : 0);
+        PUBLISHED.lazySet(this, state() | (super.getClone() != null ? HAS_CLONE : 0));
     }
 
     private boolean is(int flag) {
