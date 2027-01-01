@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -126,6 +127,37 @@ class SlotMapTest {
                     Assertions.assertSame(first.get(i), slots.get(i));
                     Assertions.assertSame(first.get(i), map.get(keys.get(i)));
                 }
+            }
+        }
+        finally {
+            executor.shutdown();
+        }
+    }
+
+    /**
+     * The threads start together with an empty map: a segment created by several of them at once is one segment.
+     */
+    @Test
+    void concurrentFirstInsertionsIntoASegmentAreNotLost() throws Exception {
+        int threads = 4;
+        ExecutorService executor = Executors.newFixedThreadPool(threads);
+        try {
+            for (int round = 0; round < 2_000; round++) {
+                SlotMap map = new ConcurrentSlotMap();
+                Object key = new Object();
+                CyclicBarrier start = new CyclicBarrier(threads);
+                List<Future<CloneSlot>> results = new ArrayList<>();
+                for (int t = 0; t < threads; t++) {
+                    results.add(executor.submit(() -> {
+                        start.await();
+                        return map.getOrCreate(key, ConcurrentCloneSlot::new);
+                    }));
+                }
+                CloneSlot slot = results.get(0).get();
+                for (Future<CloneSlot> result : results) {
+                    Assertions.assertSame(slot, result.get());
+                }
+                Assertions.assertSame(slot, map.get(key));
             }
         }
         finally {

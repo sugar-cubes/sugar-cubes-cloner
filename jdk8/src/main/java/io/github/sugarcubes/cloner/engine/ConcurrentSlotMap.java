@@ -15,6 +15,7 @@
  */
 package io.github.sugarcubes.cloner.engine;
 
+import java.util.concurrent.atomic.AtomicReferenceArray;
 import java.util.function.Function;
 
 import io.github.sugarcubes.cloner.util.HotPath;
@@ -28,9 +29,10 @@ import io.github.sugarcubes.cloner.util.HotPath;
 final class ConcurrentSlotMap implements SlotMap {
 
     /**
-     * Number of segments, a power of two.
+     * Number of segments, a power of two: with more of them the threads meet at a segment less often, and the tables are
+     * shorter.
      */
-    private static final int SEGMENTS = 32;
+    private static final int SEGMENTS = 128;
 
     /**
      * Shift which leaves the bits of a segment index.
@@ -47,24 +49,33 @@ final class ConcurrentSlotMap implements SlotMap {
      */
     private static final int GOLDEN_RATIO = 0x9E3779B9;
 
-    private final IdentitySlotMap[] segments = new IdentitySlotMap[SEGMENTS];
-
     /**
-     * Creates the map.
+     * The segments, each created with its first object: a small graph pays only for those which it uses.
      */
-    ConcurrentSlotMap() {
-        for (int i = 0; i < SEGMENTS; i++) {
-            segments[i] = new IdentitySlotMap(SEGMENT_CAPACITY);
-        }
+    private final AtomicReferenceArray<IdentitySlotMap> segments = new AtomicReferenceArray<>(SEGMENTS);
+
+    private static int segmentIndex(Object original) {
+        return (System.identityHashCode(original) * GOLDEN_RATIO) >>> SHIFT;
     }
 
     private IdentitySlotMap segment(Object original) {
-        return segments[(System.identityHashCode(original) * GOLDEN_RATIO) >>> SHIFT];
+        int index = segmentIndex(original);
+        IdentitySlotMap segment = segments.get(index);
+        return segment != null ? segment : createSegment(index);
+    }
+
+    private IdentitySlotMap createSegment(int index) {
+        // another thread may be the first, then its segment is used
+        segments.compareAndSet(index, null, new IdentitySlotMap(SEGMENT_CAPACITY));
+        return segments.get(index);
     }
 
     @Override
     public CloneSlot get(Object original) {
-        IdentitySlotMap segment = segment(original);
+        IdentitySlotMap segment = segments.get(segmentIndex(original));
+        if (segment == null) {
+            return null;
+        }
         synchronized (segment) {
             return segment.get(original);
         }
