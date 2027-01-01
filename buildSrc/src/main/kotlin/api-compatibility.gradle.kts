@@ -74,15 +74,14 @@ val japicmp = configurations.create("japicmp") {
     isCanBeConsumed = false
 }
 
-val apiBaseline = configurations.create("apiBaseline") {
-    isCanBeConsumed = false
-    isTransitive = false
-}
+// detached: a configuration of the project has the project itself as its root, a newer version of the same module, and
+// Gradle would take the jar of the project for the one of the release
+val apiBaseline = configurations.detachedConfiguration().apply { isTransitive = false }
 
 dependencies {
     japicmp(catalogLibrary("japicmp"))
     if (baseline != null) {
-        apiBaseline("${project.group}:${project.name}:${baseline.removePrefix("v")}")
+        apiBaseline.dependencies.add(create("${project.group}:${project.name}:${baseline.removePrefix("v")}"))
     }
 }
 
@@ -138,6 +137,9 @@ val checkApiCompatibility = tasks.register<JavaExec>("checkApiCompatibility") {
         if (release && breaking && major(version) <= major(baseline)) {
             throw GradleException("$version has breaking changes since $baseline (accepted in " +
                 "config/api-compatibility or commits marked as breaking: $breakingCommits): it must be a major version")
+        }
+        if (baselineJar.singleFile.name.removeSuffix(".jar").substringAfterLast('-') != baseline.removePrefix("v")) {
+            throw GradleException("The jar to compare with is not the one of $baseline: ${baselineJar.singleFile}")
         }
         val exported = exports(jar.get().asFile)
         if (exported != packages.get().toSet()) {
